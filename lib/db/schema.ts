@@ -23,21 +23,12 @@ import {
 } from "@intelligo-dev/core/db/schema";
 
 import type { IdeaCard } from "@/lib/ideas/card";
-
-export const IDEA_STAGES = [
-  "exploring",
-  "validated",
-  "building",
-  "killed",
-] as const;
-export type IdeaStage = (typeof IDEA_STAGES)[number];
-
-/**
- * Who can read an idea: its workspace, anyone holding the link, or anyone
- * at all (listed in the gallery once an operator features it).
- */
-export const IDEA_VISIBILITIES = ["workspace", "link", "public"] as const;
-export type IdeaVisibility = (typeof IDEA_VISIBILITIES)[number];
+import type {
+  IdeaStage,
+  IdeaVersionSource,
+  IdeaVisibility,
+  ReportReason,
+} from "@/lib/ideas/service-types";
 
 export const ideas = pgTable(
   "ideas",
@@ -87,9 +78,6 @@ export const ideas = pgTable(
   ]
 );
 
-export const IDEA_VERSION_SOURCES = ["chat", "manual", "research"] as const;
-export type IdeaVersionSource = (typeof IDEA_VERSION_SOURCES)[number];
-
 export const ideaVersions = pgTable(
   "idea_versions",
   {
@@ -118,9 +106,6 @@ export const ideaVersions = pgTable(
     ),
   ]
 );
-
-export const REPORT_REASONS = ["spam", "abuse", "personal_data", "other"] as const;
-export type ReportReason = (typeof REPORT_REASONS)[number];
 
 /** A reader's report of a public card, for an operator to resolve. */
 export const ideaReports = pgTable("idea_reports", {

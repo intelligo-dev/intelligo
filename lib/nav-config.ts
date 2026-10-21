@@ -13,6 +13,7 @@ import {
   CreditCard,
   FileText,
   LayoutDashboard,
+  Lightbulb,
   MessageSquare,
 } from "lucide-react";
 
@@ -26,6 +27,7 @@ export const navItems: NavItem[] = [
     icon: LayoutDashboard,
   },
   { titleKey: "sidebar.nav.chat", href: "/chat", icon: MessageSquare },
+  { titleKey: "sidebar.nav.ideas", href: "/ideas", icon: Lightbulb },
   { titleKey: "sidebar.nav.artifacts", href: "/artifacts", icon: FileText },
 ];
 

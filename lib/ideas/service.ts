@@ -18,17 +18,16 @@ import {
   type SQL,
 } from "drizzle-orm";
 
-import {
-  ideaReports,
-  ideas,
-  ideaVersions,
-  type IdeaStage,
-  type IdeaVersionSource,
-  type IdeaVisibility,
-  type ReportReason,
-} from "@/lib/db/schema";
+import { ideaReports, ideas, ideaVersions } from "@/lib/db/schema";
 
-import type { IdeaCard, Verdict } from "./card";
+import type { IdeaCard } from "./card";
+import type {
+  IdeaListQuery,
+  IdeaStage,
+  IdeaVersionSource,
+  IdeaVisibility,
+  ReportReason,
+} from "./service-types";
 
 /**
  * Ideas and their versions. Every read and write is scoped to the caller's
@@ -165,19 +164,6 @@ export async function listVersions(
     )
     .orderBy(desc(ideaVersions.version));
 }
-
-export const IDEA_SORTS = ["updated", "created", "score", "title"] as const;
-export type IdeaSort = (typeof IDEA_SORTS)[number];
-
-export type IdeaListQuery = {
-  search?: string;
-  stages?: IdeaStage[];
-  verdicts?: Verdict[];
-  sort?: IdeaSort;
-  order?: "asc" | "desc";
-  page?: number;
-  pageSize?: number;
-};
 
 const SORT_COLUMNS = {
   updated: ideas.updatedAt,

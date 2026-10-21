@@ -18,7 +18,11 @@ import {
 } from "@intelligo-dev/auth";
 import type { ActionResult } from "@intelligo-dev/next";
 
-import { IDEA_STAGES, IDEA_VISIBILITIES, REPORT_REASONS } from "@/lib/db/schema";
+import {
+  IDEA_STAGES,
+  IDEA_VISIBILITIES,
+  REPORT_REASONS,
+} from "@/lib/ideas/service-types";
 import {
   deleteIdea as deleteIdeaService,
   IdeaServiceError,

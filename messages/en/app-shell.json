@@ -5,9 +5,10 @@
     "toggle": "Toggle sidebar",
     "close": "Close sidebar",
     "nav": {
-      "dashboard": "Dashboard",
-      "chat": "Chat",
-      "artifacts": "Artifacts"
+      "dashboard": "Home",
+      "chat": "Partner",
+      "ideas": "Ideas",
+      "artifacts": "Library"
     }
   },
   "userMenu": {
