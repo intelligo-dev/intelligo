@@ -1,0 +1,92 @@
+"use client";
+
+/**
+ * What a closed `FeatureGate` renders: the feature's name, the plan
+ * that unlocks it, and one way forward.
+ *
+ * `full` fills a page section, for a gate that replaces the whole
+ * surface; `compact` fits a card or panel.
+ */
+
+import { ArrowUpRight, Lock } from "lucide-react";
+import { useTranslations } from "next-intl";
+
+import { Link } from "@/i18n/navigation";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { featureGatingConfig } from "@/lib/feature-gating-config";
+
+interface UpgradePromptProps {
+  /** Display name of the gated feature, already localized. */
+  feature: string;
+  /** Display name of the plan that unlocks it, already localized. */
+  requiredPlan: string;
+  description?: string;
+  currentPlan?: string;
+  variant?: "full" | "compact";
+}
+
+export function UpgradePrompt({
+  feature,
+  requiredPlan,
+  description,
+  currentPlan,
+  variant = "full",
+}: UpgradePromptProps) {
+  const t = useTranslations("feature-gating");
+  const compact = variant === "compact";
+
+  return (
+    <div
+      className={
+        compact ? "p-6" : "flex min-h-100 items-center justify-center p-6"
+      }
+    >
+      <Card className="w-full max-w-md text-center">
+        <CardHeader>
+          <div
+            className={`mx-auto mb-4 flex items-center justify-center rounded-full bg-muted ${
+              compact ? "size-8" : "size-12"
+            }`}
+          >
+            <Lock className={compact ? "size-4" : "size-6"} aria-hidden />
+          </div>
+          <CardTitle className={compact ? "text-lg" : "text-xl"}>
+            {t("prompt.title", { feature, plan: requiredPlan })}
+          </CardTitle>
+          <CardDescription>
+            {description ??
+              t("prompt.description", { feature, plan: requiredPlan })}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {!compact && currentPlan ? (
+            <p className="mb-4 text-sm text-muted-foreground">
+              {t.rich("prompt.currentPlan", {
+                plan: currentPlan,
+                strong: (chunks) => (
+                  <span className="font-medium text-foreground">{chunks}</span>
+                ),
+              })}
+            </p>
+          ) : null}
+          <Button
+            size={compact ? "sm" : "default"}
+            className="w-full"
+            render={<Link href={featureGatingConfig.upgradeHref} />}
+            nativeButton={false}
+          >
+            {t("prompt.cta", { plan: requiredPlan })}
+            <ArrowUpRight className="ml-2 size-4" />
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
