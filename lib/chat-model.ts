@@ -3,7 +3,7 @@ import "server-only";
 /**
  * The deployment's model.
  *
- * With `GOOGLE_GENERATIVE_AI_API_KEY` set, every turn runs on the partner
+ * With `OPENROUTER_API_KEY` set, every turn runs on the partner
  * model in `lib/models.ts` and settles at its registered price. Without it, the stub from
  * `@intelligo-dev/chat/testing` plays the partner: it asks one intake
  * question, then writes a card when asked, so the whole flow — question
@@ -14,21 +14,14 @@ import "server-only";
  * a deployment that lost its key should fail loudly, not answer with echoes.
  */
 
-import { google } from "@ai-sdk/google";
 import type { LanguageModel } from "ai";
 import {
   createStubLanguageModel,
   type StubPrompt,
 } from "@intelligo-dev/chat/testing";
 
-import {
-  PARTNER_MODEL_ID,
-  PARTNER_PROVIDER_MODEL,
-  STUB_MODEL_ID,
-} from "@/lib/models";
-
-export const hasProviderKey = () =>
-  Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY);
+import { PARTNER_MODEL_ID, STUB_MODEL_ID } from "@/lib/models";
+import { hasProviderKey, partnerModel } from "@/lib/provider";
 
 /** The id a turn settles with: the real model's, or the free stub's. */
 export const CHAT_MODEL_ID = hasProviderKey() ? PARTNER_MODEL_ID : STUB_MODEL_ID;
@@ -43,7 +36,7 @@ const userTurns = (prompt: StubPrompt) =>
 
 export function getChatModel(modelId: string): LanguageModel {
   void modelId;
-  if (hasProviderKey()) return google(PARTNER_PROVIDER_MODEL);
+  if (hasProviderKey()) return partnerModel();
   return createStubLanguageModel({
     modelId: STUB_MODEL_ID,
     reply: async (userText, prompt) => {

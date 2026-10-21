@@ -1,7 +1,12 @@
 import "server-only";
 
-import { google } from "@ai-sdk/google";
-import { generateObject, generateText, tool, type ToolSet } from "ai";
+import {
+  generateText,
+  Output,
+  tool,
+  type ModelMessage,
+  type ToolSet,
+} from "ai";
 import {
   consumeFeatureQuota,
   getWorkspacePlan,
@@ -16,7 +21,8 @@ import { sanitizeForSystemPrompt } from "@intelligo-dev/core/prompt";
 import { providerCost } from "@intelligo-dev/executions/pricing";
 import { z } from "zod";
 
-import { hasProviderKey } from "@/lib/chat-model";
+import { chargeFixedSpend } from "@/lib/budget";
+import { hasProviderKey, partnerModel } from "@/lib/provider";
 import { CAPABILITIES, mapToIntelligo } from "@/lib/ideas/build-map";
 import { cardToMarkdown, IdeaCardSchema } from "@/lib/ideas/card";
 import { computeUnitEconomics } from "@/lib/ideas/economics";
@@ -28,7 +34,11 @@ import {
   getIdea,
   searchIdeas,
 } from "@/lib/ideas/service";
-import { PARTNER_MODEL_ID, PARTNER_PROVIDER_MODEL } from "@/lib/models";
+import {
+  PARTNER_MODEL_ID,
+  SEARCH_FEE_MICROS,
+  SEARCH_RESULTS,
+} from "@/lib/models";
 
 /**
  * The partner agent: a skeptical co-founder that turns a founder's idea
@@ -42,7 +52,8 @@ export const PARTNER_PROMPT = `You are Idea Partner, a skeptical, warm co-founde
 
 How you work:
 - Never flatter. Say plainly what is weak, and what would change your mind.
-- Ask at most three clarifying questions, ONE per turn, always through the askIntake tool (with 2-4 options when the answer has obvious shapes). After calling askIntake, stop and wait.
+- Ask at most three clarifying questions, ONE per turn, always through the askIntake tool (with 2-4 options when the answer has obvious shapes). askIntake is always the only tool you call in that step; after it, stop and wait.
+- When the founder asks for the card, write it now with what you have; do not ask another question first.
 - Ask about: who pays, how they solve it today, and why the founder can win (access, expertise, distribution). Skip what the founder already told you.
 - Use webSearch at most once per turn, to find real competitors and their prices; cite sources as [n].
 - When you know enough, or the founder asks, call writeIdeaCard. Never write the card as plain text.
@@ -57,6 +68,24 @@ const WRITER_PROMPT = `You write an idea card from a founder conversation. Be sk
 - pricing.tiers priceMicros: monthly USD price per seat in micros (19 USD = 19000000).
 - verdict: go (clear pain, reachable buyers, a wedge), pivot (something real but the angle is off), kill (no pain or no buyer).
 - score 0-100: pain x willingness to pay x reachability x fit for AI.`;
+
+/** The conversation's words, without tool calls or their payloads. */
+function transcript(messages: readonly ModelMessage[]): string {
+  return messages
+    .filter((m) => m.role === "user" || m.role === "assistant")
+    .map((m) => {
+      const text =
+        typeof m.content === "string"
+          ? m.content
+          : m.content
+              .map((part) => (part.type === "text" ? part.text : ""))
+              .join("");
+      return text.trim() ? `${m.role === "user" ? "Founder" : "Partner"}: ${text.trim()}` : "";
+    })
+    .filter(Boolean)
+    .join("\n")
+    .slice(-12_000);
+}
 
 function costOf(usage: {
   inputTokens?: number;
@@ -135,22 +164,18 @@ function writeCardTool(turn: ChatTurnContext) {
       let card;
       let cost = 0;
       if (hasProviderKey()) {
-        const result = await generateObject({
-          model: google(PARTNER_PROVIDER_MODEL),
-          schema: IdeaCardSchema,
+        const result = await generateText({
+          model: partnerModel(),
+          output: Output.object({ schema: IdeaCardSchema }),
           system: WRITER_PROMPT,
-          messages: [
-            ...messages,
-            {
-              role: "user",
-              content: `Write the idea card. Brief: ${sanitizeForSystemPrompt(brief)}`,
-            },
-          ],
+          // The conversation as text: the step's own tool calls have no
+          // results yet, and a provider refuses a call without one.
+          prompt: `Conversation:\n${transcript(messages)}\n\nBrief: ${sanitizeForSystemPrompt(brief)}\n\nWrite the idea card.`,
           maxOutputTokens: 2_000,
           abortSignal,
         });
         turn.addUsage(result.usage, { model: PARTNER_MODEL_ID });
-        card = result.object;
+        card = result.output;
         cost = costOf(result.usage);
       } else {
         card = fixtureCard(brief);
@@ -213,14 +238,28 @@ const economicsTool = tool({
     outputTokensPerAction: z.number().int().min(0).max(50_000),
     pricePerSeatUsd: z.number().min(0).max(10_000),
   }),
-  execute: async (input) =>
-    computeUnitEconomics({
+  execute: async (input) => {
+    const result = computeUnitEconomics({
       modelId: input.modelId,
       actionsPerUserMonth: input.actionsPerUserMonth,
       inputTokensPerAction: input.inputTokensPerAction,
       outputTokensPerAction: input.outputTokensPerAction,
       pricePerSeatMicros: Math.round(input.pricePerSeatUsd * 1_000_000),
-    }),
+    });
+    if (!result.ok) return result;
+    return {
+      ...result,
+      // Read by the model: amounts are USD micros (1,000,000 = $1).
+      explain: {
+        costPerActionMicros: "what one AI action costs the model provider",
+        costPerUserMonthMicros: "provider cost of one customer's month",
+        chargedPerUserMonthMicros:
+          "what that month would bill if the founder resold usage as metered credits at the margin (an alternative to a flat seat price, not added to it)",
+        grossMarginBp: "basis points of the seat price left after provider cost (9,900 = 99%)",
+        breakEvenActions: "actions per seat per month before the seat price no longer covers provider cost",
+      },
+    };
+  },
 });
 
 const buildMapTool = tool({
@@ -263,9 +302,18 @@ function readIdeaTool(turn: ChatTurnContext) {
   });
 }
 
+const SearchAnswer = z.object({
+  answer: z.string().max(1500),
+  sources: z
+    .array(z.object({ url: z.string().url(), title: z.string().max(200) }))
+    .max(SEARCH_RESULTS),
+});
+
 /**
- * Grounded search on the same cheap model, one call per use, and only
- * while today's search allowance lasts. Its tokens settle with the turn.
+ * A web search through OpenRouter's search plugin on the partner model,
+ * one call per use, while today's search allowance and the spend cap
+ * last. Tokens settle with the turn; the plugin's per-result fee is booked
+ * against the deployment cap.
  */
 function webSearchTool(turn: ChatTurnContext) {
   return tool({
@@ -273,27 +321,32 @@ function webSearchTool(turn: ChatTurnContext) {
       "Search the web for competitors, prices or market facts. Returns an answer and numbered sources; cite as [n].",
     inputSchema: z.object({ query: z.string().min(1).max(300) }),
     execute: async ({ query }, { abortSignal }) => {
-      if (!(await takeSearch())) {
+      if (!(await takeSearch()) || !(await chargeFixedSpend(SEARCH_FEE_MICROS))) {
         return { answer: "", sources: [], skipped: "daily_search_limit" };
       }
       try {
         const result = await generateText({
-          model: google(PARTNER_PROVIDER_MODEL),
-          tools: { google_search: google.tools.googleSearch({}) },
+          model: partnerModel(),
+          output: Output.object({ schema: SearchAnswer }),
+          system:
+            "Answer from the web results you were given. List only sources that appear in those results, with their exact URLs.",
           prompt: query,
-          maxOutputTokens: 500,
+          maxOutputTokens: 600,
+          providerOptions: {
+            openrouter: {
+              plugins: [{ id: "web", engine: "exa", max_results: SEARCH_RESULTS }],
+            },
+          },
           abortSignal,
         });
-        turn.addUsage(result.totalUsage, { model: PARTNER_MODEL_ID });
-        const sources = result.sources
-          .filter((source) => source.sourceType === "url")
-          .slice(0, 6)
-          .map((source, i) => ({
-            index: i + 1,
-            url: source.url,
-            domain: source.title,
-          }));
-        return { answer: result.text, sources };
+        turn.addUsage(result.usage, { model: PARTNER_MODEL_ID });
+        const sources = result.output.sources.map((source, i) => ({
+          index: i + 1,
+          url: source.url,
+          domain: new URL(source.url).hostname.replace(/^www\./, ""),
+          title: source.title,
+        }));
+        return { answer: result.output.answer, sources };
       } catch (error) {
         log.error("Search failed", {
           error: error instanceof Error ? error.message : String(error),

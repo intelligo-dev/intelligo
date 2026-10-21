@@ -172,10 +172,5 @@ export const chatServerConfig: ChatServerConfig = {
     tools: partnerTools,
     // An intake question waits for the founder's click.
     stopWhen: hasToolCall("askIntake"),
-    // Thinking is billed as output at the output rate; the partner's
-    // replies are short and its judgement lives in the card writer.
-    providerOptions: {
-      google: { thinkingConfig: { thinkingLevel: "minimal" } },
-    },
   },
 };

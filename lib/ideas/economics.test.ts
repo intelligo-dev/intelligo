@@ -19,21 +19,21 @@ describe("computeUnitEconomics", () => {
   it("prices a month of actions on the registered rates", () => {
     const result = computeUnitEconomics(base);
     if (!result.ok) throw new Error("expected a price");
-    // 4,000 × $0.30/M + 800 × $2.50/M = $0.0032 an action.
-    expect(result.costPerActionMicros).toBe(3_200);
-    // 300 actions: 1.2M in, 240k out = $0.36 + $0.60.
-    expect(result.costPerUserMonthMicros).toBe(960_000);
+    // 4,000 × $0.10/M + 800 × $0.50/M = $0.0008 an action.
+    expect(result.costPerActionMicros).toBe(800);
+    // 300 actions: 1.2M in, 240k out = $0.12 + $0.12.
+    expect(result.costPerUserMonthMicros).toBe(240_000);
     // 4× margin.
-    expect(result.chargedPerUserMonthMicros).toBe(3_840_000);
-    // ($20 − $0.96) / $20.
-    expect(result.grossMarginBp).toBe(9_520);
-    expect(result.breakEvenActions).toBe(6_250);
+    expect(result.chargedPerUserMonthMicros).toBe(960_000);
+    // ($20 − $0.24) / $20.
+    expect(result.grossMarginBp).toBe(9_880);
+    expect(result.breakEvenActions).toBe(25_000);
   });
 
   it("honours a margin the caller names", () => {
     const result = computeUnitEconomics({ ...base, marginBp: 20_000 });
     if (!result.ok) throw new Error("expected a price");
-    expect(result.chargedPerUserMonthMicros).toBe(1_920_000);
+    expect(result.chargedPerUserMonthMicros).toBe(480_000);
   });
 
   it("has no margin or break-even for a free tier", () => {

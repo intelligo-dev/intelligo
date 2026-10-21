@@ -103,6 +103,44 @@ export async function holdSpend(input: {
 }
 
 /**
+ * Books a fee that is not tokens — a search provider's per-result price —
+ * if the caps still have room for it. The workspace's ledger never sees
+ * it; the deployment's cap is what it would otherwise slip past.
+ */
+export async function chargeFixedSpend(micros: number): Promise<boolean> {
+  if (micros <= 0) return true;
+  const caps = budgetCaps();
+  const day = utcDay();
+  return db.transaction(async (tx) => {
+    await tx.execute(lock);
+    const [totals] = await tx
+      .select({
+        used: sql<number>`coalesce(sum(${spendDaily.spentMicros} + ${spendDaily.heldMicros}), 0)::bigint`,
+      })
+      .from(spendDaily);
+    const [today] = await tx
+      .select()
+      .from(spendDaily)
+      .where(eq(spendDaily.day, day));
+    const usedToday = (today?.spentMicros ?? 0) + (today?.heldMicros ?? 0);
+    if (
+      Number(totals?.used ?? 0) + micros > caps.totalMicros ||
+      usedToday + micros > caps.dailyMicros
+    ) {
+      return false;
+    }
+    await tx
+      .insert(spendDaily)
+      .values({ day, spentMicros: micros })
+      .onConflictDoUpdate({
+        target: spendDaily.day,
+        set: { spentMicros: sql`${spendDaily.spentMicros} + ${micros}` },
+      });
+    return true;
+  });
+}
+
+/**
  * Books what a run cost and lets its hold go. Idempotent: the hold row is
  * deleted in the same transaction, so a second settlement of the same
  * request finds nothing to swap and books nothing.

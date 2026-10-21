@@ -15,7 +15,7 @@
     "catalog": "node scripts/build-catalog.mjs"
   },
   "dependencies": {
-    "@ai-sdk/google": "^4.0.101",
+    "@ai-sdk/openai-compatible": "^3.0.74",
     "@ai-sdk/react": "^4.0.150",
     "@base-ui/react": "^1.9.0",
     "@codemirror/lang-javascript": "^6.2.5",

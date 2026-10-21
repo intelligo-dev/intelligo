@@ -28,8 +28,8 @@ describe.skipIf(!url)("deployment spend budget", () => {
 
   beforeEach(async () => {
     await reset();
-    // One partner step at 16K in and 2K out: $0.0048 + $0.005.
-    vi.stubEnv("SPEND_DAILY_CAP_USD", "0.02");
+    // One partner step at 16K in and 2K out: $0.0016 + $0.001.
+    vi.stubEnv("SPEND_DAILY_CAP_USD", "0.006");
     vi.stubEnv("SPEND_TOTAL_CAP_USD", "1");
   });
 
@@ -41,7 +41,7 @@ describe.skipIf(!url)("deployment spend budget", () => {
   it("holds the worst case and refuses the run that would cross the day's cap", async () => {
     expect(await budget.holdSpend(run("a"))).toEqual({
       allowed: true,
-      heldMicros: 9_800,
+      heldMicros: 2_600,
     });
     expect((await budget.holdSpend(run("b"))).allowed).toBe(true);
     expect(await budget.holdSpend(run("c"))).toEqual({
@@ -56,8 +56,8 @@ describe.skipIf(!url)("deployment spend budget", () => {
     await budget.settleSpend(settled);
     await budget.settleSpend(settled);
     const summary = await budget.spendSummary();
-    // 1,000 × $0.30/M + 500 × $2.50/M = $0.00155.
-    expect(summary.todayMicros).toBe(1_550);
+    // 1,000 × $0.10/M + 500 × $0.50/M = $0.00035.
+    expect(summary.todayMicros).toBe(350);
     expect(summary.heldMicros).toBe(0);
   });
 
@@ -69,13 +69,21 @@ describe.skipIf(!url)("deployment spend budget", () => {
   });
 
   it("refuses on the total cap across days", async () => {
-    vi.stubEnv("SPEND_TOTAL_CAP_USD", "0.012");
+    vi.stubEnv("SPEND_TOTAL_CAP_USD", "0.003");
     vi.stubEnv("SPEND_DAILY_CAP_USD", "1");
     await budget.holdSpend(run("a"));
     expect(await budget.holdSpend(run("b"))).toEqual({
       allowed: false,
       scope: "total",
     });
+  });
+
+  it("books a fixed fee only while the caps have room", async () => {
+    await budget.holdSpend(run("a"));
+    expect(await budget.chargeFixedSpend(3_000)).toBe(true);
+    // 2,600 held + 3,000 booked + 3,000 would cross $0.006.
+    expect(await budget.chargeFixedSpend(3_000)).toBe(false);
+    expect((await budget.spendSummary()).todayMicros).toBe(3_000);
   });
 
   it("never lets concurrent admissions cross the cap", async () => {
