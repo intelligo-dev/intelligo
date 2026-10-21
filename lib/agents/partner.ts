@@ -8,8 +8,9 @@ import {
   type ToolSet,
 } from "ai";
 import {
-  consumeFeatureQuota,
+  checkFeatureQuota,
   getWorkspacePlan,
+  recordFeatureUsage,
 } from "@intelligo-dev/billing";
 import {
   createArtifactWriter,
@@ -150,9 +151,12 @@ function writeCardTool(turn: ChatTurnContext) {
     execute: async ({ brief, ideaId }, { messages, abortSignal }) => {
       const actor = { workspaceId: turn.workspaceId, userId: turn.userId };
       const existing = ideaId ? await getIdea(actor.workspaceId, ideaId) : null;
+      // A new card counts against the plan once it is saved, so a failed
+      // write costs the founder nothing; the check up front keeps a
+      // founder at the limit from paying for a card they cannot keep.
       if (!existing) {
         const plan = await getWorkspacePlan(actor.workspaceId);
-        const quota = await consumeFeatureQuota(
+        const quota = await checkFeatureQuota(
           actor.userId,
           actor.workspaceId,
           plan,
@@ -204,6 +208,9 @@ function writeCardTool(turn: ChatTurnContext) {
               conversationId: turn.conversationId,
               providerCostMicros: cost,
             });
+        if (!existing) {
+          await recordFeatureUsage(actor.userId, actor.workspaceId, "idea_card");
+        }
         const saved = await saveDocument(actor, {
           id: doc.id,
           title: card.title,
