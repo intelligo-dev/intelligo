@@ -1,5 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { PARTNER_MODEL_ID } from "./models";
+
 /** Against a real database; see lib/ideas/service.int.test.ts. */
 const url = process.env.TEST_PG_URL;
 
@@ -26,20 +28,20 @@ describe.skipIf(!url)("deployment spend budget", () => {
 
   beforeEach(async () => {
     await reset();
-    // One flash-lite step at 16K in and 2K out: $0.0016 + $0.0008.
-    vi.stubEnv("SPEND_DAILY_CAP_USD", "0.006");
+    // One partner step at 16K in and 2K out: $0.0048 + $0.005.
+    vi.stubEnv("SPEND_DAILY_CAP_USD", "0.02");
     vi.stubEnv("SPEND_TOTAL_CAP_USD", "1");
   });
 
   const run = (requestId: string) => ({
     requestId,
-    model: "google/gemini-2.5-flash-lite",
+    model: PARTNER_MODEL_ID,
   });
 
   it("holds the worst case and refuses the run that would cross the day's cap", async () => {
     expect(await budget.holdSpend(run("a"))).toEqual({
       allowed: true,
-      heldMicros: 2_400,
+      heldMicros: 9_800,
     });
     expect((await budget.holdSpend(run("b"))).allowed).toBe(true);
     expect(await budget.holdSpend(run("c"))).toEqual({
@@ -54,8 +56,8 @@ describe.skipIf(!url)("deployment spend budget", () => {
     await budget.settleSpend(settled);
     await budget.settleSpend(settled);
     const summary = await budget.spendSummary();
-    // 1,000 × $0.10/M + 500 × $0.40/M = $0.0003.
-    expect(summary.todayMicros).toBe(300);
+    // 1,000 × $0.30/M + 500 × $2.50/M = $0.00155.
+    expect(summary.todayMicros).toBe(1_550);
     expect(summary.heldMicros).toBe(0);
   });
 
@@ -67,7 +69,7 @@ describe.skipIf(!url)("deployment spend budget", () => {
   });
 
   it("refuses on the total cap across days", async () => {
-    vi.stubEnv("SPEND_TOTAL_CAP_USD", "0.003");
+    vi.stubEnv("SPEND_TOTAL_CAP_USD", "0.012");
     vi.stubEnv("SPEND_DAILY_CAP_USD", "1");
     await budget.holdSpend(run("a"));
     expect(await budget.holdSpend(run("b"))).toEqual({
@@ -98,7 +100,7 @@ describe.skipIf(!url)("deployment spend budget", () => {
       workspaceId: "w",
       capability: "chat.message",
       requestId: "r1",
-      model: "google/gemini-2.5-flash-lite",
+      model: PARTNER_MODEL_ID,
     };
     expect((await ports.checkEntitlement(request)).code).toBe(
       "insufficient_credits"

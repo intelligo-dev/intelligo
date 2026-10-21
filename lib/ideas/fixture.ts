@@ -6,11 +6,16 @@ import type { IdeaCard } from "./card";
  * one. Every claim is marked as an assumption, because nothing backs it.
  */
 export function fixtureCard(brief: string): IdeaCard {
-  const subject = brief
-    .replace(/\b(write|the|card|it|up|validate|please)\b/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 80);
+  const asked = brief
+    .replace(/\b(?:please\s+)?(?:write|draft)\s+(?:up\s+)?(?:the\s+|an?\s+)?(?:idea\s+)?card(?:\s+for)?\b/gi, "")
+    .replace(/\bvalidate(?:\s+this)?:?/gi, "");
+  const subject =
+    asked
+      .split(/[.!?]\s+/)
+      .map((part) => part.replace(/\s+/g, " ").trim().replace(/[.!?]$/, ""))
+      .filter(Boolean)
+      .at(-1)
+      ?.slice(0, 80) ?? "";
   const title = subject ? subject[0]!.toUpperCase() + subject.slice(1) : "Untitled idea";
   return {
     title,

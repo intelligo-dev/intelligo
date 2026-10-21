@@ -28,7 +28,7 @@ import {
   getIdea,
   searchIdeas,
 } from "@/lib/ideas/service";
-import { PARTNER_MODEL_ID } from "@/lib/models";
+import { PARTNER_MODEL_ID, PARTNER_PROVIDER_MODEL } from "@/lib/models";
 
 /**
  * The partner agent: a skeptical co-founder that turns a founder's idea
@@ -136,7 +136,7 @@ function writeCardTool(turn: ChatTurnContext) {
       let cost = 0;
       if (hasProviderKey()) {
         const result = await generateObject({
-          model: google("gemini-2.5-flash-lite"),
+          model: google(PARTNER_PROVIDER_MODEL),
           schema: IdeaCardSchema,
           system: WRITER_PROMPT,
           messages: [
@@ -207,7 +207,7 @@ const economicsTool = tool({
     modelId: z
       .string()
       .default(PARTNER_MODEL_ID)
-      .describe("A registered model id, e.g. google/gemini-2.5-flash-lite"),
+      .describe(`A registered model id, e.g. ${PARTNER_MODEL_ID}`),
     actionsPerUserMonth: z.number().int().min(0).max(100_000),
     inputTokensPerAction: z.number().int().min(0).max(200_000),
     outputTokensPerAction: z.number().int().min(0).max(50_000),
@@ -278,7 +278,7 @@ function webSearchTool(turn: ChatTurnContext) {
       }
       try {
         const result = await generateText({
-          model: google("gemini-2.5-flash-lite"),
+          model: google(PARTNER_PROVIDER_MODEL),
           tools: { google_search: google.tools.googleSearch({}) },
           prompt: query,
           maxOutputTokens: 500,

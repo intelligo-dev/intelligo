@@ -3,8 +3,8 @@ import "server-only";
 /**
  * The deployment's model.
  *
- * With `GOOGLE_GENERATIVE_AI_API_KEY` set, every turn runs on Gemini 2.5
- * Flash-Lite and settles at its registered price. Without it, the stub from
+ * With `GOOGLE_GENERATIVE_AI_API_KEY` set, every turn runs on the partner
+ * model in `lib/models.ts` and settles at its registered price. Without it, the stub from
  * `@intelligo-dev/chat/testing` plays the partner: it asks one intake
  * question, then writes a card when asked, so the whole flow — question
  * card, tool call, idea card, canvas, the ideas board — runs in CI and in a
@@ -21,7 +21,11 @@ import {
   type StubPrompt,
 } from "@intelligo-dev/chat/testing";
 
-import { PARTNER_MODEL_ID, STUB_MODEL_ID } from "@/lib/models";
+import {
+  PARTNER_MODEL_ID,
+  PARTNER_PROVIDER_MODEL,
+  STUB_MODEL_ID,
+} from "@/lib/models";
 
 export const hasProviderKey = () =>
   Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY);
@@ -39,7 +43,7 @@ const userTurns = (prompt: StubPrompt) =>
 
 export function getChatModel(modelId: string): LanguageModel {
   void modelId;
-  if (hasProviderKey()) return google("gemini-2.5-flash-lite");
+  if (hasProviderKey()) return google(PARTNER_PROVIDER_MODEL);
   return createStubLanguageModel({
     modelId: STUB_MODEL_ID,
     reply: async (userText, prompt) => {
@@ -58,7 +62,11 @@ export function getChatModel(modelId: string): LanguageModel {
           input: { brief: userText },
         };
       }
-      if (userTurns(prompt) === 1 && !called(prompt, "askIntake")) {
+      if (
+        userTurns(prompt) === 1 &&
+        !called(prompt, "askIntake") &&
+        !called(prompt, "writeIdeaCard")
+      ) {
         return {
           toolName: "askIntake",
           input: {
