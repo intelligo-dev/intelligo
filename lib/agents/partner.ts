@@ -69,6 +69,12 @@ const WRITER_PROMPT = `You write an idea card from a founder conversation. Be sk
 - verdict: go (clear pain, reachable buyers, a wedge), pivot (something real but the angle is off), kill (no pain or no buyer).
 - score 0-100: pain x willingness to pay x reachability x fit for AI.`;
 
+/**
+ * Haiku reasons by default, and reasoning bills as output: off for every
+ * call here, where the work is extraction and short replies.
+ */
+export const NO_REASONING = { reasoning: { enabled: false } };
+
 /** The conversation's words, without tool calls or their payloads. */
 function transcript(messages: readonly ModelMessage[]): string {
   return messages
@@ -172,6 +178,7 @@ function writeCardTool(turn: ChatTurnContext) {
           // results yet, and a provider refuses a call without one.
           prompt: `Conversation:\n${transcript(messages)}\n\nBrief: ${sanitizeForSystemPrompt(brief)}\n\nWrite the idea card.`,
           maxOutputTokens: 2_000,
+          providerOptions: { openrouter: NO_REASONING },
           abortSignal,
         });
         turn.addUsage(result.usage, { model: PARTNER_MODEL_ID });
@@ -303,7 +310,7 @@ function readIdeaTool(turn: ChatTurnContext) {
 }
 
 const SearchAnswer = z.object({
-  answer: z.string().max(1500),
+  answer: z.string().max(1200),
   sources: z
     .array(z.object({ url: z.string().url(), title: z.string().max(200) }))
     .max(SEARCH_RESULTS),
@@ -329,11 +336,12 @@ function webSearchTool(turn: ChatTurnContext) {
           model: partnerModel(),
           output: Output.object({ schema: SearchAnswer }),
           system:
-            "Answer from the web results you were given. List only sources that appear in those results, with their exact URLs.",
+            "Answer from the web results you were given, in under 120 words: names, prices and one-line positioning. List only sources that appear in those results, with their exact URLs.",
           prompt: query,
-          maxOutputTokens: 600,
+          maxOutputTokens: 900,
           providerOptions: {
             openrouter: {
+              ...NO_REASONING,
               plugins: [{ id: "web", engine: "exa", max_results: SEARCH_RESULTS }],
             },
           },

@@ -123,7 +123,11 @@ import type { ChatMessages, ChatServerConfig } from "@intelligo-dev/chat";
 import { getTranslations } from "next-intl/server";
 
 import { routing } from "@/i18n/routing";
-import { PARTNER_PROMPT, partnerTools } from "@/lib/agents/partner";
+import {
+  NO_REASONING,
+  PARTNER_PROMPT,
+  partnerTools,
+} from "@/lib/agents/partner";
 import { CHAT_MODEL_ID, getChatModel } from "@/lib/chat-model";
 import { CHAT_MODELS } from "@/lib/chat-models";
 import { composeIntelligo, executions } from "@/lib/intelligo";
@@ -172,5 +176,6 @@ export const chatServerConfig: ChatServerConfig = {
     tools: partnerTools,
     // An intake question waits for the founder's click.
     stopWhen: hasToolCall("askIntake"),
+    providerOptions: { openrouter: NO_REASONING },
   },
 };

@@ -7,13 +7,13 @@ import { searchQuotaDaily } from "@/lib/db/schema";
 import { utcDay } from "@/lib/budget";
 
 /**
- * Grounded searches a day, across the deployment. Kept under the
- * provider's free daily allowance, so a search never adds a per-request
- * fee the token ledger cannot see.
+ * Web searches a day, across the deployment. A search costs about ten
+ * times a chat turn (the search plugin bills per result), so it gets its
+ * own daily ceiling inside the spend cap rather than sharing it freely.
  */
 export function searchDailyLimit(): number {
   const value = Number(process.env.SEARCH_DAILY_LIMIT);
-  return Number.isInteger(value) && value >= 0 ? value : 400;
+  return Number.isInteger(value) && value >= 0 ? value : 40;
 }
 
 /** Takes one search from today's allowance; false once it is spent. */
