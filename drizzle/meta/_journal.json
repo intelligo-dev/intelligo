@@ -8,6 +8,13 @@
       "when": 1792593927744,
       "tag": "0000_ideas",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1792594102334,
+      "tag": "0001_spend_budget",
+      "breakpoints": true
     }
   ]
 }

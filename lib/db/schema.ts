@@ -138,6 +138,27 @@ export const ideaReports = pgTable("idea_reports", {
 });
 
 /**
+ * What this deployment's model calls cost the provider per UTC day, in USD
+ * micros: `spent` once a run settles, `held` for runs admitted and still
+ * going. Admission refuses a run whose worst case would cross the daily or
+ * the total cap, so the caps hold under concurrency.
+ */
+export const spendDaily = pgTable("spend_daily", {
+  day: date("day", { mode: "string" }).primaryKey(),
+  spentMicros: bigint("spent_micros", { mode: "number" }).notNull().default(0),
+  heldMicros: bigint("held_micros", { mode: "number" }).notNull().default(0),
+});
+
+/** One admitted run's hold, released or settled exactly once. */
+export const spendHolds = pgTable("spend_holds", {
+  requestId: text("request_id").primaryKey(),
+  day: date("day", { mode: "string" }).notNull(),
+  model: text("model").notNull(),
+  heldMicros: bigint("held_micros", { mode: "number" }).notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+/**
  * Grounded web searches run per UTC day, across every workspace: the
  * provider's free daily allowance is per project, so the counter is too.
  */
