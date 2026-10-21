@@ -14,12 +14,13 @@ import "server-only";
  */
 
 import {
-  createBillingExecutions,
+  billingExecutionPorts,
   ensureBillingSettingsRow,
   ensurePlanRows,
 } from "@intelligo-dev/billing";
 import { DEFAULT_MARGIN_BP } from "@intelligo-dev/executions/pricing";
 import {
+  registerActionLimitKeys,
   registerProductFeatures,
   registerProductPlans,
   registerRateLimits,
@@ -33,14 +34,22 @@ import {
   setRequestContextSource,
 } from "@intelligo-dev/core/request-context";
 import {
-  DEFAULT_MODELS,
+  createExecutions,
   registerModels,
   type ModelPricing,
 } from "@intelligo-dev/executions";
 import { nextBackgroundTasks, nextRequestContext } from "@intelligo-dev/next";
 import { createLogger } from "@intelligo-dev/core/logger";
 
-import { FEATURES, PLANS, RATE_LIMITS, TEAM_MEMBER_LIMITS } from "./plans";
+import { withSpendBudget } from "./budget";
+import { MODELS } from "./models";
+import {
+  ACTION_LIMIT_KEYS,
+  FEATURES,
+  PLANS,
+  RATE_LIMITS,
+  TEAM_MEMBER_LIMITS,
+} from "./plans";
 import { onWorkspaceCreated } from "./workspace-bootstrap";
 
 /** Identifies your product to the billing engine. */
@@ -52,6 +61,7 @@ export const PRODUCT_SLUG = "idea-partner";
  */
 export const CAPABILITIES = {
   assistantMessage: "assistant.message",
+  chatMessage: "chat.message",
 } as const;
 
 /**
@@ -155,20 +165,20 @@ function bind(): void {
   registerProductFeatures(PRODUCT_SLUG, FEATURES);
   registerTeamMemberLimits(PRODUCT_SLUG, TEAM_MEMBER_LIMITS);
   registerRateLimits(PRODUCT_SLUG, RATE_LIMITS);
+  registerActionLimitKeys(PRODUCT_SLUG, ACTION_LIMIT_KEYS);
 
-  // What each model costs. The framework ships a catalogue as data and
-  // registers none of it: an id with no registered price throws where
-  // the price is needed, rather than being guessed. Swap in your own
-  // contracted rates, or add a model the framework has never heard of,
-  // by passing your own array here.
-  registerModels(DEFAULT_MODELS);
+  // What each model costs: only the models this deployment runs, so an
+  // id it was never meant to bill is refused at admission.
+  registerModels(MODELS);
   // The stand-in model of app/api/assistant/route.ts, which calls no
   // provider and so costs nothing. Remove it with the stand-in.
   registerModels([ECHO_MODEL]);
 }
 
-// The execution boundary, bound to the billing engine: admission
-// reserves the worst-case cost atomically, settlement records usage and
-// deducts credits, reconcile() can tell a committed charge from none.
-// Pass a port to replace one.
-export const executions = createBillingExecutions();
+// The execution boundary, bound to the billing engine with the
+// deployment's spend cap in front: admission holds the run's worst case
+// against the cap and then the workspace's allowance, settlement books
+// what it cost in both.
+export const executions = createExecutions(
+  withSpendBudget(billingExecutionPorts())
+);

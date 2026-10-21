@@ -50,6 +50,11 @@ import type { FileUIPart } from "ai";
 import { useTranslations } from "next-intl";
 
 import { ArtifactCard } from "@/components/chat/artifact-card";
+import {
+  BuildMapResult,
+  EconomicsResult,
+  IdeaCardResult,
+} from "@/components/ideas/tool-cards";
 import type {
   AgentActivitySearch,
   AgentActivityTool,
@@ -207,6 +212,9 @@ export const TOOL_RENDERERS: Record<
   ToolRenderer | ComponentType<ToolRendererProps>
 > = {
   saveArtifact: { component: ArtifactLinkCard, canvas: { kind: "text" } },
+  writeIdeaCard: { component: IdeaCardResult, canvas: { kind: "text" } },
+  computeUnitEconomics: EconomicsResult,
+  mapToIntelligo: BuildMapResult,
   editFile: FileDiffCard,
   generateImage: ImageGenerationCard,
 };

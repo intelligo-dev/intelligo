@@ -53,6 +53,8 @@
 import type { ComponentType } from "react";
 import type { UIMessage } from "ai";
 
+import { findIdeas } from "@/actions/ideas";
+
 /** Props passed to a consumer-bound `headerRight` component. */
 export interface ChatHeaderRightProps {
   conversationId: string;
@@ -157,4 +159,46 @@ export interface ChatConfig {
  * Default chat configuration — a fresh install has no product identity,
  * starters, attachments or commands to add.
  */
-export const chatConfig: ChatConfig = {};
+/**
+ * The partner agent's chat: its identity, starters that each open a
+ * different kind of founder conversation, slash commands for the three
+ * tools a founder asks for by name, and `@` to bring a saved idea in.
+ */
+export const chatConfig: ChatConfig = {
+  agent: { id: "partner", name: "Idea Partner", icon: "💡" },
+  starters: [
+    "ideas.starters.dentist",
+    "ideas.starters.agency",
+    "ideas.starters.compare",
+    "ideas.starters.margin",
+  ],
+  commands: [
+    {
+      id: "card",
+      labelKey: "ideas.commands.card",
+      descriptionKey: "ideas.commands.cardHint",
+      insert: "Write the idea card for this.",
+    },
+    {
+      id: "price",
+      labelKey: "ideas.commands.price",
+      descriptionKey: "ideas.commands.priceHint",
+      insert: "Price this: what does one customer cost me a month, and what margin is left at my price?",
+    },
+    {
+      id: "build",
+      labelKey: "ideas.commands.build",
+      descriptionKey: "ideas.commands.buildHint",
+      insert: "How would I build this on Intelligo? Map it and give me the commands.",
+    },
+  ],
+  mentions: {
+    search: async (query) =>
+      (await findIdeas(query)).map((idea) => ({
+        id: idea.id,
+        label: idea.title,
+        description: idea.stage,
+        groupKey: "ideas.commands.mentionGroup",
+      })),
+  },
+};

@@ -1,44 +1,54 @@
 /**
- * Your plans and feature gates.
+ * Plans and feature gates.
  *
- * The billing engine knows only the shape; the names, prices, and
- * limits are yours, read through the registry your composition root
- * populates. `monthlyAllowance` is what the credit engine enforces: an
- * amount with its currency, which must be the one your composition root
- * declares to `ensureBillingSettingsRow`.
+ * This deployment is a public demo running on a fixed model budget
+ * (`lib/budget.ts`), so a plan buys features, never more model time: Pro
+ * has the same allowance as Free. Checkout runs in Stripe's test mode.
  *
- * `definePlans` makes the slugs a type: every map below that names a plan
- * is checked against them, so a misspelt slug fails to compile instead
- * of denying a feature at runtime.
+ * `monthlyAllowance` is charged money, at the deployment's margin over
+ * provider cost (4×), so $0.10 is $0.025 of Gemini Flash-Lite — a few
+ * full idea sessions.
  */
 
 import { fromMajor } from "@intelligo-dev/core/money";
 import { definePlans, forPlans } from "@intelligo-dev/billing/plans";
 
+const ALLOWANCE = fromMajor(0.1, "USD");
+
 export const PLANS = definePlans({
   free: {
     name: "Free",
     slug: "free",
-    description: "Get started",
+    description: "Pressure-test your ideas",
     priceOneTime: 0,
-    targetAudience: "Everyone",
-    aiModelLabel: "Base",
-    /** Half a dollar of model time a month — roughly a hundred cheap turns. */
-    monthlyAllowance: fromMajor(0.5, "USD"),
-    limits: {},
-    features: [],
+    targetAudience: "Solo founders",
+    aiModelLabel: "Gemini Flash-Lite",
+    monthlyAllowance: ALLOWANCE,
+    limits: { ideaCards: 3, researchRuns: 1 },
+    features: [
+      "3 idea cards a month",
+      "Unit economics on real model prices",
+      "Build plan with install commands",
+      "Share by link",
+    ],
   },
   pro: {
     name: "Pro",
     slug: "pro",
-    description: "For daily use",
-    priceOneTime: 20,
-    targetAudience: "Teams",
-    aiModelLabel: "Advanced",
-    /** $15 of model time inside a $20 plan. */
-    monthlyAllowance: fromMajor(15, "USD"),
-    limits: {},
-    features: [],
+    description: "For founders comparing many ideas",
+    priceOneTime: 9,
+    priceMonthly: 9,
+    priceYearly: 90,
+    targetAudience: "Founders and small teams",
+    aiModelLabel: "Gemini Flash-Lite",
+    monthlyAllowance: ALLOWANCE,
+    limits: { ideaCards: 50, researchRuns: 10 },
+    features: [
+      "50 idea cards a month",
+      "Public cards in the gallery",
+      "Up to 5 co-founders",
+      "Stripe test mode: no real charge",
+    ],
   },
 });
 
@@ -51,27 +61,26 @@ const plans = forPlans(PLANS);
  */
 export const FEATURES = plans.features({
   assistant: ["free", "pro"],
-  // POST /api/chat (the `chat` registry item). Every plan, so a clean
-  // install can chat with no configuration; tighten to ["pro"] to put
-  // chat behind a paywall.
   chat: ["free", "pro"],
+  idea_cards: ["free", "pro"],
+  research: ["free", "pro"],
+  public_gallery: ["pro"],
+  file_uploads: ["pro"],
 });
 
-/**
- * Seats per plan: how many members a workspace on each plan may hold,
- * the owner included. -1 is unlimited. A plan left out gets one seat,
- * which refuses every invitation.
- */
+/** The plan limit each counted action reads. */
+export const ACTION_LIMIT_KEYS = {
+  idea_card: "ideaCards",
+  research_run: "researchRuns",
+} as const;
+
 export const TEAM_MEMBER_LIMITS = plans.values({
-  free: 3,
-  pro: 25,
+  free: 2,
+  pro: 5,
 });
 
-/**
- * Chat requests per minute per workspace, by plan. A plan left out gets
- * 10, a floor that protects the database rather than a product decision.
- */
+/** Chat requests per minute per workspace. */
 export const RATE_LIMITS = plans.values({
-  free: 10,
-  pro: 60,
+  free: 6,
+  pro: 12,
 });

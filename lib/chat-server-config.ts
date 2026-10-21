@@ -118,10 +118,12 @@ import "server-only";
  * else.
  */
 
+import { hasToolCall } from "ai";
 import type { ChatMessages, ChatServerConfig } from "@intelligo-dev/chat";
 import { getTranslations } from "next-intl/server";
 
 import { routing } from "@/i18n/routing";
+import { PARTNER_PROMPT, partnerTools } from "@/lib/agents/partner";
 import { CHAT_MODEL_ID, getChatModel } from "@/lib/chat-model";
 import { CHAT_MODELS } from "@/lib/chat-models";
 import { composeIntelligo, executions } from "@/lib/intelligo";
@@ -158,12 +160,20 @@ export const chatServerConfig: ChatServerConfig = {
 
   featureKey: "chat",
   capability: "chat.message",
-  maxMessageLength: 8000,
-  maxSteps: 5,
+  maxMessageLength: 4000,
+  // A reply, a search and a card fit in three model calls; each step is
+  // held against the spend cap at its worst case, so fewer is cheaper.
+  maxSteps: 3,
+  windowing: { maxMessages: 24 },
 
   agent: {
-    id: "assistant",
-    systemPrompt:
-      "You are a helpful assistant embedded in a SaaS product. Be concise and direct.",
+    id: "partner",
+    systemPrompt: PARTNER_PROMPT,
+    tools: partnerTools,
+    // An intake question waits for the founder's click.
+    stopWhen: hasToolCall("askIntake"),
+    providerOptions: {
+      google: { thinkingConfig: { thinkingBudget: 0 } },
+    },
   },
 };

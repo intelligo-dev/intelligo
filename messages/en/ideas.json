@@ -1,0 +1,68 @@
+{
+  "starters": {
+    "dentist": "I run a dental clinic. What AI SaaS could I build for clinics like mine?",
+    "agency": "Validate this: an AI that writes weekly client reports for marketing agencies",
+    "compare": "I have three ideas and one weekend. Help me pick one.",
+    "margin": "Would $19/month cover the AI cost of a meeting-notes app?"
+  },
+  "commands": {
+    "card": "Write the idea card",
+    "cardHint": "Turn this conversation into a scored, sourced card",
+    "price": "Price it",
+    "priceHint": "Cost per customer and margin on real model prices",
+    "build": "Build it on Intelligo",
+    "buildHint": "Registry pages, seams and the commands to start",
+    "mentionGroup": "Your ideas"
+  },
+  "errors": {
+    "notFound": "That idea no longer exists.",
+    "forbidden": "Only an owner or admin can do that.",
+    "invalid": "That request wasn't valid.",
+    "generic": "Something went wrong. Please try again."
+  },
+  "score": "Score",
+  "copy": "Copy",
+  "copied": "Copied",
+  "verdict": {
+    "go": "Go",
+    "pivot": "Pivot",
+    "kill": "Kill"
+  },
+  "stage": {
+    "exploring": "Exploring",
+    "validated": "Validated",
+    "building": "Building",
+    "killed": "Killed"
+  },
+  "visibility": {
+    "workspace": "Workspace only",
+    "link": "Anyone with the link",
+    "public": "Public"
+  },
+  "tool": {
+    "writing": "Writing the idea card",
+    "writingBody": "Reading the conversation and checking every claim for a source…",
+    "open": "Open card",
+    "version": "v{version}",
+    "costHint": "What writing this card cost the model provider, from the usage ledger.",
+    "limitTitle": "Idea card limit reached",
+    "limitBody": "You have written {used} of {limit} idea cards this month on your plan.",
+    "upgrade": "See plans"
+  },
+  "economics": {
+    "title": "Unit economics on {model}",
+    "pricing": "Pricing the idea",
+    "unknownModel": "{model} has no registered price, so it cannot be priced. Nothing is guessed.",
+    "perAction": "Per AI action",
+    "perUserMonth": "Per customer a month",
+    "credits": "Billed as credits ({margin}×)",
+    "grossMargin": "Gross margin",
+    "breakEven": "One seat's price pays for {actions, number} actions before it loses money."
+  },
+  "build": {
+    "title": "{count, plural, one {# registry page} other {# registry pages}} to install",
+    "mapping": "Mapping onto Intelligo",
+    "youWrite": "What you write yourself",
+    "commands": "Start here"
+  }
+}
