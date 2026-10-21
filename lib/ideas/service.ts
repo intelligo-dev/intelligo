@@ -376,6 +376,39 @@ export async function moderateIdea(
   });
 }
 
+export type ModerationRow = Pick<
+  Idea,
+  "id" | "title" | "oneLiner" | "visibility" | "featured" | "hiddenAt" | "shareToken" | "score" | "updatedAt"
+> & { openReports: number };
+
+/**
+ * For the operator, across workspaces: every public card, and any shared
+ * card with an open report, the reported ones first.
+ */
+export async function listModerationQueue(limit = 100): Promise<ModerationRow[]> {
+  const openReports = sql<number>`(
+    select count(*)::int from ${ideaReports}
+    where ${ideaReports.ideaId} = ${ideas.id} and ${ideaReports.resolvedAt} is null
+  )`;
+  return db
+    .select({
+      id: ideas.id,
+      title: ideas.title,
+      oneLiner: ideas.oneLiner,
+      visibility: ideas.visibility,
+      featured: ideas.featured,
+      hiddenAt: ideas.hiddenAt,
+      shareToken: ideas.shareToken,
+      score: ideas.score,
+      updatedAt: ideas.updatedAt,
+      openReports,
+    })
+    .from(ideas)
+    .where(or(eq(ideas.visibility, "public"), sql`${openReports} > 0`))
+    .orderBy(desc(openReports), desc(ideas.updatedAt))
+    .limit(limit);
+}
+
 /** Every idea's stage count in a workspace, for the board's facets. */
 export async function countByStage(
   workspaceId: string

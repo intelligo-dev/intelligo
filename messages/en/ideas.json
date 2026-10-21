@@ -96,6 +96,19 @@
       "unfeature": "Removed from the gallery"
     }
   },
+  "moderation": {
+    "title": "Moderation",
+    "description": "Public cards and anything readers reported. Featuring puts a card in the gallery and the sitemap; hiding takes it offline everywhere.",
+    "empty": "No public or reported cards.",
+    "state": "State",
+    "reports": "Open reports",
+    "featured": "Featured",
+    "hidden": "Hidden",
+    "feature": "Feature",
+    "unfeature": "Unfeature",
+    "hide": "Hide",
+    "unhide": "Restore"
+  },
   "budget": {
     "today": "Today's model budget for this demo is spent. The partner is back at midnight UTC; your ideas are all still here.",
     "total": "This demo's model budget is spent. Your ideas are all still here, and the source is open to run your own.",
