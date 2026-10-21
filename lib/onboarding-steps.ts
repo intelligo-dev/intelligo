@@ -15,6 +15,7 @@
  * persist through a server action, never a service imported here.
  */
 
+import { saveFounderAnswers } from "@/actions/founder";
 import { saveDisplayName } from "@/actions/onboarding";
 
 export type OnboardingFieldType = "text" | "select-cards";
@@ -73,35 +74,46 @@ export interface OnboardingConfig {
 export const onboardingConfig: OnboardingConfig = {
   steps: [
     {
-      id: "purpose",
-      titleKey: "onboarding.steps.purpose.title",
-      descriptionKey: "onboarding.steps.purpose.description",
+      id: "stage",
+      titleKey: "onboarding.steps.stage.title",
+      descriptionKey: "onboarding.steps.stage.description",
       fields: [
         {
-          id: "purpose",
+          id: "stage",
           type: "select-cards",
-          labelKey: "onboarding.steps.purpose.label",
+          labelKey: "onboarding.steps.stage.label",
           required: true,
-          options: [
-            {
-              value: "personal",
-              labelKey: "onboarding.steps.purpose.options.personal.label",
-              descriptionKey:
-                "onboarding.steps.purpose.options.personal.description",
-            },
-            {
-              value: "team",
-              labelKey: "onboarding.steps.purpose.options.team.label",
-              descriptionKey:
-                "onboarding.steps.purpose.options.team.description",
-            },
-            {
-              value: "clients",
-              labelKey: "onboarding.steps.purpose.options.clients.label",
-              descriptionKey:
-                "onboarding.steps.purpose.options.clients.description",
-            },
-          ],
+          options: (["hunting", "one_idea", "building"] as const).map((value) => ({
+            value,
+            labelKey: `onboarding.steps.stage.options.${value}.label`,
+            descriptionKey: `onboarding.steps.stage.options.${value}.description`,
+          })),
+        },
+      ],
+    },
+    {
+      id: "edge",
+      titleKey: "onboarding.steps.edge.title",
+      descriptionKey: "onboarding.steps.edge.description",
+      fields: [
+        {
+          id: "edge",
+          type: "select-cards",
+          labelKey: "onboarding.steps.edge.label",
+          required: true,
+          options: (["developer", "domain_expert", "designer", "marketer"] as const).map(
+            (value) => ({
+              value,
+              labelKey: `onboarding.steps.edge.options.${value}.label`,
+              descriptionKey: `onboarding.steps.edge.options.${value}.description`,
+            })
+          ),
+        },
+        {
+          id: "industry",
+          type: "text",
+          labelKey: "onboarding.steps.edge.industryLabel",
+          placeholderKey: "onboarding.steps.edge.industryPlaceholder",
         },
       ],
     },
@@ -124,9 +136,14 @@ export const onboardingConfig: OnboardingConfig = {
     titleKey: "onboarding.complete.title",
     descriptionKey: "onboarding.complete.description",
     ctaLabelKey: "onboarding.complete.cta",
-    ctaHref: "/dashboard",
+    ctaHref: "/chat",
   },
   onStepSubmit: async (stepId, answers) => {
+    // What the founder said becomes the partner's context.
+    if (stepId === "edge") {
+      const saved = await saveFounderAnswers(answers);
+      if (!saved.success) throw new Error(saved.error);
+    }
     if (stepId === "profile" && answers.displayName) {
       const saved = await saveDisplayName(answers.displayName);
       if (!saved.success) throw new Error(saved.error);

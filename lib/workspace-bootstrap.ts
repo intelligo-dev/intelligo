@@ -1,30 +1,46 @@
 import "server-only";
 
 import type { WorkspaceCreated } from "@intelligo-dev/auth";
+import { createLogger } from "@intelligo-dev/core/logger";
+import { createNotification } from "@intelligo-dev/core/notifications";
+
+import { SAMPLE_CARD } from "@/lib/ideas/sample";
+import { createIdea } from "@/lib/ideas/service";
 
 /**
- * Runs once, when a user's personal workspace is created — at signup,
- * or the first time the app finds the user without one: the place for
- * trial credits, referral bonuses or any other one-time provisioning.
- * `lib/intelligo.ts` sets it with `setWorkspaceCreatedHandler`, so
- * `@intelligo-dev/auth` never imports billing.
- *
- * A failure is logged and does not fail the signup.
+ * What a new workspace starts with, bound from the composition root: an
+ * example card on the board and a note pointing at the partner. Each is
+ * best-effort — a missing example is not worth failing a sign-up over.
  */
-export async function onWorkspaceCreated(
-  _created: WorkspaceCreated
-): Promise<void> {
-  // Provisions nothing by default.
-}
 
-// Example: grant the registered trial with `@intelligo-dev/billing`
-// (replace the export above):
-//
-// import { provisionTrialCredits } from "@intelligo-dev/billing";
-//
-// export async function onWorkspaceCreated({
-//   workspaceId,
-//   email,
-// }: WorkspaceCreated): Promise<void> {
-//   await provisionTrialCredits({ workspaceId, email });
-// }
+const log = createLogger("WorkspaceBootstrap");
+
+export async function onWorkspaceCreated({
+  workspaceId,
+  userId,
+}: WorkspaceCreated): Promise<void> {
+  const actor = { workspaceId, userId };
+  const [idea, note] = await Promise.allSettled([
+    createIdea(actor, SAMPLE_CARD, { source: "manual" }),
+    createNotification({
+      userId,
+      workspaceId,
+      type: "idea_ready",
+      title: "Your partner is ready",
+      message:
+        "Describe an idea in a sentence. There's an example card on your Ideas board to show what you'll get.",
+      metadata: { href: "/chat" },
+    }),
+  ]);
+  for (const [what, result] of [
+    ["example idea", idea],
+    ["welcome notification", note],
+  ] as const) {
+    if (result.status === "rejected") {
+      log.error(`Bootstrapping the ${what} failed`, {
+        workspaceId,
+        error: result.reason instanceof Error ? result.reason.message : String(result.reason),
+      });
+    }
+  }
+}

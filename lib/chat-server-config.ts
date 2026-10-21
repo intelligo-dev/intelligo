@@ -123,6 +123,7 @@ import type { ChatMessages, ChatServerConfig } from "@intelligo-dev/chat";
 import { getTranslations } from "next-intl/server";
 
 import { routing } from "@/i18n/routing";
+import { founderContext } from "@/lib/agents/founder-profile";
 import {
   NO_REASONING,
   PARTNER_PROMPT,
@@ -170,12 +171,18 @@ export const chatServerConfig: ChatServerConfig = {
   maxSteps: 3,
   windowing: { maxMessages: 24 },
 
-  agent: {
+  // The partner, told what the founder said at onboarding.
+  resolveAgent: async (turn) => ({
     id: "partner",
-    systemPrompt: PARTNER_PROMPT,
-    tools: partnerTools,
+    systemPrompt:
+      PARTNER_PROMPT +
+      (await founderContext({
+        workspaceId: turn.workspaceId,
+        userId: turn.userId,
+      })),
+    tools: partnerTools(turn),
     // An intake question waits for the founder's click.
     stopWhen: hasToolCall("askIntake"),
     providerOptions: { openrouter: NO_REASONING },
-  },
+  }),
 };

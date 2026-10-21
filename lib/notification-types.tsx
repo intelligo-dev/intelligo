@@ -19,7 +19,7 @@
  * cannot cross from a server component to a client one as a prop.
  */
 
-import type { LucideIcon } from "lucide-react";
+import { Lightbulb, type LucideIcon } from "lucide-react";
 
 export interface NotificationTypeStyle {
   icon: LucideIcon;
@@ -29,4 +29,6 @@ export interface NotificationTypeStyle {
 
 export type NotificationTypeMap = Record<string, NotificationTypeStyle>;
 
-export const notificationTypes: NotificationTypeMap = {};
+export const notificationTypes: NotificationTypeMap = {
+  idea_ready: { icon: Lightbulb, className: "text-warning" },
+};

@@ -26,6 +26,9 @@
 
 import type { ComponentType } from "react";
 
+import { BudgetBanner } from "@/components/shell/budget-banner";
+import { HeaderExtras } from "@/components/shell/header-extras";
+
 export interface ShellConfig {
   /** Rendered inside `SidebarInset`, above `main`. Takes no props. */
   bannerTop?: ComponentType;
@@ -47,4 +50,7 @@ export interface ShellConfig {
   onboardingRedirect?: string | false;
 }
 
-export const shellConfig: ShellConfig = {};
+export const shellConfig: ShellConfig = {
+  bannerTop: BudgetBanner,
+  headerRight: HeaderExtras,
+};

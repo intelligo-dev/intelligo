@@ -163,7 +163,7 @@
     "rateLimited": "Rate limit exceeded. Try again in {seconds}s.",
     "featureGated": "Chat isn't included in your current plan.",
     "internalError": "Something went wrong.",
-    "quotaExceeded": "Usage quota exceeded. Upgrade your plan or purchase credits.",
+    "quotaExceeded": "You have used this month's model allowance, or the demo's budget for today is spent. Your ideas are still on the board.",
     "messageTooLong": "Message is too long (max {max, plural, one {# character} other {# characters}}).",
     "streamError": "Something went wrong while generating a response.",
     "attachmentRejected": "That attachment type isn't accepted.",

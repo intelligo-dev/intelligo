@@ -96,6 +96,11 @@
       "unfeature": "Removed from the gallery"
     }
   },
+  "budget": {
+    "today": "Today's model budget for this demo is spent. The partner is back at midnight UTC; your ideas are all still here.",
+    "total": "This demo's model budget is spent. Your ideas are all still here, and the source is open to run your own.",
+    "see": "See the bill"
+  },
   "panel": {
     "previous": "Previous idea",
     "next": "Next idea",
