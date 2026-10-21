@@ -406,7 +406,7 @@ function IdeaSummary({ open }: { open: OpenIdea }) {
   );
 }
 
-function StageSelect({
+export function StageSelect({
   value,
   onChange,
 }: {

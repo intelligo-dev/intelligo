@@ -103,6 +103,18 @@ const NEEDS: Record<Capability, Need> = {
   },
 };
 
+/** What an AI SaaS on Intelligo needs before its own product code. */
+export const BASELINE_CAPABILITIES: readonly Capability[] = [
+  "accounts",
+  "teams",
+  "subscriptions",
+  "usage_billing",
+  "chat",
+  "agent_tools",
+  "documents",
+  "onboarding",
+];
+
 /** Installed by every app: the shell, its settings and its error pages. */
 const BASE_ITEMS = ["app-shell", "settings-shell", "route-error"];
 

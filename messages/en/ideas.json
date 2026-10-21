@@ -46,6 +46,54 @@
     "emptyTitle": "No ideas yet",
     "emptyBody": "Describe an idea to the partner. It asks a few sharp questions, then writes a scored card with sources, unit economics and a build plan."
   },
+  "detail": {
+    "back": "All ideas",
+    "continue": "Continue the conversation",
+    "export": "Export PLAN.md",
+    "tabs": {
+      "card": "Card",
+      "economics": "Unit economics",
+      "build": "Build plan",
+      "versions": "Versions ({count})",
+      "activity": "Activity"
+    },
+    "assumptions": "{count, plural, one {# assumption to test} other {# assumptions to test}}",
+    "economicsIntro": "{actions, number} AI actions per customer a month, {input, number} input and {output, number} output tokens each, at {price} a seat.",
+    "source": {
+      "chat": "Written in chat",
+      "manual": "Edited",
+      "research": "From deep research"
+    },
+    "changes": "v{from} → v{to}",
+    "changed": "Changed",
+    "changesLabel": "Changes",
+    "cardCost": "Writing every version of this card cost {cost} in model time.",
+    "sharing": "Who can see it",
+    "visibilityChanged": {
+      "workspace": "Only your workspace can see it now",
+      "link": "Anyone with the link can read it",
+      "public": "It's public — an operator can feature it in the gallery"
+    },
+    "copyLink": "Copy link",
+    "galleryNote": "Public cards appear in the gallery once an operator features them.",
+    "danger": "Delete",
+    "holdToDelete": "Hold to delete",
+    "holding": "Keep holding…",
+    "holdDescription": "Press and hold to delete this idea and every version. Release to cancel."
+  },
+  "activity": {
+    "idea.created": "Card written",
+    "idea.updated": "New version",
+    "idea.stage_changed": "Stage changed",
+    "idea.shared": "Shared",
+    "idea.unshared": "Made private to the workspace",
+    "idea.exported": "Exported as PLAN.md",
+    "idea.reported": "Reported by a reader",
+    "idea.hide": "Hidden by an operator",
+    "idea.unhide": "Restored by an operator",
+    "idea.feature": "Featured in the gallery",
+    "idea.unfeature": "Removed from the gallery"
+  },
   "panel": {
     "previous": "Previous idea",
     "next": "Next idea",
