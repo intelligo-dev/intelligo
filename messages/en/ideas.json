@@ -82,17 +82,19 @@
     "holdDescription": "Press and hold to delete this idea and every version. Release to cancel."
   },
   "activity": {
-    "idea.created": "Card written",
-    "idea.updated": "New version",
-    "idea.stage_changed": "Stage changed",
-    "idea.shared": "Shared",
-    "idea.unshared": "Made private to the workspace",
-    "idea.exported": "Exported as PLAN.md",
-    "idea.reported": "Reported by a reader",
-    "idea.hide": "Hidden by an operator",
-    "idea.unhide": "Restored by an operator",
-    "idea.feature": "Featured in the gallery",
-    "idea.unfeature": "Removed from the gallery"
+    "idea": {
+      "created": "Card written",
+      "updated": "New version",
+      "stage_changed": "Stage changed",
+      "shared": "Shared",
+      "unshared": "Made private to the workspace",
+      "exported": "Exported as PLAN.md",
+      "reported": "Reported by a reader",
+      "hide": "Hidden by an operator",
+      "unhide": "Restored by an operator",
+      "feature": "Featured in the gallery",
+      "unfeature": "Removed from the gallery"
+    }
   },
   "panel": {
     "previous": "Previous idea",
