@@ -78,12 +78,35 @@ describe.skipIf(!url)("deployment spend budget", () => {
     });
   });
 
-  it("books a fixed fee only while the caps have room", async () => {
+  it("holds a fixed-price run at its price and books exactly that", async () => {
+    const ports = budget.withSpendBudget({
+      checkEntitlement: async () => ({ allowed: true }),
+      settleUsage: async () => undefined,
+      releaseHold: async () => undefined,
+      findSettlement: async () => null,
+    });
+    const fee = (requestId: string) => ({
+      workspaceId: "w",
+      capability: "partner.search",
+      requestId,
+      price: { amount: 3_000, currency: "USD" } as never,
+    });
     await budget.holdSpend(run("a"));
-    expect(await budget.chargeFixedSpend(3_000)).toBe(true);
-    // 2,600 held + 3,000 booked + 3,000 would cross $0.006.
-    expect(await budget.chargeFixedSpend(3_000)).toBe(false);
-    expect((await budget.spendSummary()).todayMicros).toBe(3_000);
+    expect((await ports.checkEntitlement(fee("f1"))).allowed).toBe(true);
+    // 2,600 held + 3,000 held + 3,000 would cross $0.006.
+    expect((await ports.checkEntitlement(fee("f2"))).code).toBe(
+      budget.BUDGET_EXHAUSTED
+    );
+    await ports.settleUsage({
+      ...fee("f1"),
+      inputTokens: 0,
+      outputTokens: 0,
+      totalTokens: 0,
+      usingTrialCredits: false,
+    });
+    const summary = await budget.spendSummary();
+    expect(summary.todayMicros).toBe(3_000);
+    expect(summary.heldMicros).toBe(2_600);
   });
 
   it("never lets concurrent admissions cross the cap", async () => {

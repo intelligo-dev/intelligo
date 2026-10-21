@@ -17,6 +17,25 @@
     "generic": "Something went wrong."
   },
   "steps": {
+    "purpose": {
+      "title": "What will you use this workspace for?",
+      "description": "This helps us tailor your experience.",
+      "label": "Purpose",
+      "options": {
+        "personal": {
+          "label": "A personal project",
+          "description": "Just me, exploring on my own"
+        },
+        "team": {
+          "label": "My team or company",
+          "description": "I'll invite others to this workspace"
+        },
+        "clients": {
+          "label": "Client work",
+          "description": "I'm working on behalf of clients"
+        }
+      }
+    },
     "stage": {
       "title": "Where are you with your idea?",
       "description": "The partner starts from here instead of asking.",

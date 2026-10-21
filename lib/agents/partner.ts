@@ -22,7 +22,8 @@ import { sanitizeForSystemPrompt } from "@intelligo-dev/core/prompt";
 import { providerCost } from "@intelligo-dev/executions/pricing";
 import { z } from "zod";
 
-import { chargeFixedSpend } from "@/lib/budget";
+import { CAPABILITIES as RUNS, executions } from "@/lib/intelligo";
+import { money } from "@intelligo-dev/core/money";
 import { hasProviderKey, partnerModel } from "@/lib/provider";
 import { CAPABILITIES, mapToIntelligo } from "@/lib/ideas/build-map";
 import { cardToMarkdown, IdeaCardSchema } from "@/lib/ideas/card";
@@ -325,9 +326,11 @@ const SearchAnswer = z.object({
 
 /**
  * A web search through OpenRouter's search plugin on the partner model,
- * one call per use, while today's search allowance and the spend cap
- * last. Tokens settle with the turn; the plugin's per-result fee is booked
- * against the deployment cap.
+ * one call per use, while today's search allowance lasts. Its tokens
+ * settle with the turn; the plugin's per-result fee is an execution of its
+ * own at a fixed price — resold at cost — so it is held against the
+ * workspace's allowance and the deployment cap like any run, charged to
+ * the workspace's ledger once the search answers, and released if it fails.
  */
 function webSearchTool(turn: ChatTurnContext) {
   return tool({
@@ -335,8 +338,18 @@ function webSearchTool(turn: ChatTurnContext) {
       "Search the web for competitors, prices or market facts. Returns an answer and numbered sources; cite as [n].",
     inputSchema: z.object({ query: z.string().min(1).max(300) }),
     execute: async ({ query }, { abortSignal }) => {
-      if (!(await takeSearch()) || !(await chargeFixedSpend(SEARCH_FEE_MICROS))) {
+      if (!(await takeSearch())) {
         return { answer: "", sources: [], skipped: "daily_search_limit" };
+      }
+      const fee = await executions.begin({
+        workspaceId: turn.workspaceId,
+        userId: turn.userId,
+        capability: RUNS.webSearch,
+        price: money(SEARCH_FEE_MICROS, "USD"),
+        metadata: { conversationId: turn.conversationId },
+      });
+      if (!fee.allowed) {
+        return { answer: "", sources: [], skipped: fee.code ?? "refused" };
       }
       try {
         const result = await generateText({
@@ -361,8 +374,10 @@ function webSearchTool(turn: ChatTurnContext) {
           domain: new URL(source.url).hostname.replace(/^www\./, ""),
           title: source.title,
         }));
+        await fee.complete({ metadata: { results: sources.length } });
         return { answer: result.output.answer, sources };
       } catch (error) {
+        await fee.fail({ error });
         log.error("Search failed", {
           error: error instanceof Error ? error.message : String(error),
         });

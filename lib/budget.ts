@@ -60,8 +60,10 @@ export async function holdSpend(input: {
   requestId: string;
   model: string;
   workload?: Workload;
+  /** A fixed cost to hold instead of the model's worst case. */
+  micros?: number;
 }): Promise<HoldDecision> {
-  const held = worstCaseMicros(input.model, input.workload);
+  const held = input.micros ?? worstCaseMicros(input.model, input.workload);
   if (held === 0) return { allowed: true, heldMicros: 0 };
   const caps = budgetCaps();
   const day = utcDay();
@@ -103,44 +105,6 @@ export async function holdSpend(input: {
 }
 
 /**
- * Books a fee that is not tokens — a search provider's per-result price —
- * if the caps still have room for it. The workspace's ledger never sees
- * it; the deployment's cap is what it would otherwise slip past.
- */
-export async function chargeFixedSpend(micros: number): Promise<boolean> {
-  if (micros <= 0) return true;
-  const caps = budgetCaps();
-  const day = utcDay();
-  return db.transaction(async (tx) => {
-    await tx.execute(lock);
-    const [totals] = await tx
-      .select({
-        used: sql<number>`coalesce(sum(${spendDaily.spentMicros} + ${spendDaily.heldMicros}), 0)::bigint`,
-      })
-      .from(spendDaily);
-    const [today] = await tx
-      .select()
-      .from(spendDaily)
-      .where(eq(spendDaily.day, day));
-    const usedToday = (today?.spentMicros ?? 0) + (today?.heldMicros ?? 0);
-    if (
-      Number(totals?.used ?? 0) + micros > caps.totalMicros ||
-      usedToday + micros > caps.dailyMicros
-    ) {
-      return false;
-    }
-    await tx
-      .insert(spendDaily)
-      .values({ day, spentMicros: micros })
-      .onConflictDoUpdate({
-        target: spendDaily.day,
-        set: { spentMicros: sql`${spendDaily.spentMicros} + ${micros}` },
-      });
-    return true;
-  });
-}
-
-/**
  * Books what a run cost and lets its hold go. Idempotent: the hold row is
  * deleted in the same transaction, so a second settlement of the same
  * request finds nothing to swap and books nothing.
@@ -150,6 +114,8 @@ export async function settleSpend(input: {
   model?: string;
   inputTokens: number;
   outputTokens: number;
+  /** A fixed cost the run was held at, booked instead of its tokens. */
+  fixedMicros?: number;
 }): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.execute(lock);
@@ -159,9 +125,11 @@ export async function settleSpend(input: {
       .returning();
     if (!hold) return;
     const model = input.model ?? hold.model;
-    const spent = getModelPricing(model)
-      ? providerCost(model, input.inputTokens, input.outputTokens).amount
-      : 0;
+    const spent =
+      input.fixedMicros ??
+      (getModelPricing(model)
+        ? providerCost(model, input.inputTokens, input.outputTokens).amount
+        : 0);
     await tx
       .update(spendDaily)
       .set({
@@ -241,11 +209,14 @@ export function withSpendBudget(
   return {
     ...ports,
     async checkEntitlement(request) {
-      if (request.model && !request.price) {
+      if (request.model || request.price) {
+        // A fixed-price run here is a provider fee resold at cost (a
+        // search), so its price is what the provider is paid, in USD.
         const hold = await holdSpend({
           requestId: request.requestId,
-          model: request.model,
+          model: request.model ?? "fixed",
           workload: request.workload,
+          micros: request.price?.amount,
         });
         if (!hold.allowed) {
           return {
@@ -269,6 +240,7 @@ export function withSpendBudget(
         model: settlement.model,
         inputTokens: settlement.inputTokens,
         outputTokens: settlement.outputTokens,
+        fixedMicros: settlement.price?.amount,
       });
       return result;
     },

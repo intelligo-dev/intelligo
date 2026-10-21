@@ -27,8 +27,10 @@ at `/api/spend`).
 - **Spend caps across every workspace** (`lib/budget.ts`): before a turn
   runs, its worst case is held against a daily and a total cap under one
   lock; a turn that would cross either is refused, and on settlement the
-  hold becomes what the turn cost. Search results are booked as a fixed fee.
-  Stale holds are released by the maintenance cron.
+  hold becomes what the turn cost. A web search's per-result fee is an
+  execution of its own at a fixed price, resold at cost, so it lands on the
+  workspace's ledger and the deployment cap alike. Stale holds are released
+  by the maintenance cron.
 - **Per-workspace allowance** comes from the framework's billing engine:
   $0.10 of credits a month at a 4× margin over provider cost. Plans add
   features, not model time; checkout runs in Stripe's test mode.
@@ -59,7 +61,8 @@ and writes an example card, so the whole flow works with no key and no cost.
 
 ```bash
 pnpm test                    # unit tests
-TEST_PG_URL=postgres://… pnpm test   # plus the database suites
+TEST_PG_URL=postgres://… pnpm test   # plus the database suites — on a database of their own:
+                                     # the budget suite clears the spend tables
 pnpm catalog                 # refresh the registry catalog after upgrading Intelligo
 ```
 

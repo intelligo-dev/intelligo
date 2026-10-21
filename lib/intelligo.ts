@@ -62,6 +62,8 @@ export const PRODUCT_SLUG = "idea-partner";
 export const CAPABILITIES = {
   assistantMessage: "assistant.message",
   chatMessage: "chat.message",
+  /** A web search's per-result fee, billed at cost. */
+  webSearch: "partner.search",
 } as const;
 
 /**
