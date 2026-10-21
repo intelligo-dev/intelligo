@@ -22,7 +22,7 @@ export const PLANS = definePlans({
     description: "Pressure-test your ideas",
     priceOneTime: 0,
     targetAudience: "Solo founders",
-    aiModelLabel: "Gemini Flash-Lite",
+    aiModelLabel: "Claude Haiku 5.5",
     monthlyAllowance: ALLOWANCE,
     limits: { ideaCards: 3, researchRuns: 1 },
     features: [
@@ -40,7 +40,7 @@ export const PLANS = definePlans({
     priceMonthly: 9,
     priceYearly: 90,
     targetAudience: "Founders and small teams",
-    aiModelLabel: "Gemini Flash-Lite",
+    aiModelLabel: "Claude Haiku 5.5",
     monthlyAllowance: ALLOWANCE,
     limits: { ideaCards: 50, researchRuns: 10 },
     features: [
