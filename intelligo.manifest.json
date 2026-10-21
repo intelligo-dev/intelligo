@@ -135,6 +135,37 @@
           "hash": "f2000efd8f93ccc00d8eab563f610092cd23ff59f39b62649498be9a85be5e93"
         }
       ]
+    },
+    "admin-page": {
+      "templateVersion": "1.2.0",
+      "files": [
+        {
+          "path": "app/[locale]/admin/page.tsx",
+          "hash": "bac3a098b86f473116c74dcc1bf1eff9eafca67fe8f10c626af612ac8a3ff5ee"
+        }
+      ]
+    },
+    "maintenance": {
+      "templateVersion": "1.3.0",
+      "files": [
+        {
+          "path": "app/api/cron/maintenance/route.ts",
+          "hash": "31f0a2d41cd311075240a8b11940b1513ee6d77f85a4c037f292a57efe55ec50"
+        }
+      ]
+    },
+    "vitest": {
+      "templateVersion": "1.0.0",
+      "files": [
+        {
+          "path": "vitest.config.ts",
+          "hash": "6b3a8b854e4716efdd49633f112ae265e109946cadfdecb031f5f93e9fac3ed7"
+        },
+        {
+          "path": "tests/stubs/server-only.ts",
+          "hash": "923e501affd9056e99787d2d04942d07225c0c71515f05c75c6fd1c0a6305bbd"
+        }
+      ]
     }
   },
   "registry": {

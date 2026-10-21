@@ -23,3 +23,6 @@ pnpm-debug.log*
 *.tsbuildinfo
 .vercel
 coverage/
+
+# intelligo add --force keeps what it overwrote here
+.intelligo/backup/
