@@ -1,6 +1,8 @@
 import "server-only";
 
+import { PLATFORM_ADMIN_ROLE } from "@intelligo-dev/auth";
 import { db } from "@intelligo-dev/core/db";
+import { users } from "@intelligo-dev/core/db/schema";
 import type { ExecutionPorts } from "@intelligo-dev/executions";
 import {
   getModelPricing,
@@ -62,6 +64,8 @@ export async function holdSpend(input: {
   workload?: Workload;
   /** A fixed cost to hold instead of the model's worst case. */
   micros?: number;
+  /** Held and booked like any run, but never refused by the caps. */
+  uncapped?: boolean;
 }): Promise<HoldDecision> {
   const held = input.micros ?? worstCaseMicros(input.model, input.workload);
   if (held === 0) return { allowed: true, heldMicros: 0 };
@@ -81,10 +85,10 @@ export async function holdSpend(input: {
       .where(eq(spendDaily.day, day));
     const used = Number(totals?.spent ?? 0) + Number(totals?.held ?? 0);
     const usedToday = (today?.spentMicros ?? 0) + (today?.heldMicros ?? 0);
-    if (used + held > caps.totalMicros) {
+    if (!input.uncapped && used + held > caps.totalMicros) {
       return { allowed: false, scope: "total" } as const;
     }
-    if (usedToday + held > caps.dailyMicros) {
+    if (!input.uncapped && usedToday + held > caps.dailyMicros) {
       return { allowed: false, scope: "daily" } as const;
     }
     await tx
@@ -199,6 +203,23 @@ export async function spendSummary(days = 30): Promise<SpendSummary> {
 }
 
 /**
+ * Whether `userId` is a platform admin: the deployment's operators, whose
+ * runs the demo's caps do not refuse. Their spend is still booked.
+ */
+async function isOperator(userId: string | null | undefined): Promise<boolean> {
+  if (!userId) return false;
+  const [row] = await db
+    .select({ role: users.role })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  // `users.role` is comma-separated, as Better-Auth's admin plugin writes it.
+  return (row?.role ?? "")
+    .split(",")
+    .some((role) => role.trim() === PLATFORM_ADMIN_ROLE);
+}
+
+/**
  * The billing engine's execution ports with the deployment cap in front:
  * the cap is held first, then the workspace's own allowance; a refusal by
  * either lets go of what was already held.
@@ -217,6 +238,7 @@ export function withSpendBudget(
           model: request.model ?? "fixed",
           workload: request.workload,
           micros: request.price?.amount,
+          uncapped: await isOperator(request.userId),
         });
         if (!hold.allowed) {
           return {

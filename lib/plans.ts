@@ -40,11 +40,12 @@ export const PLANS = definePlans({
     priceMonthly: 9,
     priceYearly: 90,
     targetAudience: "Founders and small teams",
-    aiModelLabel: "Claude Haiku 5.5",
+    aiModelLabel: "Claude Haiku, Sonnet or Opus 5.5",
     monthlyAllowance: ALLOWANCE,
     limits: { ideaCards: 50, researchRuns: 10 },
     features: [
       "50 idea cards a month",
+      "Talk it through on Sonnet or Opus",
       "Public cards in the gallery",
       "Up to 5 co-founders",
       "Stripe test mode: no real charge",
@@ -53,6 +54,9 @@ export const PLANS = definePlans({
 });
 
 const plans = forPlans(PLANS);
+
+/** The partner's larger models, Sonnet and Opus (`lib/chat-models.ts`). */
+export const PRO_MODELS = "pro_models";
 
 /**
  * Which plans grant which feature. An unregistered feature is denied —
@@ -66,6 +70,7 @@ export const FEATURES = plans.features({
   research: ["free", "pro"],
   public_gallery: ["pro"],
   file_uploads: ["pro"],
+  [PRO_MODELS]: ["pro"],
 });
 
 /** The plan limit each counted action reads. */

@@ -19,27 +19,33 @@ import { eveStreamTurn } from "@/lib/chat-eve";
  * from the part the transcript keeps.
  *
  * eve is mounted on the app's own origin (`withEve` in `next.config.mjs`);
- * each turn signs a token for its caller, which `agent/channels/eve.ts`
- * verifies and the agent's tools act for.
+ * each turn signs a token for its caller and its model, which
+ * `agent/channels/eve.ts` verifies and the agent's tools act for.
  */
 export function partnerEveTurn(
   baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
   fetchImpl: typeof fetch = fetch
 ): StreamTurn {
-  const run = eveStreamTurn({
-    baseUrl,
-    headers: (turn) => ({
-      authorization: `Bearer ${signPartnerToken({
-        workspaceId: turn.workspaceId,
-        userId: turn.userId,
-        conversationId: turn.conversationId,
-      })}`,
-    }),
-    fetch: carryOverWaits(fetchImpl),
-  });
+  const fetchWithCarry = carryOverWaits(fetchImpl);
 
   return async (turn, prepared, context) => {
-    const { stream, usage } = await run(turn, prepared, context);
+    // The model the transport admitted the turn on, from the composer's
+    // picker; the agent runs on it (`agent/agent.ts`) and the turn settles
+    // on it, whatever id eve reports for the call.
+    const run = eveStreamTurn({
+      baseUrl,
+      headers: () => ({
+        authorization: `Bearer ${signPartnerToken({
+          workspaceId: turn.workspaceId,
+          userId: turn.userId,
+          conversationId: turn.conversationId,
+          model: context.modelId,
+        })}`,
+      }),
+      fetch: fetchWithCarry,
+    });
+    const { stream, usage: reported } = await run(turn, prepared, context);
+    const usage = reported.then((spent) => ({ ...spent, modelId: context.modelId }));
     const toolNames = new Map<string, string>();
     const applied = stream.pipeThrough(
       new TransformStream<UIMessageChunk, UIMessageChunk>({

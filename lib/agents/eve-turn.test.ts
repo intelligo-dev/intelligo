@@ -81,14 +81,14 @@ describe("partnerEveTurn", () => {
     process.env.EVE_SERVICE_SECRET = saved;
   });
 
-  it("signs the turn's caller, bills a card's tokens and opens it in the canvas", async () => {
+  it("signs the turn's caller and model, bills a card's tokens and opens it in the canvas", async () => {
     const { calls, fetchImpl } = fakeEve();
     const turn = fakeTurn();
     const run = partnerEveTurn("http://app.test", fetchImpl);
     const { stream, usage } = await run(
       turn as never,
       { messages: [{ id: "m1", role: "user", parts: [{ type: "text", text: "hi" }] }] } as never,
-      { modelId: "claude-haiku-5-5", abortSignal: new AbortController().signal } as never
+      { modelId: "claude-sonnet-5-5", abortSignal: new AbortController().signal } as never
     );
     const chunks = await drain(stream);
 
@@ -97,6 +97,7 @@ describe("partnerEveTurn", () => {
       workspaceId: "ws_1",
       userId: "user_1",
       conversationId: "conv_1",
+      model: "claude-sonnet-5-5",
     });
 
     expect(turn.addUsage).toHaveBeenCalledWith(CARD_OUTPUT.tokens, {
@@ -111,7 +112,12 @@ describe("partnerEveTurn", () => {
     expect(output && "output" in output ? output.output : null).not.toHaveProperty("markdown");
     expect(output && "output" in output ? output.output : null).not.toHaveProperty("tokens");
 
-    await expect(usage).resolves.toMatchObject({ inputTokens: 500, outputTokens: 60 });
+    // Settles on the model it was admitted on, not the id eve reports.
+    await expect(usage).resolves.toMatchObject({
+      inputTokens: 500,
+      outputTokens: 60,
+      modelId: "claude-sonnet-5-5",
+    });
   });
 
   it("answers each turn with its own reply, past the session.waiting that ends the last one", async () => {

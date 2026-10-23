@@ -17,6 +17,8 @@ export type PartnerActor = {
   workspaceId: string;
   userId: string;
   conversationId?: string;
+  /** The model the turn was admitted and is billed on, from the chat's picker. */
+  model?: string;
 };
 
 /** Long enough for a turn with a card in it, short enough to be useless if it leaks. */
@@ -40,6 +42,7 @@ export function signPartnerToken(actor: PartnerActor, now = Date.now()): string 
       w: actor.workspaceId,
       u: actor.userId,
       ...(actor.conversationId ? { c: actor.conversationId } : {}),
+      ...(actor.model ? { m: actor.model } : {}),
       exp: Math.floor(now / 1000) + TTL_SECONDS,
     })
   ).toString("base64url");
@@ -65,6 +68,7 @@ export function verifyPartnerToken(token: string, now = Date.now()): PartnerActo
     workspaceId: claims.w,
     userId: claims.u,
     ...(typeof claims.c === "string" && claims.c ? { conversationId: claims.c } : {}),
+    ...(typeof claims.m === "string" && claims.m ? { model: claims.m } : {}),
   };
 }
 

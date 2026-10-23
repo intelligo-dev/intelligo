@@ -14,6 +14,12 @@ import type { ModelPricing } from "@intelligo-dev/executions/pricing";
  * Anthropic directly with `ANTHROPIC_API_KEY`.
  */
 export const AGENT_MODEL_ID = "claude-haiku-5-5";
+/** The larger models a founder can pick for the partner; plans with `pro_models` only. */
+export const AGENT_SONNET_ID = "claude-sonnet-5-5";
+export const AGENT_OPUS_ID = "claude-opus-5-5";
+
+/** Every model the eve partner may run on, as `agent/agent.ts` checks it. */
+export const AGENT_MODEL_IDS = [AGENT_MODEL_ID, AGENT_SONNET_ID, AGENT_OPUS_ID] as const;
 
 /**
  * The structured-output calls — the idea-card writer and the search —
@@ -51,6 +57,39 @@ export const MODELS: readonly ModelPricing[] = [
     maxOutputTokens: 2_000,
     capabilities: {
       thinking: false,
+      toolCall: true,
+      vision: true,
+      webSearch: false,
+      codeExec: false,
+    },
+  },
+  {
+    id: AGENT_SONNET_ID,
+    provider: "anthropic",
+    model: AGENT_SONNET_ID,
+    displayName: "Claude Sonnet 5.5",
+    costPerMInputTokens: 2,
+    costPerMOutputTokens: 10,
+    // Thinks at low effort (`agent/agent.ts`), which bills as output.
+    maxOutputTokens: 4_000,
+    capabilities: {
+      thinking: true,
+      toolCall: true,
+      vision: true,
+      webSearch: false,
+      codeExec: false,
+    },
+  },
+  {
+    id: AGENT_OPUS_ID,
+    provider: "anthropic",
+    model: AGENT_OPUS_ID,
+    displayName: "Claude Opus 5.5",
+    costPerMInputTokens: 4,
+    costPerMOutputTokens: 20,
+    maxOutputTokens: 4_000,
+    capabilities: {
+      thinking: true,
       toolCall: true,
       vision: true,
       webSearch: false,

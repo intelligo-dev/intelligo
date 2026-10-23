@@ -22,9 +22,34 @@ import "server-only";
 import { hasFeature } from "@intelligo-dev/billing";
 import type { ChatModelOption } from "@intelligo-dev/chat/client";
 
+import { AGENT_MODEL_ID, AGENT_OPUS_ID, AGENT_SONNET_ID } from "@/lib/models";
+import { PRO_MODELS } from "@/lib/plans";
+import { hasAnthropicKey } from "@/lib/provider";
+
 export type { ChatModelOption };
 
-export const CHAT_MODELS: ChatModelOption[] = [];
+/**
+ * The eve partner's models (`agent/agent.ts`), all on Anthropic directly.
+ * Without `ANTHROPIC_API_KEY` the partner runs in the chat route on one
+ * model, so there is nothing to pick.
+ */
+export const CHAT_MODELS: ChatModelOption[] = hasAnthropicKey()
+  ? [
+      { id: AGENT_MODEL_ID, label: "Haiku 5.5", description: "Fast and cheap" },
+      {
+        id: AGENT_SONNET_ID,
+        label: "Sonnet 5.5",
+        description: "Sharper pushback",
+        featureKey: PRO_MODELS,
+      },
+      {
+        id: AGENT_OPUS_ID,
+        label: "Opus 5.5",
+        description: "The most thorough",
+        featureKey: PRO_MODELS,
+      },
+    ]
+  : [];
 
 /** The models this workspace may pick from — the list, minus what its plan lacks. */
 export async function getChatModelOptions(
