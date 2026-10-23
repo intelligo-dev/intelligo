@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "frameworkVersion": "1.2.4",
+  "frameworkVersion": "1.3.0-next.1",
   "features": {
     "app-scaffold": {
       "templateVersion": "1.22.0",
@@ -16,10 +16,6 @@
         {
           "path": "tsconfig.json",
           "hash": "71497fd7a1b485e98205a78266f309bcb54403685e943d13c0808b443e17c5ec"
-        },
-        {
-          "path": ".env.example",
-          "hash": "5f6ac85114a506b4e9df18be35cafaaad8e36691f8d5539255b28834f59fb6a6"
         },
         {
           "path": "lib/intelligo.ts",
@@ -47,7 +43,7 @@
         },
         {
           "path": "components.json",
-          "hash": "7f35757274b2af98829cbddb2a636cbc3ed2b8e99935b1013a5b09086e06cdbb"
+          "hash": "2a7608e9b0b6b36dda5c4519162fa2a882e4e1b542082bac7bfa721e6f329d5a"
         },
         {
           "path": "postcss.config.mjs",
@@ -118,6 +114,7 @@
         "__WORKSPACE_ROOT__": "null"
       },
       "handedOver": [
+        ".env.example",
         "app/globals.css",
         "components/shell/theme-provider.tsx",
         "lib/utils.ts"
@@ -150,7 +147,7 @@
       "files": [
         {
           "path": "app/api/cron/maintenance/route.ts",
-          "hash": "31f0a2d41cd311075240a8b11940b1513ee6d77f85a4c037f292a57efe55ec50"
+          "hash": "013608e273c003144a442302d6aa49273bfcc723ef7781ee78db8fda0bc29286"
         }
       ]
     },
@@ -169,7 +166,7 @@
     }
   },
   "registry": {
-    "version": "1.2.4",
+    "version": "1.3.0-next.1",
     "items": [
       "intelligo",
       "data-table",
@@ -255,7 +252,7 @@
       "components/ui/status-badge.tsx": "6775582ee71e1162c6294f1032a16309377363704c97f89ec3d85523e9472fa6",
       "app/[locale]/(app)/usage/page.tsx": "f33760c930368b82378b4603a588f03559f187d23722fa67719154fd4e6eb522",
       "app/[locale]/(app)/usage/loading.tsx": "987c280d17694f9ec16819af470938e1a7cb0c921603b5eba06b3eeef607109e",
-      "actions/usage.ts": "5c86b05a9f2cdf24ff3598deb3e9e50e31f1e6dd835b82ea753d4ff74cb61b00",
+      "actions/usage.ts": "68da0985051582d675ea4c2d096d90ed49e1594dff574e0503d377b7f5ba5fdd",
       "components/usage/usage-summary-cards.tsx": "c3dded5fa209a6ca137d40aa645ea942bea1a4207d375213c6ed3d8a9512e743",
       "components/usage/usage-chart.tsx": "ff1d6bd7a234d443a66a3421fb574c766617c81d05838c05ba9e72718fe26cf0",
       "components/usage/usage-records-table.tsx": "c2e66c16bfd8f1a3dedc19089e48a06fa0a6041bf3e797c0175fcade8d64414d",
@@ -349,7 +346,7 @@
       "app/[locale]/onboarding/page.tsx": "9a48700e6dc4106ed5e03d2e4bd449293fa7567823a0c243e29c7f7ef96fae68",
       "components/onboarding/onboarding-wizard.tsx": "a26691610804c2958626429174555695499214a3b0f7af414303544427fe1875",
       "components/onboarding/onboarding-step.tsx": "acbad7fd69e3432a9bd7e738d6418db4420f20460d9f30c2ae5de6aba5831193",
-      "actions/onboarding.ts": "34140303fc9b2a364e3a23b026b4aa15ac227ae55f62d1c93738fe52331813da",
+      "actions/onboarding.ts": "573ad29a135272e9bab5a3e3d5462c69a99a9d5ea7ef68d1f62ffb04dece0dfb",
       "lib/onboarding.ts": "2e32b2f8f61c8c06748e457f555b4d738f1a4ba1703b9590f191620c6720ae82",
       "app/[locale]/onboarding/error.tsx": "bbca8494d274e03b649218b29baa48e1fc3abcee0e13ec9178ad467c7dc21646",
       "lib/onboarding-profile.ts": "fc1e87f0639a6a3baa0efb25b70418c7528fa361441c5bed8d7b4c42d60af5e8",
@@ -409,7 +406,7 @@
       "app/[locale]/(app)/chat/[id]/loading.tsx": "b83f36dff867071da356c2d137fed5ba05de651a16fc2935452eb66512404482",
       "app/[locale]/(app)/chat/[id]/error.tsx": "177b2e9556da06b0d544c0c2962fae93b8504d185bba73eb2654e28404e7567d",
       "app/api/chat/route.ts": "3b9a867ae8088d12a541bd88cdc7ce961568497f998c2983967c205ee7d22a70",
-      "actions/chat.ts": "abdd27b8ceb857356502ca691b4f13c93c2ef17c5f5451433bb7c88e57a45b5b",
+      "actions/chat.ts": "d1f217c80a8473ba05efd5c2dd523cb1a17b630488b2c89110e53b6d860bc51a",
       "lib/message-parts.ts": "a320d3c7233b59310fef0e5910d8f94cf7e66d7d83b096d80cd0c72643770290",
       "lib/chat-quota.ts": "1a370120ee58596fd4f753d8fad9de48fb63767015ccd3c0b238e1d05ffa45c8",
       "hooks/use-chat-versions.ts": "9fd979ab5e6cc02229552bb452985eb1e62665018025349cd839c1a7709e2113",
@@ -426,7 +423,7 @@
       "components/chat/chat-error-strip.tsx": "5005fa751d084dcab6dff8256ba2d2e2a1e0808054a3561a5250edc11a9fb7ab",
       "components/chat/message-list.tsx": "8e31513425bc47f6d650748d2e9ca94a8102d7af49b90dc82919c6434da75ca7",
       "components/chat/message.tsx": "4e51c5cc6fe44dee9895ccf85e3b5adc3edc5ee538d82e66f5117a5e0400f343",
-      "components/chat/message-actions.tsx": "468be53b72f155487bdf2d86ed9f6d6b16d42b56709ccc8d20ceb0b0ebd58df5",
+      "components/chat/message-actions.tsx": "e466b48a4b834c4e2ffa90c780751f291870c8c0853541f0b3fb8e2e1d48556c",
       "components/chat/data-parts.tsx": "0fc0e918a490eea3119a6f2fad3c2cbcb158bc7612f3971d2d0dff2bc5b50321",
       "components/chat/agent-activity.tsx": "0f6aaab780e7055b7f5e9c9d74aae2d9a825cf7a191e8057d257c267b631ae11",
       "components/chat/tool-activity.tsx": "2adab77a815de73df444740c902c1fd23c21b87b4cb1c7565b08bed953266968",
@@ -1237,6 +1234,7 @@
         "actions.save": "c1db83d165ed",
         "actions.savedToArtifacts": "0e42fb4f9bcd",
         "actions.emptyArtifact": "a37df6f74735",
+        "actions.unstoredArtifact": "aeea5e38c3d9",
         "branch.previous": "ae152e14bdb2",
         "branch.next": "8f16aec6638c",
         "branch.olderNotice": "f6a40ba5eefe",

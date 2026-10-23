@@ -36,6 +36,12 @@
         }
       }
     },
+    "profile": {
+      "title": "What should we call you?",
+      "description": "Your display name is shown to teammates you invite.",
+      "label": "Display name",
+      "placeholder": "Ada Lovelace"
+    },
     "stage": {
       "title": "Where are you with your idea?",
       "description": "The partner starts from here instead of asking.",
@@ -79,12 +85,6 @@
       },
       "industryLabel": "An industry you know well (optional)",
       "industryPlaceholder": "Dental clinics, logistics, real estate…"
-    },
-    "profile": {
-      "title": "What should we call you?",
-      "description": "Your display name is shown to teammates you invite.",
-      "label": "Display name",
-      "placeholder": "Ada Lovelace"
     }
   },
   "complete": {

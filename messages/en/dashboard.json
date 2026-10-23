@@ -17,11 +17,5 @@
     "send": "Send",
     "voiceStart": "Start voice input",
     "voiceStop": "Stop voice input"
-  },
-  "promptBar": {
-    "placeholder": "Ask anything…",
-    "send": "Send",
-    "voiceStart": "Start voice input",
-    "voiceStop": "Stop voice input"
   }
 }

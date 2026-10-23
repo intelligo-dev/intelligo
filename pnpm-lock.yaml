@@ -36,32 +36,32 @@ importers:
         specifier: ^5.9.2
         version: 5.9.2(@standard-schema/spec@1.1.0)(ajv-formats@2.1.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.90.0(@types/react@19.3.0)(react@19.3.1))(zod@4.6.7)
       '@intelligo-dev/admin':
-        specifier: ^1.2.4
-        version: 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+        specifier: 1.3.0-next.1
+        version: 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       '@intelligo-dev/audit':
-        specifier: ^1.2.4
-        version: 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 1.3.0-next.1
+        version: 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@intelligo-dev/auth':
-        specifier: ^1.2.4
-        version: 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+        specifier: 1.3.0-next.1
+        version: 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       '@intelligo-dev/billing':
-        specifier: ^1.2.4
-        version: 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(stripe@22.6.2(@types/node@22.20.5))(zod@4.6.7)
+        specifier: 1.3.0-next.1
+        version: 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(stripe@22.6.2(@types/node@22.20.5))(zod@4.6.7)
       '@intelligo-dev/chat':
-        specifier: ^1.2.4
-        version: 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ai@7.0.146(zod@4.6.7))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(stripe@22.6.2(@types/node@22.20.5))(zod@4.6.7)
+        specifier: 1.3.0-next.1
+        version: 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ai@7.0.146(zod@4.6.7))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(stripe@22.6.2(@types/node@22.20.5))(zod@4.6.7)
       '@intelligo-dev/core':
-        specifier: ^1.2.4
-        version: 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 1.3.0-next.1
+        version: 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@intelligo-dev/executions':
-        specifier: ^1.2.4
-        version: 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 1.3.0-next.1
+        version: 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@intelligo-dev/jobs':
-        specifier: ^1.2.4
-        version: 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 1.3.0-next.1
+        version: 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@intelligo-dev/next':
-        specifier: ^1.2.4
-        version: 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+        specifier: 1.3.0-next.1
+        version: 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       '@streamdown/cjk':
         specifier: ^1.0.4
         version: 1.0.4(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3)(react@19.3.1)(unified@11.0.5)
@@ -90,8 +90,8 @@ importers:
         specifier: ^1.1.1
         version: 1.1.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       cn:
-        specifier: ^0.4.0
-        version: 0.4.0
+        specifier: ^0.5.0
+        version: 0.5.0
       codemirror:
         specifier: ^6.0.2
         version: 6.0.2
@@ -108,8 +108,8 @@ importers:
         specifier: ^1.60.0
         version: 1.60.0(@types/react@19.3.0)(react@19.3.1)
       motion:
-        specifier: ^13.5.1
-        version: 13.5.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^14.5.0
+        version: 14.5.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next:
         specifier: ~16.3.8
         version: 16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -169,8 +169,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@intelligo-dev/cli':
-        specifier: ^1.2.4
-        version: 1.2.4
+        specifier: 1.3.0-next.1
+        version: 1.3.0-next.1
       '@tailwindcss/postcss':
         specifier: ^4.3.3
         version: 4.3.3
@@ -1295,21 +1295,21 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@intelligo-dev/admin@1.2.4':
-    resolution: {integrity: sha512-WCbxEg1/aiHGXDuMMnMixbTPHLkC4Cf6mB1tLq4pRc9thtXWlZ8pVrtyJYQzoMf1N7nX+PrmzZoN6za9fsF4uQ==}
+  '@intelligo-dev/admin@1.3.0-next.1':
+    resolution: {integrity: sha512-03CZu9+VyILCTl0mogyVpcTydB9Ph8bExUShkTFxN4ZId9HiBZdbzzP6IRsKozCKYRSbdpb1n1fawFsWqh5y+A==}
     engines: {node: '>=22.14'}
     peerDependencies:
       drizzle-orm: ^0.45.1
       react: '>=19'
 
-  '@intelligo-dev/audit@1.2.4':
-    resolution: {integrity: sha512-VOF9AS5biAaUsSVFX12XRg4Z9+QSeZwnI1h6mDOQpczIgU7znPIqhmr/6+pow5VdLc6TG+yLRzAimWvYBAR5Jg==}
+  '@intelligo-dev/audit@1.3.0-next.1':
+    resolution: {integrity: sha512-c4e5d/Z0sUzQHmDN3gXhN0jkKTlYO0NDhZHDbWB/O3Sdj32A8ARQ3BF4nG84FGkQnLNagANXn88Kvo+tmmhbZw==}
     engines: {node: '>=22.14'}
     peerDependencies:
       drizzle-orm: ^0.45.1
 
-  '@intelligo-dev/auth@1.2.4':
-    resolution: {integrity: sha512-8slyrERAzpazGpG2P1G9K25SsFqEimcxC4YmU9ssmKv1beqNeunp5YzTGQqQ8PTzTh1m6/JqA9CTAPZHQwMPbQ==}
+  '@intelligo-dev/auth@1.3.0-next.1':
+    resolution: {integrity: sha512-cqOVsN2uzEIJLO+AUeMA+AAcjk37NjpPw5SD+lN/y24IDODd8Pqvl9lzeDkCIshpxMT+dZWC2n7o2df2Th4W8Q==}
     engines: {node: '>=22.14'}
     peerDependencies:
       better-auth: ~1.6.30
@@ -1317,8 +1317,8 @@ packages:
       react: ^19.0.0
       zod: ^3.25.76 || ^4.0.0
 
-  '@intelligo-dev/billing@1.2.4':
-    resolution: {integrity: sha512-44plbnS9IUJCrnbNNb/BLkRMe2f1M1TW+616wenGpDv/4peGyTN301N9w9AGuZdPde1V6slTe5609YtLOdp7jg==}
+  '@intelligo-dev/billing@1.3.0-next.1':
+    resolution: {integrity: sha512-fFzV54sgs3OkQAsZocs2SJmUngwtwLTLoy/6pGXswzbQ9r1qdf/vQkzfS8QG21s+iLaPRAg6rIyNAOTkHUGQGw==}
     engines: {node: '>=22.14'}
     peerDependencies:
       drizzle-orm: ^0.45.1
@@ -1326,19 +1326,19 @@ packages:
       stripe: '>=20.3.1 <23'
       zod: ^3.25.76 || ^4.0.0
 
-  '@intelligo-dev/chat@1.2.4':
-    resolution: {integrity: sha512-Ee+WdktEA8aV/iXGkrEFp2zIXYVSoqsWNLelf/EbgrJZGMiJd/PH6ehA3c/c1QCqtCORKYHqKorDSngC0+tWbg==}
+  '@intelligo-dev/chat@1.3.0-next.1':
+    resolution: {integrity: sha512-Av7oQh0ufbE1BZoYp7Qfve+5gsLSfFfFlyZ2MclmLzx08uq+JLwJ96/zekQKFFyTkQBnXPw3K+v7NQ7LNDEeaQ==}
     engines: {node: '>=22.14'}
     peerDependencies:
       ai: ^7.0.0
 
-  '@intelligo-dev/cli@1.2.4':
-    resolution: {integrity: sha512-++zgUnhfVcC3wdDgVYFxi36WlaCCWOM9YJMIk8kY23kMisN62PZvt7JEGtoczNeXi86fOGqpPk7NRVhsWEU37g==}
+  '@intelligo-dev/cli@1.3.0-next.1':
+    resolution: {integrity: sha512-HtAjHYlDlZi+aB7xa+znDnNXduxOlVhqXlYlVrsxHV0gDjsFDEMF58pUFMCG0itgxSqMA79rwICa6+pykFZ5yA==}
     engines: {node: '>=22.14'}
     hasBin: true
 
-  '@intelligo-dev/core@1.2.4':
-    resolution: {integrity: sha512-cRyawvFQWcKMbzeBq/XUKTyp67QHamU7x4zcVhmMdgrqXNgqAAd8ZL4FHR0pQI4osKdQitnP74GY9j59c9wZXg==}
+  '@intelligo-dev/core@1.3.0-next.1':
+    resolution: {integrity: sha512-UYy5lQ89wxpi1mRNT+6jevcQ+qcgr6jHMyX8DD7cEqL97lkJEcVrtpvzGIW2ISCZ52BTucAGH0c8Dk1R25GysA==}
     engines: {node: '>=22.14'}
     peerDependencies:
       drizzle-orm: ^0.45.1
@@ -1347,20 +1347,20 @@ packages:
       react:
         optional: true
 
-  '@intelligo-dev/executions@1.2.4':
-    resolution: {integrity: sha512-yBWjQvyCuugAKsTy4ohrAkOS7fkR/sTWoGZ03sLlUYYGSX3+XKg2EYgoZii+QryqOg5Cc1MKsx4lFq/le7FEPg==}
+  '@intelligo-dev/executions@1.3.0-next.1':
+    resolution: {integrity: sha512-DkuDL0ypC19o22g54XwSLU9nWH1qS4VLEnV1MvuJBF039aeP4CQ9XQsKrrpIw7dKL7EmdIwhzZPGU8ZAwSMxHw==}
     engines: {node: '>=22.14'}
     peerDependencies:
       drizzle-orm: ^0.45.1
 
-  '@intelligo-dev/jobs@1.2.4':
-    resolution: {integrity: sha512-vHpomsABEOuAiuWfwuavh0fSEfDb7KXPlAk1/uXzvMrqFO/1n/pBVLheHmOih7PP8+kzs1T5cNkbq7VeiKo8Kg==}
+  '@intelligo-dev/jobs@1.3.0-next.1':
+    resolution: {integrity: sha512-guwXKK3DdJ9Fh24FxoNozjGJNtPc5vpvY5gbGJbyJvEXgf7GhX+U+jDkbFWWHKArjdQFcZ/hcct6pyFJgMyNxg==}
     engines: {node: '>=22.14'}
     peerDependencies:
       drizzle-orm: ^0.45.1
 
-  '@intelligo-dev/next@1.2.4':
-    resolution: {integrity: sha512-KG7ISxjMF5wn7pqN1YGj4A+8VyJJ6sDjL9PU4G9fXDTxt6zCNWiXB4kpTKiWXCjlfhKxcixXDU0PNyCdBBS/+g==}
+  '@intelligo-dev/next@1.3.0-next.1':
+    resolution: {integrity: sha512-8dqZgpIZ3FAGsuVKDQutdBTYfrhzJJRslfoPS42gwNYVEa2RJxSkA3Ll4b+iv+wl0X0mQYmvmPwFrRRrFi+YnQ==}
     engines: {node: '>=22.14'}
     peerDependencies:
       better-auth: ~1.6.30
@@ -2747,9 +2747,9 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  cn@0.4.0:
-    resolution: {integrity: sha512-qOAeUhPwPzBxx6jaeQdo646XIKliKHc2j1ZF7Ngb1o0pJZKH5gq8FkA0aVdUdPFUDXNXyUCXpCtoJISo6dhizg==}
-    engines: {node: '>=20'}
+  cn@0.5.0:
+    resolution: {integrity: sha512-JGEixZEpfFXm1P5uXwvEobOFLlHwIWi5v4tjd1ZwfiYmcEilkuD2l+054rvJcYCR1B+uVThHeUbgmNz1FwuxuA==}
+    engines: {node: '>=22'}
     hasBin: true
 
   code-block-writer@13.0.3:
@@ -3103,6 +3103,11 @@ packages:
     resolution: {integrity: sha512-nI4U3TottKAcAD9LLud4Cb7b2QztQMUEfHbvhTH09bqXTxnSie8WnjPALV/WMCrJZ6UV/qHJ6L03OqO3LcdYZw==}
     engines: {node: '>=12'}
 
+  dotenv@18.0.8:
+    resolution: {integrity: sha512-2KDeoFoK/zRtcnbunCDlLG5VWVMcyqeQc6iK65o231nfNAcuGrKoqUQfJFUtBI+QlShk5HKIHxwebBtUl3rEfA==}
+    engines: {node: '>=12'}
+    hasBin: true
+
   drizzle-kit@0.31.11:
     resolution: {integrity: sha512-YCYqxTLIB2OCqf6w9/Vef13baBVbwQIPcbT4Y56AfO6B9ajZhDhD8Jkveg/hJvT/iuMloKD/IYYkyMMNhr7Kqg==}
     hasBin: true
@@ -3421,8 +3426,8 @@ packages:
     resolution: {integrity: sha512-buRG0fpBtRHSTCOASe6hD258tEubFoRLb4ZNA6NxMVHNw2gOcwHo9wyablzMzOA5z9xA9L1KNjk/Nt6MT9aYow==}
     engines: {node: '>= 0.6'}
 
-  framer-motion@13.5.1:
-    resolution: {integrity: sha512-HeWOaeHD3kyTSIEMT6+nw7fBn4saIfxxabZyAITbycAl4xr1kzGJKIvGt/OWghSlvIA9qTnZ1zTGelHAe6S8DA==}
+  framer-motion@14.5.0:
+    resolution: {integrity: sha512-pXIj1m9JX//3XExUgQIpS0f5iWcjenO14ekdg9S++Rr0VzfnAaveoNzonigRarD/+AM3umTGS3K/RANGQJitCQ==}
     peerDependencies:
       react: ^18.0.0 || ^19.0.0
       react-dom: ^18.0.0 || ^19.0.0
@@ -4247,14 +4252,14 @@ packages:
   minimist@1.2.8:
     resolution: {integrity: sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA==}
 
-  motion-dom@13.5.1:
-    resolution: {integrity: sha512-/7CVCD20Mz1KobktorpdgvowV0V41J7UxqE+qWS3GkSJqrRr5ft+2RloOYtEKv+wvBp3JaSFBclhxt4ja8ovHg==}
+  motion-dom@14.5.0:
+    resolution: {integrity: sha512-GAdnk1AgdtyrD3I09ZxEpV+Nt5QgwUsxN55qQV8mfk082dFQpcoT07wXkQAHRZjvZWUEBYhBVNeoXvtkYdL8jA==}
 
-  motion-utils@13.5.0:
-    resolution: {integrity: sha512-Hqe/sqjIKliPZg8sVjWAkdySDPJNIeKH+euVkDOG8ri3DUUU7ZjndmHsGqEPz2iHpiyVaV5I22iguCMHU2he+Q==}
+  motion-utils@14.1.1:
+    resolution: {integrity: sha512-3VvN5Uvf8B6qG+OfOui6Nht5EWp+vLuU3IqcAj7ItZGKqtmTjCebl5sGZF7/08gEHRnEl1AP/fIwbcEyVrcQGQ==}
 
-  motion@13.5.1:
-    resolution: {integrity: sha512-eV9SUem6KnzEa9+eT+dVBeDlhy5TTdn09YWR1WhUsKoZCJPw/n4TcYhjbxq2Gy5PTwDr//4H3r5vxkcZnNnO1w==}
+  motion@14.5.0:
+    resolution: {integrity: sha512-A0MinYYhYU12CHELw4+9jKPVreI43yDOprC4kAATHhF1rLfMFMhfpBR0GvdRR/IWEuKsHDnVn4fT+R2gQRyulw==}
     peerDependencies:
       react: ^18.0.0 || ^19.0.0
       react-dom: ^18.0.0 || ^19.0.0
@@ -6288,13 +6293,13 @@ snapshots:
   '@img/sharp-win32-x64@0.35.5':
     optional: true
 
-  '@intelligo-dev/admin@1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
+  '@intelligo-dev/admin@1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
     dependencies:
-      '@intelligo-dev/audit': 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@intelligo-dev/auth': 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
-      '@intelligo-dev/core': 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@intelligo-dev/executions': 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@intelligo-dev/jobs': 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@intelligo-dev/audit': 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@intelligo-dev/auth': 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+      '@intelligo-dev/core': 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@intelligo-dev/executions': 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@intelligo-dev/jobs': 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       drizzle-orm: 0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0)
       react: 19.3.1
       server-only: 0.0.1
@@ -6305,9 +6310,9 @@ snapshots:
       - react-dom
       - zod
 
-  '@intelligo-dev/audit@1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@intelligo-dev/audit@1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@intelligo-dev/core': 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@intelligo-dev/core': 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       drizzle-orm: 0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0)
     transitivePeerDependencies:
       - '@react-email/render'
@@ -6315,9 +6320,9 @@ snapshots:
       - react
       - react-dom
 
-  '@intelligo-dev/auth@1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
+  '@intelligo-dev/auth@1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
     dependencies:
-      '@intelligo-dev/core': 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@intelligo-dev/core': 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       better-auth: 1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)))
       drizzle-orm: 0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0)
       react: 19.3.1
@@ -6328,11 +6333,11 @@ snapshots:
       - pg-native
       - react-dom
 
-  '@intelligo-dev/billing@1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(stripe@22.6.2(@types/node@22.20.5))(zod@4.6.7)':
+  '@intelligo-dev/billing@1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(stripe@22.6.2(@types/node@22.20.5))(zod@4.6.7)':
     dependencies:
-      '@intelligo-dev/audit': 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@intelligo-dev/core': 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@intelligo-dev/executions': 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@intelligo-dev/audit': 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@intelligo-dev/core': 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@intelligo-dev/executions': 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       drizzle-orm: 0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0)
       react: 19.3.1
       stripe: 22.6.2(@types/node@22.20.5)
@@ -6342,12 +6347,12 @@ snapshots:
       - pg-native
       - react-dom
 
-  '@intelligo-dev/chat@1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ai@7.0.146(zod@4.6.7))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(stripe@22.6.2(@types/node@22.20.5))(zod@4.6.7)':
+  '@intelligo-dev/chat@1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ai@7.0.146(zod@4.6.7))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(stripe@22.6.2(@types/node@22.20.5))(zod@4.6.7)':
     dependencies:
-      '@intelligo-dev/auth': 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
-      '@intelligo-dev/billing': 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(stripe@22.6.2(@types/node@22.20.5))(zod@4.6.7)
-      '@intelligo-dev/core': 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@intelligo-dev/executions': 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@intelligo-dev/auth': 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+      '@intelligo-dev/billing': 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(stripe@22.6.2(@types/node@22.20.5))(zod@4.6.7)
+      '@intelligo-dev/core': 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@intelligo-dev/executions': 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       ai: 7.0.146(zod@4.6.7)
     transitivePeerDependencies:
       - '@react-email/render'
@@ -6359,18 +6364,18 @@ snapshots:
       - stripe
       - zod
 
-  '@intelligo-dev/cli@1.2.4':
+  '@intelligo-dev/cli@1.3.0-next.1':
     dependencies:
       '@clack/prompts': 1.8.1
       pg: 8.23.1
     transitivePeerDependencies:
       - pg-native
 
-  '@intelligo-dev/core@1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@intelligo-dev/core@1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@neondatabase/serverless': 1.2.0
       '@react-email/components': 1.0.12(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      dotenv: 17.4.2
+      dotenv: 18.0.8
       drizzle-orm: 0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0)
       pg: 8.23.1
       pino: 10.4.0
@@ -6382,10 +6387,10 @@ snapshots:
       - pg-native
       - react-dom
 
-  '@intelligo-dev/executions@1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@intelligo-dev/executions@1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@intelligo-dev/audit': 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@intelligo-dev/core': 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@intelligo-dev/audit': 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@intelligo-dev/core': 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       drizzle-orm: 0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0)
     transitivePeerDependencies:
       - '@react-email/render'
@@ -6393,9 +6398,9 @@ snapshots:
       - react
       - react-dom
 
-  '@intelligo-dev/jobs@1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@intelligo-dev/jobs@1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@intelligo-dev/core': 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@intelligo-dev/core': 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       drizzle-orm: 0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0)
     transitivePeerDependencies:
       - '@react-email/render'
@@ -6403,10 +6408,10 @@ snapshots:
       - react
       - react-dom
 
-  '@intelligo-dev/next@1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
+  '@intelligo-dev/next@1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
     dependencies:
-      '@intelligo-dev/auth': 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
-      '@intelligo-dev/core': 1.2.4(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@intelligo-dev/auth': 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(better-auth@1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+      '@intelligo-dev/core': 1.3.0-next.1(@react-email/render@2.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       better-auth: 1.6.33(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.0)(kysely@0.29.7)(pg@8.18.0))(next@16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.18.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)))
       next: 16.3.8(@babel/core@7.29.7)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       server-only: 0.0.1
@@ -7611,7 +7616,7 @@ snapshots:
 
   cn@0.2.6: {}
 
-  cn@0.4.0: {}
+  cn@0.5.0: {}
 
   code-block-writer@13.0.3: {}
 
@@ -7956,6 +7961,8 @@ snapshots:
 
   dotenv@17.4.2: {}
 
+  dotenv@18.0.8: {}
+
   drizzle-kit@0.31.11:
     dependencies:
       '@drizzle-team/brocli': 0.10.2
@@ -8264,10 +8271,10 @@ snapshots:
 
   forwarded@0.2.0: {}
 
-  framer-motion@13.5.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  framer-motion@14.5.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
-      motion-dom: 13.5.1
-      motion-utils: 13.5.0
+      motion-dom: 14.5.0
+      motion-utils: 14.1.1
       tslib: 2.8.1
     optionalDependencies:
       react: 19.3.1
@@ -9287,15 +9294,15 @@ snapshots:
 
   minimist@1.2.8: {}
 
-  motion-dom@13.5.1:
+  motion-dom@14.5.0:
     dependencies:
-      motion-utils: 13.5.0
+      motion-utils: 14.1.1
 
-  motion-utils@13.5.0: {}
+  motion-utils@14.1.1: {}
 
-  motion@13.5.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  motion@14.5.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
-      framer-motion: 13.5.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      framer-motion: 14.5.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       tslib: 2.8.1
     optionalDependencies:
       react: 19.3.1
