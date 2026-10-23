@@ -123,6 +123,7 @@ import type { ChatMessages, ChatServerConfig } from "@intelligo-dev/chat";
 import { getTranslations } from "next-intl/server";
 
 import { routing } from "@/i18n/routing";
+import { partnerEveTurn } from "@/lib/agents/eve-turn";
 import { founderContext } from "@/lib/agents/founder-profile";
 import {
   NO_REASONING,
@@ -132,6 +133,8 @@ import {
 import { CHAT_MODEL_ID, getChatModel } from "@/lib/chat-model";
 import { CHAT_MODELS } from "@/lib/chat-models";
 import { composeIntelligo, executions } from "@/lib/intelligo";
+import { AGENT_MODEL_ID } from "@/lib/models";
+import { hasAnthropicKey } from "@/lib/provider";
 
 function localeFrom(request: Request): string {
   const cookieName =
@@ -154,10 +157,21 @@ async function chatMessages(request: Request): Promise<ChatMessages> {
   return (key, params) => t(`route.${key}`, params);
 }
 
+/**
+ * With `ANTHROPIC_API_KEY` the partner talks on eve (`agent/`), on
+ * Anthropic directly, and only its card writer and search use OpenRouter.
+ * Without it the partner runs here on `streamText`: on OpenRouter with
+ * `OPENROUTER_API_KEY`, on the stub with neither.
+ */
+const onEve = hasAnthropicKey();
+
 export const chatServerConfig: ChatServerConfig = {
   executions,
   onRequest: composeIntelligo,
-  model: { defaultId: CHAT_MODEL_ID, resolve: getChatModel },
+  model: {
+    defaultId: onEve ? AGENT_MODEL_ID : CHAT_MODEL_ID,
+    resolve: getChatModel,
+  },
   // The composer offers `lib/chat-models.ts`'s list; the transport
   // refuses anything else. Empty: no picker, the default model.
   models: { options: CHAT_MODELS },
@@ -168,21 +182,31 @@ export const chatServerConfig: ChatServerConfig = {
   maxMessageLength: 4000,
   // A reply, a search and a card fit in three model calls; each step is
   // held against the spend cap at its worst case, so fewer is cheaper.
-  maxSteps: 3,
+  // eve runs its own loop, so its turns are held at a wider worst case.
+  maxSteps: onEve ? 6 : 3,
   windowing: { maxMessages: 24 },
 
-  // The partner, told what the founder said at onboarding.
-  resolveAgent: async (turn) => ({
-    id: "partner",
-    systemPrompt:
-      PARTNER_PROMPT +
-      (await founderContext({
-        workspaceId: turn.workspaceId,
-        userId: turn.userId,
-      })),
-    tools: partnerTools(turn),
-    // An intake question waits for the founder's click.
-    stopWhen: hasToolCall("askIntake"),
-    providerOptions: { openrouter: NO_REASONING },
-  }),
+  // eve keeps the conversation in its session and the founder's profile
+  // in its instructions (`agent/instructions/`); it reads only the newest
+  // message from what the transport prepares.
+  ...(onEve ? { streamTurn: partnerEveTurn() } : {}),
+
+  // The partner, told what the founder said at onboarding. On eve the
+  // agent's own prompt and tools apply instead.
+  resolveAgent: async (turn) =>
+    onEve
+      ? { id: "partner", systemPrompt: "" }
+      : {
+          id: "partner",
+          systemPrompt:
+            PARTNER_PROMPT +
+            (await founderContext({
+              workspaceId: turn.workspaceId,
+              userId: turn.userId,
+            })),
+          tools: partnerTools(turn),
+          // An intake question waits for the founder's click.
+          stopWhen: hasToolCall("askIntake"),
+          providerOptions: { openrouter: NO_REASONING },
+        },
 };

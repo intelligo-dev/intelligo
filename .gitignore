@@ -26,3 +26,7 @@ coverage/
 
 # intelligo add --force keeps what it overwrote here
 .intelligo/backup/
+
+# eve's builds, traces and local workflow state
+.eve/
+.output/

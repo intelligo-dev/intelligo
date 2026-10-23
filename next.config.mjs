@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
 
+import { withEve } from "eve/next";
 import createNextIntlPlugin from "next-intl/plugin";
 
 // Next reads env files from this directory only. When `intelligo create`
@@ -68,4 +69,7 @@ const nextConfig = {
   },
 };
 
-export default withNextIntl(nextConfig);
+// The partner agent in `agent/` runs as its own eve service, mounted on
+// this origin at /eve/v1 (`lib/agents/eve-turn.ts` calls it from the chat
+// route). `pnpm dev` starts it alongside the app.
+export default withEve(withNextIntl(nextConfig));

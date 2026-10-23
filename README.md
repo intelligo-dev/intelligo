@@ -2,8 +2,9 @@
 
 Pressure-test an AI SaaS idea before you spend a weekend on it.
 
-Describe the idea. A skeptical partner asks up to three sharp questions,
-checks who already sells it, and writes a scored **idea card**: evidence
+Describe the idea and talk it through. A skeptical partner pushes on who
+pays, how they solve it today and why you can win, checks who already
+sells it, and — when you ask — writes a scored **idea card**: evidence
 tagged as fact or assumption, competitors with sources, an MVP scope,
 **unit economics priced on real model rates**, and the exact commands to
 start building it. Cards live on an Ideas board you can share, export as a
@@ -20,10 +21,12 @@ ideas board.
 Every model call is metered, capped and published at `/spend` (and as JSON
 at `/api/spend`).
 
-- The partner runs on **Claude Haiku 5.5 through OpenRouter** ($0.10 / $0.50
-  per million tokens). A full session — questions, a web search, the card,
-  unit economics and a build plan — costs about **$0.01**; without the
-  search about $0.005.
+- The partner talks on **Claude Haiku 5.5 through Anthropic**, as an
+  [eve](https://eve.dev) agent; the card writer and the web search are
+  structured-output calls on **Claude Haiku 5.5 through OpenRouter**. Both
+  are $0.10 / $0.50 per million tokens. A full session — questions, a web
+  search, the card, unit economics and a build plan — costs about
+  **$0.01**; without the search about $0.005.
 - **Spend caps across every workspace** (`lib/budget.ts`): before a turn
   runs, its worst case is held against a daily and a total cap under one
   lock; a turn that would cross either is refused, and on settlement the
@@ -39,7 +42,8 @@ at `/api/spend`).
 
 | Area | Where |
 | --- | --- |
-| Partner agent: intake questions as cards, grounded search, card writer, economics, build map | `lib/agents/partner.ts`, `lib/chat-server-config.ts` |
+| Partner agent on eve: prompt, tools, auth; questions as cards | `agent/`, `lib/agents/eve-turn.ts`, `lib/agents/eve-auth.ts` |
+| The tools' work: grounded search, card writer, economics, build map | `lib/agents/partner.ts`, `app/api/partner` |
 | Tool results in chat: idea card, unit-economics tiles, build plan | `components/ideas/tool-cards.tsx`, `lib/chat-renderers.tsx` |
 | Ideas board: server-paged table, facets, bulk moves, record panel | `app/[locale]/(app)/ideas`, `components/ideas/ideas-board.tsx` |
 | Idea detail: versions with diffs, activity from the audit log, sharing, PLAN.md export | `components/ideas/idea-detail.tsx`, `app/api/ideas/[id]/export` |
@@ -51,13 +55,14 @@ at `/api/spend`).
 
 ```bash
 pnpm install
-cp .env.example .env.local   # DATABASE_URL, BETTER_AUTH_SECRET; OPENROUTER_API_KEY for the real model
+cp .env.example .env.local   # DATABASE_URL, BETTER_AUTH_SECRET; ANTHROPIC_API_KEY and OPENROUTER_API_KEY for the real models
 pnpm db:migrate              # the framework's tables, then this app's
-pnpm dev
+pnpm dev                     # the app, and the eve agent beside it (Node 24+)
 ```
 
-Without `OPENROUTER_API_KEY` the partner is a stub that asks one question
-and writes an example card, so the whole flow works with no key and no cost.
+Without `ANTHROPIC_API_KEY` the partner runs in the chat route on
+OpenRouter; without either key it is a stub that asks one question and
+writes an example card, so the whole flow works with no key and no cost.
 
 ```bash
 pnpm test                    # unit tests

@@ -19,3 +19,4 @@ minimumReleaseAgeExclude:
   - '@intelligo-dev/executions@1.2.4'
   - '@intelligo-dev/jobs@1.2.4'
   - '@intelligo-dev/next@1.2.4'
+  - eve@0.82.0

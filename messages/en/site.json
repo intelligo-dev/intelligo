@@ -19,7 +19,7 @@
   "hero": {
     "eyebrow": "For indie hackers deciding what to build",
     "title": "Find out if your AI SaaS idea is worth a weekend — before you spend one.",
-    "body": "Describe the idea. A skeptical partner asks three sharp questions, checks who already sells it, and writes a scored card: evidence tagged as fact or assumption, what one customer costs you in model time, and the exact commands to start building."
+    "body": "Describe the idea and talk it through. A skeptical partner pushes on who pays and why you win, checks who already sells it, and — when you ask — writes a scored card: evidence tagged as fact or assumption, what one customer costs you in model time, and the exact commands to start building."
   },
   "built": {
     "title": "This is a full SaaS, built in the open",

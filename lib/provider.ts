@@ -5,8 +5,14 @@ import type { LanguageModel } from "ai";
 
 import { PARTNER_MODEL_ID } from "@/lib/models";
 
-/** Every model call goes through OpenRouter: one key, one bill. */
+/**
+ * The structured-output calls (card writer, search) go through OpenRouter;
+ * so does the whole partner when there is no Anthropic key.
+ */
 export const hasProviderKey = () => Boolean(process.env.OPENROUTER_API_KEY);
+
+/** With it, the partner's conversation runs on eve, on Anthropic directly. */
+export const hasAnthropicKey = () => Boolean(process.env.ANTHROPIC_API_KEY);
 
 let provider: ReturnType<typeof createOpenAICompatible> | undefined;
 

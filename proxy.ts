@@ -11,9 +11,10 @@ import { routing } from "./i18n/routing";
 export default createIntlMiddleware(routing);
 
 export const config = {
-  // Run on everything except API routes, Next internals, static assets
-  // and the crawler files, which live outside the locale segment.
+  // Run on everything except API routes, the eve agent's routes, Next
+  // internals, static assets and the crawler files, which live outside
+  // the locale segment.
   matcher: [
-    "/((?!api|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml).*)",
+    "/((?!api|eve/|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml).*)",
   ],
 };

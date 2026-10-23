@@ -27,7 +27,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["**/*.test.{ts,tsx}"],
-    exclude: ["node_modules/**", ".next/**"],
+    // .eve holds eve's dev snapshots, node_modules and all.
+    exclude: ["node_modules/**", ".next/**", ".eve/**", ".output/**"],
     server: {
       deps: {
         inline: [/node_modules\/@intelligo-dev\//],
