@@ -18,6 +18,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # Its canary builds ship no type declarations, and Dependabot
+      # reads a canary as newer than the beta the sheet canvas is typed
+      # against.
+      - dependency-name: react-data-grid
     groups:
       minor-and-patch:
         update-types: [minor, patch]
