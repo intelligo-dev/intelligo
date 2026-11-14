@@ -248,7 +248,12 @@ export function mastraStreamTurn(options: MastraStreamTurnOptions): StreamTurn {
           : undefined;
     // With memory, the stored thread is the context: the new message
     // alone, or Mastra keeps every earlier one twice.
-    const messages = memory ? prepared.messages.slice(-1) : prepared.messages;
+    // Mastra types the AI SDK's messages from its own copy of the SDK,
+    // which a patch release of `ai` runs ahead of; it reads them by
+    // shape, so the installed SDK's messages are what it expects.
+    const messages = (
+      memory ? prepared.messages.slice(-1) : prepared.messages
+    ) as Parameters<typeof agent.stream>[0];
 
     // Every finished step, summed: what a stopped or failed run spent.
     let spent: SpentUsage = {
