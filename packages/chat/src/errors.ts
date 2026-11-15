@@ -19,6 +19,8 @@ export const CHAT_ERROR_STATUS: Readonly<Record<ChatErrorCode, number>> = {
   INTERNAL: 500,
   BILLING_NOT_CONFIGURED: 503,
   MODEL_UNAVAILABLE: 503,
+  // The deployment's to lift, not the reader's to pay for.
+  SPEND_CAP_REACHED: 503,
 };
 
 /**
@@ -36,6 +38,7 @@ export type ChatMessageKey =
   | "quotaExceeded"
   | "billingNotConfigured"
   | "modelUnavailable"
+  | "spendCapReached"
   | "internalError"
   | "streamError";
 
@@ -58,6 +61,8 @@ const ENGLISH: Readonly<Record<ChatMessageKey, string>> = {
   quotaExceeded: "Usage quota exceeded. Upgrade your plan or purchase credits.",
   billingNotConfigured: "Billing is not configured for this deployment.",
   modelUnavailable: "Chat is temporarily unavailable. Please try again later.",
+  spendCapReached:
+    "This app has reached its AI spending limit for now. Please try again later.",
   internalError: "Something went wrong.",
   streamError: "Something went wrong while generating a response.",
 };

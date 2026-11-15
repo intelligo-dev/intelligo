@@ -551,6 +551,44 @@ describe("POST refusals", () => {
     );
   });
 
+  it("answers 503 with a time to come back when the deployment's daily spend cap is reached", async () => {
+    const retryAt = new Date(Date.now() + 90 * 60_000);
+    const refused = fakeExecutions({
+      allowed: false,
+      code: "spend_cap_reached",
+      reason: "The deployment's daily spend cap is reached.",
+      retryAt,
+    });
+    const { POST } = createChatHandler(baseConfig(refused.executions));
+    const response = await POST(turn());
+
+    expect(response.status).toBe(503);
+    const seconds = Number(response.headers.get("Retry-After"));
+    expect(seconds).toBeGreaterThan(89 * 60);
+    expect(seconds).toBeLessThanOrEqual(90 * 60);
+    expect(await response.json()).toEqual({
+      error:
+        "This app has reached its AI spending limit for now. Please try again later.",
+      code: "SPEND_CAP_REACHED",
+      reasonCode: "spend_cap_reached",
+      retryAfterSeconds: seconds,
+    });
+  });
+
+  it("answers a total spend cap without a time to come back", async () => {
+    const refused = fakeExecutions({
+      allowed: false,
+      code: "spend_cap_reached",
+      reason: "The deployment's total spend cap is reached.",
+    });
+    const { POST } = createChatHandler(baseConfig(refused.executions));
+    const response = await POST(turn());
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Retry-After")).toBeNull();
+    expect((await response.json()).retryAfterSeconds).toBeUndefined();
+  });
+
   it("does not confirm another tenant's conversation exists", async () => {
     store.rows.set(CONVERSATION_ID, {
       id: CONVERSATION_ID,

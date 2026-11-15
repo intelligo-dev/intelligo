@@ -16,6 +16,7 @@ export const CHAT_ERROR_CODES = [
   "INTERNAL",
   "BILLING_NOT_CONFIGURED",
   "MODEL_UNAVAILABLE",
+  "SPEND_CAP_REACHED",
 ] as const;
 
 export type ChatErrorCode = (typeof CHAT_ERROR_CODES)[number];
@@ -28,10 +29,14 @@ export type ChatErrorBody = {
   /**
    * The entitlement port's own refusal code (`insufficient_credits`,
    * `allowance_depleted`, …) when `code` is `QUOTA_EXCEEDED`,
-   * `BILLING_NOT_CONFIGURED` or `MODEL_UNAVAILABLE` (`unknown_model`).
+   * `BILLING_NOT_CONFIGURED`, `MODEL_UNAVAILABLE` (`unknown_model`) or
+   * `SPEND_CAP_REACHED` (`spend_cap_reached`).
    */
   reasonCode?: string;
-  /** Set on `RATE_LIMITED`. */
+  /**
+   * Set on `RATE_LIMITED`, and on `SPEND_CAP_REACHED` when the cap resets
+   * (a daily one); a total cap does not.
+   */
   retryAfterSeconds?: number;
 };
 

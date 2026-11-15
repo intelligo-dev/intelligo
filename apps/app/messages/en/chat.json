@@ -175,7 +175,8 @@
     "attachmentRejected": "That attachment type isn't accepted.",
     "notFound": "That conversation no longer exists.",
     "billingNotConfigured": "Billing is not configured for this deployment.",
-    "modelUnavailable": "Chat is temporarily unavailable. Please try again later."
+    "modelUnavailable": "Chat is temporarily unavailable. Please try again later.",
+    "spendCapReached": "This app has reached its AI spending limit for now. Please try again later."
   },
   "deleteDialog": {
     "title": "Delete this conversation?",
@@ -280,7 +281,10 @@
     "runningLow": "{count, plural, one {{amount} credit left} other {{amount} credits left}}",
     "topUp": "Top up",
     "unavailable": "Chat is temporarily unavailable",
-    "unavailableDescription": "Something on our side needs fixing. Please try again later."
+    "unavailableDescription": "Something on our side needs fixing. Please try again later.",
+    "spendCap": "This app has reached its AI spending limit",
+    "spendCapUntil": "It resets {when}. Your conversations are all still here.",
+    "spendCapDescription": "Your conversations are all still here. Please try again later."
   },
   "starters": {
     "explain": "Explain how credits and plans work in this workspace",

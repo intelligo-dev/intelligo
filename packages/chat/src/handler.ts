@@ -990,6 +990,26 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
           limitHeaders
         );
       }
+      if (run.code === "spend_cap_reached") {
+        // The deployment's own ceiling: paying more does not lift it, so
+        // the reader is told to come back — and when, if the cap resets.
+        const seconds = run.retryAt
+          ? Math.max(1, Math.ceil((run.retryAt.getTime() - Date.now()) / 1000))
+          : undefined;
+        return refusal(
+          "SPEND_CAP_REACHED",
+          t("spendCapReached"),
+          where,
+          {
+            reasonCode: run.code,
+            ...(seconds !== undefined ? { retryAfterSeconds: seconds } : {}),
+          },
+          {
+            ...limitHeaders,
+            ...(seconds !== undefined ? { "Retry-After": String(seconds) } : {}),
+          }
+        );
+      }
       const notConfigured = run.code === "billing_not_configured";
       if (notConfigured) {
         log.error("Billing is not configured", {
