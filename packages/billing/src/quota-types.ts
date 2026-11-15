@@ -22,7 +22,9 @@ export type QuotaRefusalCode =
   | "insufficient_credits"
   | "allowance_depleted"
   | "billing_not_configured"
-  | "unknown_model";
+  | "unknown_model"
+  /** The deployment's spend cap (`registerSpendCap`), not the workspace's balance. */
+  | "spend_cap_reached";
 
 export type QuotaCheckResult = {
   allowed: boolean;
@@ -41,6 +43,8 @@ export type QuotaCheckResult = {
   graceActive: boolean;
   /** Set when admission created a credit reservation for this request. */
   reservedRequestId?: string;
+  /** When a refusal stops applying, if it does: a daily spend cap's reset. */
+  retryAt?: Date;
 };
 
 /** A read-only estimate: never carries a reservation. */
@@ -65,6 +69,8 @@ export type HoldExtensionResult = {
   reason?: string;
   /** The worst case the extension added, or would have. */
   estimated?: Money;
+  /** When a refusal stops applying, if it does: a daily spend cap's reset. */
+  retryAt?: Date;
   /** True when only the trial grant covers the extension. */
   usingTrialCredits: boolean;
 };

@@ -96,6 +96,14 @@ export type {
   UsageSummary,
 } from "./quota";
 
+// The deployment's spend cap, across every workspace
+export {
+  registerSpendCap,
+  clearSpendCap,
+  getSpendSummary,
+} from "./spend-cap";
+export type { SpendCap, SpendSummary } from "./spend-cap";
+
 // Trial credits
 export {
   provisionTrialCredits,

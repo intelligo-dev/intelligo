@@ -25,14 +25,21 @@ import {
 /** The execution ports, bound to the quota and credit engine. */
 export function billingExecutionPorts(): Required<ExecutionPorts> {
   return {
-    async checkEntitlement({ workspaceId, requestId, model, workload, price }) {
+    async checkEntitlement({
+      workspaceId,
+      requestId,
+      model,
+      workload,
+      price,
+      providerCost,
+    }) {
       // Passing requestId makes admission atomic: the worst-case cost —
       // or the fixed price — is reserved in the same transaction that
       // reads the balance, so concurrent requests cannot all pass.
       const quota = await reserveQuota(
         workspaceId,
         price
-          ? { amount: price, requestId }
+          ? { amount: price, providerCost, requestId }
           : { modelId: model, workload, requestId }
       );
       return {
@@ -41,6 +48,7 @@ export function billingExecutionPorts(): Required<ExecutionPorts> {
         reason: quota.reason,
         estimated: quota.estimated,
         usingTrialCredits: quota.usingTrialCredits,
+        retryAt: quota.retryAt,
       };
     },
 
@@ -58,6 +66,7 @@ export function billingExecutionPorts(): Required<ExecutionPorts> {
         reason: extension.reason,
         estimated: extension.estimated,
         usingTrialCredits: extension.usingTrialCredits,
+        retryAt: extension.retryAt,
       };
     },
 
@@ -78,6 +87,7 @@ export function billingExecutionPorts(): Required<ExecutionPorts> {
             inputTokens: s.inputTokens,
             outputTokens: s.outputTokens,
             totalTokens: s.totalTokens,
+            providerCost: s.providerCost,
             metadata: s.metadata,
           })
         : recordTokenUsage({

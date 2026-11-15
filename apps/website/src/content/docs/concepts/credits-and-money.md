@@ -71,7 +71,9 @@ export type QuotaRefusalCode =
   | "insufficient_credits"
   | "allowance_depleted"
   | "billing_not_configured"
-  | "unknown_model";
+  | "unknown_model"
+  /** The deployment's spend cap (`registerSpendCap`), not the workspace's balance. */
+  | "spend_cap_reached";
 ```
 
 | Code                     | Meaning                                                                            | From `/api/chat`             |

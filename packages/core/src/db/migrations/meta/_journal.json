@@ -75,8 +75,8 @@
     {
       "idx": 10,
       "version": "7",
-      "when": 1794745553769,
-      "tag": "0010_spend_cap_costs",
+      "when": 1794750222486,
+      "tag": "0010_deployment_spend",
       "breakpoints": true
     }
   ]

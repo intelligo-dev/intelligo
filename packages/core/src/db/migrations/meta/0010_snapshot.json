@@ -1,5 +1,5 @@
 {
-  "id": "3f180eb8-d402-4a6d-90ec-0a250d38e12c",
+  "id": "78ff9cb3-8d22-4772-a764-417ec6bff931",
   "prevId": "bd0d7864-1dec-4526-b1e5-8a711ebe892c",
   "version": "7",
   "dialect": "postgresql",
@@ -2018,6 +2018,27 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "credit_reservations_status_expiry_idx": {
+          "name": "credit_reservations_status_expiry_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -2045,6 +2066,32 @@
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.deployment_spend_daily": {
+      "name": "deployment_spend_daily",
+      "schema": "",
+      "columns": {
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "provider_cost_micros": {
+          "name": "provider_cost_micros",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

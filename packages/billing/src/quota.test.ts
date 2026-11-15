@@ -133,6 +133,9 @@ vi.mock("./quota-plan", async () => {
 });
 vi.mock("@intelligo-dev/executions/pricing", () => ({
   estimateWorstCaseCharge: mocks.estimateWorstCaseCharge,
+  // The provider's worst case only feeds a spend cap, and none is
+  // registered here.
+  estimateWorstCaseCost: () => ({ amount: 0, currency: "USD" }),
   chargeFor: mocks.chargeFor,
   UnknownModelError: pricing.UnknownModelError,
 }));

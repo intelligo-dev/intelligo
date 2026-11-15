@@ -22,9 +22,16 @@ import { checkNotificationTriggers } from "./notifications";
 import {
   UnknownModelError,
   chargeFor,
+  estimateWorstCaseCost,
   type BillingRate,
   type Workload,
 } from "@intelligo-dev/executions/pricing";
+import {
+  admitUnderSpendCap,
+  estimateUnderSpendCap,
+  recordDeploymentSpend,
+  type SpendCapDecision,
+} from "./spend-cap";
 import {
   isNegative,
   isZero,
@@ -174,6 +181,36 @@ function priceOf(options?: {
 }
 
 /**
+ * What a run is held at against the deployment's spend cap, in USD
+ * micros: a model's worst case before the margin, or a fixed price's
+ * declared provider cost. A fixed price with none is held at nothing; its
+ * tokens count when it settles.
+ */
+function providerHoldOf(price: Price, providerCost?: Money): number {
+  return "amount" in price
+    ? (providerCost?.amount ?? 0)
+    : estimateWorstCaseCost(price.modelId, price.workload).amount;
+}
+
+/** Admission's answer when the workspace could pay and the deployment cannot. */
+function spendCapRefusal(
+  decision: QuotaCheckResult,
+  cap: Extract<SpendCapDecision, { allowed: false }>
+): QuotaAdmission {
+  return {
+    ...decision,
+    allowed: false,
+    code: "spend_cap_reached",
+    reason:
+      cap.scope === "daily"
+        ? `The deployment's daily spend cap is reached; it resets at ${cap.retryAt?.toISOString()}.`
+        : "The deployment's total spend cap is reached.",
+    retryAt: cap.retryAt,
+    usingTrialCredits: false,
+  };
+}
+
+/**
  * Read-only estimate of whether a workspace could run a turn on
  * `modelId` — or pay a fixed `amount` — right now. Nothing is locked or
  * written, and outstanding reservations are NOT subtracted, so two
@@ -183,10 +220,16 @@ function priceOf(options?: {
  */
 export async function estimateQuota(
   workspaceId: string,
-  options?: { modelId?: string; amount?: Money }
+  options?: { modelId?: string; amount?: Money; providerCost?: Money }
 ): Promise<QuotaEstimate> {
   try {
-    return decideQuota(await readPools(workspaceId), priceOf(options), 0);
+    const price = priceOf(options);
+    const decision = decideQuota(await readPools(workspaceId), price, 0);
+    if (!decision.allowed) return decision;
+    const cap = await estimateUnderSpendCap(
+      providerHoldOf(price, options?.providerCost)
+    );
+    return cap.allowed ? decision : spendCapRefusal(decision, cap);
   } catch (error) {
     if (error instanceof BillingNotConfiguredError) return notConfigured();
     throw error;
@@ -222,6 +265,8 @@ export async function reserveQuota(
     amount?: Money;
     workload?: Workload;
     requestId: string;
+    /** What a fixed `amount` costs the provider, held against a spend cap. */
+    providerCost?: Money;
   }
 ): Promise<QuotaAdmission> {
   const price = priceOf(options);
@@ -263,11 +308,18 @@ export async function reserveQuota(
       const decision = decideQuota(pools, price, reservedMicros);
       if (!decision.allowed) return decision as QuotaAdmission;
 
+      // The workspace can pay; can the deployment? Taken after the
+      // workspace lock, the order every admission takes them in.
+      const providerHold = providerHoldOf(price, options.providerCost);
+      const cap = await admitUnderSpendCap(tx, providerHold);
+      if (!cap.allowed) return spendCapRefusal(decision, cap);
+
       await tx.insert(creditReservations).values({
         id: crypto.randomUUID(),
         workspaceId,
         requestId,
         estimatedMicros: decision.estimated?.amount ?? 0,
+        providerEstimateMicros: providerHold,
         currency: decision.estimated?.currency ?? settings.currency,
         status: "active",
         expiresAt: new Date(Date.now() + RESERVATION_TTL_MS),
@@ -366,12 +418,28 @@ export async function extendReservation(
         };
       }
 
+      // The step's worst case is held against the deployment's cap as
+      // admission's was, with this request's own hold already counted.
+      const providerHold = providerHoldOf(price);
+      const cap = await admitUnderSpendCap(tx, providerHold, now);
+      if (!cap.allowed) {
+        const refused = spendCapRefusal(decision, cap);
+        return {
+          allowed: false,
+          code: refused.code,
+          reason: refused.reason,
+          retryAt: refused.retryAt,
+          usingTrialCredits: false,
+        };
+      }
+
       // A run still extending is alive: its hold keeps counting for
       // another RESERVATION_TTL_MS from this step.
       await tx
         .update(creditReservations)
         .set({
           estimatedMicros: sql`${creditReservations.estimatedMicros} + ${decision.estimated?.amount ?? 0}`,
+          providerEstimateMicros: sql`${creditReservations.providerEstimateMicros} + ${providerHold}`,
           expiresAt: new Date(now.getTime() + RESERVATION_TTL_MS),
         })
         .where(eq(creditReservations.id, own[0].id));
@@ -549,6 +617,11 @@ export async function recordFixedCharge(params: {
   inputTokens?: number;
   outputTokens?: number;
   totalTokens?: number;
+  /**
+   * What the work cost the provider, in USD, when that is not its tokens
+   * — a search API's per-call fee. Recorded instead of the tokens' cost.
+   */
+  providerCost?: Money;
   metadata?: Record<string, unknown>;
 }): Promise<SettlementOutcome> {
   const settings = await getBillingSettings();
@@ -561,7 +634,11 @@ export async function recordFixedCharge(params: {
   const inputTokens = params.inputTokens ?? 0;
   const outputTokens = params.outputTokens ?? 0;
   let providerCost: Money = zero("USD");
-  if (params.model) {
+  if (params.providerCost) {
+    // A fee the provider charges per call: what it was paid, whatever
+    // tokens the work also spent.
+    providerCost = params.providerCost;
+  } else if (params.model) {
     try {
       ({ providerCost } = chargeFor(
         params.model,
@@ -654,6 +731,7 @@ async function settleCharge(
           : null,
       metadata: params.metadata ? JSON.stringify(params.metadata) : null,
     });
+    await recordDeploymentSpend(tx, providerCost);
 
     // The plan allowance funds the charge first. Make sure the period
     // row exists, lock it, and take only what is left of the allowance.

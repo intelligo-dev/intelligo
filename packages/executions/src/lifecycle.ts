@@ -146,6 +146,7 @@ export function createExecutions(ports: ExecutionPorts = {}) {
         code: decision.code,
         reason: decision.reason,
         estimated: decision.estimated,
+        retryAt: decision.retryAt,
         usingTrialCredits,
         async complete() {},
         async fail() {},
@@ -371,6 +372,7 @@ export function createExecutions(ports: ExecutionPorts = {}) {
             code: extension.code,
             reason: extension.reason,
             estimated: extension.estimated,
+            retryAt: extension.retryAt,
           };
         }
         if (extension.usingTrialCredits) usingTrialCredits = true;

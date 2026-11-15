@@ -26,6 +26,8 @@ export type EntitlementDecision = {
   estimated?: Money;
   /** True when the hold came out of the trial grant. */
   usingTrialCredits?: boolean;
+  /** When a refusal stops applying, if it does — a daily cap's reset. */
+  retryAt?: Date;
 };
 
 export type EntitlementRequest = {

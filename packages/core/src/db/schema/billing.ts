@@ -11,6 +11,7 @@ import {
   integer,
   bigint,
   boolean,
+  date,
   index,
   jsonb,
   unique,
@@ -253,8 +254,26 @@ export const creditReservations = pgTable(
       table.status,
       table.expiresAt
     ),
+    // A deployment's spend cap sums the active holds of every workspace.
+    index("credit_reservations_status_expiry_idx").on(
+      table.status,
+      table.expiresAt
+    ),
   ]
 );
+
+/**
+ * What the deployment's settled work cost its providers, per UTC day, in
+ * USD micros, across every workspace. Kept while a spend cap is
+ * registered (`registerSpendCap`), in the same transaction as each
+ * charge, so admission reads one row a day instead of summing the ledger.
+ */
+export const deploymentSpendDaily = pgTable("deployment_spend_daily", {
+  day: date("day", { mode: "string" }).primaryKey(),
+  providerCostMicros: bigint("provider_cost_micros", { mode: "number" })
+    .notNull()
+    .default(0),
+});
 
 export type Plan = typeof plans.$inferSelect;
 export type InsertPlan = typeof plans.$inferInsert;

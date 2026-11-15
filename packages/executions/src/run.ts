@@ -86,6 +86,8 @@ export type ExecutionRun = {
   reason?: string;
   /** The hold entitlement took for this run. */
   estimated?: Money;
+  /** On a refusal: when it stops applying, if the entitlement port knows. */
+  retryAt?: Date;
   /** True once admission or any extension was covered only by the trial grant. */
   usingTrialCredits: boolean;
   complete(input?: CompleteExecutionInput): Promise<void>;
@@ -119,6 +121,8 @@ export type HoldExtension = {
   reason?: string;
   /** What this extension added to the hold. */
   estimated?: Money;
+  /** On a refusal: when it stops applying, if the port knows. */
+  retryAt?: Date;
   /** True when only the trial grant covers this extension. */
   usingTrialCredits?: boolean;
 };
