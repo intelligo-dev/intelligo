@@ -51,6 +51,13 @@ export type BeginExecutionInput = {
    * charges it, failure releases it.
    */
   price?: Money;
+  /**
+   * What a fixed-price run costs the provider, in USD — a search API's
+   * per-call fee — when that is not its tokens. Recorded as the run's
+   * provider cost and held against a deployment's spend cap. Only with
+   * `price`.
+   */
+  providerCost?: Money;
   metadata?: Record<string, unknown>;
 };
 

@@ -162,6 +162,38 @@ describe("begin", () => {
     });
   });
 
+  it("carries a fixed-price run's provider cost to admission, the row and settlement", async () => {
+    const checkEntitlement = vi.fn().mockResolvedValue({ allowed: true });
+    const settleUsage = vi.fn().mockResolvedValue(undefined);
+    const executions = createExecutions({ checkEntitlement, settleUsage });
+    const price = money(12_000, "USD");
+    const providerCost = money(12_000, "USD");
+
+    const run = await executions.begin({
+      workspaceId: "ws-1",
+      capability: "product.search",
+      requestId: "req-fee",
+      price,
+      providerCost,
+    });
+    await run.complete();
+
+    expect(checkEntitlement).toHaveBeenCalledWith(
+      expect.objectContaining({ price, providerCost })
+    );
+    expect(insertedRow()).toMatchObject({ providerCostMicros: 12_000 });
+    expect(settleUsage).toHaveBeenCalledWith(
+      expect.objectContaining({ price, providerCost })
+    );
+  });
+
+  it("refuses a provider cost without a fixed price", async () => {
+    const executions = createExecutions();
+    await expect(
+      executions.begin({ ...beginInput, providerCost: money(1, "USD") })
+    ).rejects.toThrow("providerCost");
+  });
+
   it("refuses the run and records it when entitlement says no", async () => {
     const executions = createExecutions({
       checkEntitlement: vi.fn().mockResolvedValue({

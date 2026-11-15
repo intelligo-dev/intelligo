@@ -500,6 +500,20 @@ export function estimateWorstCaseCharge(
   rate: BillingRate,
   workload: Workload = {}
 ): Money {
+  return applyRate(estimateWorstCaseCost(modelId, workload), rate);
+}
+
+/**
+ * The ceiling one run on this model could cost the provider, in USD: the
+ * same worst case `estimateWorstCaseCharge` bills, before the margin and
+ * the deployment's currency. What a deployment-wide spend cap holds.
+ *
+ * @throws {UnknownModelError} when the id has no registered price.
+ */
+export function estimateWorstCaseCost(
+  modelId: string,
+  workload: Workload = {}
+): Money {
   const pricing = requireModel(modelId);
   const steps = Math.max(1, Math.floor(workload.steps ?? 1));
   const input = Math.max(
@@ -518,13 +532,12 @@ export function estimateWorstCaseCharge(
   const writeRate = pricing.costPerMCacheWriteInputTokens ?? 0;
   // Stryker disable next-line EqualityOperator: equivalent — at equal rates the prompt is priced the same either way.
   const writesCostMore = writeRate > pricing.costPerMInputTokens;
-  return chargeFor(
+  return providerCost(
     modelId,
     input * steps,
     outputBudget * steps,
-    rate,
     writesCostMore ? { cacheWriteTokens: input * steps } : {}
-  ).charged;
+  );
 }
 
 const ESTIMATE_INPUT_BUDGET = 16_000;

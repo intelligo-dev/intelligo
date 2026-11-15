@@ -23,6 +23,7 @@ import {
   chargeFor,
   clearModels,
   estimateWorstCaseCharge,
+  estimateWorstCaseCost,
   getModelPricing,
   isModelRegistered,
   listModels,
@@ -485,6 +486,29 @@ describe("estimateWorstCaseCharge", () => {
         steps: 2,
       })
     ).toEqual(money(2_560, "USD"));
+  });
+
+  it("is the provider's worst case with the margin applied", () => {
+    registerModels([
+      {
+        ...DEFAULT_MODELS[0]!,
+        id: "test/flat",
+        costPerMInputTokens: 1,
+        costPerMOutputTokens: 1,
+        maxOutputTokens: 1_000,
+      },
+    ]);
+    const workload = { inputTokens: 2_000, steps: 3 };
+    // $1/M: a micro a token, three steps of 2,000 in and 1,000 out.
+    expect(estimateWorstCaseCost("test/flat", workload)).toEqual(
+      money(9_000, "USD")
+    );
+    expect(estimateWorstCaseCharge("test/flat", USD_RATE, workload)).toEqual(
+      money(9_000 * 4, "USD")
+    );
+    expect(() => estimateWorstCaseCost("unknown/model")).toThrow(
+      UnknownModelError
+    );
   });
 
   it("treats a model with no kind as a chat model", () => {

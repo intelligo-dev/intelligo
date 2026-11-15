@@ -233,6 +233,15 @@ export const creditReservations = pgTable(
       .notNull()
       .default(0),
     currency: text("currency").notNull().default("USD"),
+    /**
+     * The same hold as the provider's worst-case cost, in USD micros —
+     * what a deployment-wide spend cap counts against.
+     */
+    providerEstimateMicros: bigint("provider_estimate_micros", {
+      mode: "number",
+    })
+      .notNull()
+      .default(0),
     status: text("status").notNull().default("active"), // active | settled
     createdAt: timestamp("created_at").notNull().defaultNow(),
     expiresAt: timestamp("expires_at").notNull(),

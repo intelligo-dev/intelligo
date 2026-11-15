@@ -39,6 +39,11 @@ export type EntitlementRequest = {
   workload?: Workload;
   /** A fixed price for the run: hold exactly this instead of a model's worst case. */
   price?: Money;
+  /**
+   * What a fixed-price run costs the provider, in USD — a search API's
+   * per-call fee. Unset, a fixed-price run's cost is its tokens'.
+   */
+  providerCost?: Money;
 };
 
 /**
@@ -73,6 +78,8 @@ export type UsageSettlement = {
   metadata?: Record<string, unknown>;
   /** The fixed price the run began with: charge this, not the tokens. */
   price?: Money;
+  /** The provider cost the fixed-price run began with: record this, not the tokens'. */
+  providerCost?: Money;
 };
 
 export type SettlementResult = {

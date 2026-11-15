@@ -33,6 +33,7 @@ import { executions } from "./db/schema";
 import { isUniqueViolation, requestIdTaken } from "./errors";
 import { recordExtendedHold } from "./hold";
 import type { EntitlementDecision, ExecutionPorts } from "./ports";
+import { PROVIDER_CURRENCY } from "./pricing";
 import type {
   BeginExecutionInput,
   CompleteExecutionInput,
@@ -49,6 +50,11 @@ function errorMessage(error: unknown): string {
 
 export function createExecutions(ports: ExecutionPorts = {}) {
   async function begin(input: BeginExecutionInput): Promise<ExecutionRun> {
+    if (input.providerCost && !input.price) {
+      throw new Error(
+        "providerCost is a fixed-price run's cost; pass it with price, or neither."
+      );
+    }
     const requestId = input.requestId ?? crypto.randomUUID();
     const id = crypto.randomUUID();
     const startedAt = new Date();
@@ -74,6 +80,7 @@ export function createExecutions(ports: ExecutionPorts = {}) {
               ? { ...input.workload, steps: 1 }
               : input.workload,
             price: input.price,
+            providerCost: input.providerCost,
           })
         : { allowed: true };
 
@@ -87,6 +94,7 @@ export function createExecutions(ports: ExecutionPorts = {}) {
       model: input.model ?? null,
       reservedMicros: decision.estimated?.amount ?? null,
       priceMicros: input.price?.amount ?? null,
+      providerCostMicros: input.providerCost?.amount ?? null,
       currency: decision.estimated?.currency ?? input.price?.currency ?? null,
       refusalReason: decision.allowed ? null : (decision.reason ?? "refused"),
       startedAt,
@@ -265,6 +273,7 @@ export function createExecutions(ports: ExecutionPorts = {}) {
               usingTrialCredits,
               metadata: result.metadata ?? input.metadata,
               price: input.price,
+              providerCost: input.providerCost,
             });
             charged = settled?.charged;
           } catch (error) {
@@ -510,6 +519,10 @@ export function createExecutions(ports: ExecutionPorts = {}) {
         price:
           row.priceMicros !== null && row.currency
             ? money(row.priceMicros, row.currency)
+            : undefined,
+        providerCost:
+          row.providerCostMicros != null
+            ? money(row.providerCostMicros, PROVIDER_CURRENCY)
             : undefined,
       });
       const charged = settled?.charged;

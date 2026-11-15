@@ -69,6 +69,7 @@ export {
   providerCost,
   chargeFor,
   estimateWorstCaseCharge,
+  estimateWorstCaseCost,
   type Workload,
 } from "./pricing";
 export type {

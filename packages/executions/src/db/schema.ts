@@ -68,6 +68,11 @@ export const executions = pgTable(
      * priced by its model.
      */
     priceMicros: bigint("price_micros", { mode: "number" }),
+    /**
+     * What a fixed-price run costs the provider, in USD micros, when that
+     * is not its tokens (a search API's per-call fee). Null otherwise.
+     */
+    providerCostMicros: bigint("provider_cost_micros", { mode: "number" }),
     /** What this row's amounts are denominated in; null until one is set. */
     currency: text("currency"),
     /** Populated on status=refused: why entitlement said no. */
