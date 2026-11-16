@@ -182,6 +182,46 @@ d("deployment spend cap (integration)", () => {
     expect(refused.retryAt).toBeUndefined();
   });
 
+  it("holds each extended step against the cap, and refuses the step that would cross it", async () => {
+    const { today } = await baseline();
+    cap.registerSpendCap({ dailyUsd: (today + 2 * HOLD + HOLD / 2) / 1e6 });
+
+    const admitted = await reserve();
+    expect(admitted.allowed).toBe(true);
+    const id = admitted.allowed ? admitted.reservedRequestId! : "";
+    const step = () =>
+      quota.extendReservation(workspaces[0]!, {
+        modelId: MODEL,
+        workload: { inputTokens: 1_000 },
+        requestId: id,
+      });
+    const held = async () => {
+      const { rows } = await client.query<{
+        provider_estimate_micros: string;
+      }>(
+        `SELECT provider_estimate_micros FROM credit_reservations WHERE request_id = $1`,
+        [id]
+      );
+      return Number(rows[0]?.provider_estimate_micros);
+    };
+
+    expect((await step()).allowed).toBe(true);
+    expect(await held()).toBe(2 * HOLD);
+
+    const refused = await step();
+    expect(refused).toMatchObject({
+      allowed: false,
+      code: "spend_cap_reached",
+    });
+    expect(refused.retryAt?.toISOString()).toBe(
+      cap.nextUtcDay(new Date()).toISOString()
+    );
+    // A refused step holds nothing more.
+    expect(await held()).toBe(2 * HOLD);
+    // Another workspace is refused by the same held steps.
+    expect((await reserve(workspaces[1])).code).toBe("spend_cap_reached");
+  });
+
   it("records a settled charge's provider cost for the day", async () => {
     cap.registerSpendCap({ dailyUsd: 1_000 });
     const before = await cap.getSpendSummary();
