@@ -49,8 +49,6 @@
  * This file is yours. Add product maintenance to it freely.
  */
 
-import { timingSafeEqual } from "node:crypto";
-
 import {
   cleanupExpiredReservations,
   cleanupRateLimitEntries,
@@ -68,6 +66,7 @@ import {
 import { findStaleExecutions } from "@intelligo-dev/executions";
 import { pruneJobs } from "@intelligo-dev/jobs";
 import { createLogger } from "@intelligo-dev/core/logger";
+import { withCronSecret } from "@intelligo-dev/next/route";
 
 import { composeIntelligo, executions } from "@/lib/intelligo";
 
@@ -84,25 +83,9 @@ const PRUNE_NOTIFICATIONS_AFTER_MS = 90 * 24 * 60 * 60_000;
 /** An upload no conversation claimed within this long is deleted. */
 const UNCLAIMED_UPLOAD_AFTER_MS = 24 * 60 * 60_000;
 
-/** Constant-time bearer comparison; length is compared too. */
-function bearerMatches(header: string | null, secret: string): boolean {
-  if (!header?.startsWith("Bearer ")) return false;
-  const token = Buffer.from(header.slice("Bearer ".length));
-  const expected = Buffer.from(secret);
-  if (token.length !== expected.length) return false;
-  return timingSafeEqual(token, expected);
-}
-
-export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || secret.length < 32) {
-    log.error("CRON_SECRET missing or shorter than 32 chars — refusing");
-    return new Response("Forbidden", { status: 403 });
-  }
-  if (!bearerMatches(request.headers.get("authorization"), secret)) {
-    return new Response("Unauthorized", { status: 401 });
-  }
-
+// `withCronSecret` answers 401 to a caller without the bearer secret,
+// and 403 to everyone while CRON_SECRET is unset or under 32 characters.
+export const GET = withCronSecret(async () => {
   composeIntelligo();
   const errors: string[] = [];
   const step = async <T>(name: string, run: () => Promise<T>): Promise<T | null> => {
@@ -160,4 +143,4 @@ export async function GET(request: Request) {
 
   log.info("Maintenance run", summary);
   return Response.json(summary, { status: errors.length ? 207 : 200 });
-}
+});

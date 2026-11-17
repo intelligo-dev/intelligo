@@ -144,17 +144,21 @@ export function OnboardingWizard({ initialStepId }: OnboardingWizardProps) {
 
   return (
     <div className="w-full max-w-md">
-      <div className="flex justify-end mb-4">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={handleSkip}
-          disabled={isSkipping}
-          className="text-muted-foreground"
-        >
-          {isSkipping ? t("wizard.skipping") : t("wizard.skip")}
-        </Button>
+      {/* The row keeps its height on the completion screen, where nothing
+          is left to skip, so the card does not jump. */}
+      <div className="mb-4 flex min-h-8 justify-end">
+        {isCompleteScreen ? null : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleSkip}
+            disabled={isSkipping}
+            className="text-muted-foreground"
+          >
+            {isSkipping ? t("wizard.skipping") : t("wizard.skip")}
+          </Button>
+        )}
       </div>
 
       <div
