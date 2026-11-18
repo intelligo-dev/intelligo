@@ -2649,6 +2649,11 @@
           "path": "base/dashboard/lib/dashboard-data.ts",
           "type": "registry:file",
           "target": "lib/dashboard-data.ts"
+        },
+        {
+          "path": "base/dashboard/lib/dashboard-panels.tsx",
+          "type": "registry:file",
+          "target": "lib/dashboard-panels.tsx"
         }
       ]
     },
