@@ -1622,6 +1622,11 @@
           "path": "base/app-shell/lib/nav-config.ts",
           "type": "registry:file",
           "target": "lib/nav-config.ts"
+        },
+        {
+          "path": "base/app-shell/lib/brand-config.tsx",
+          "type": "registry:file",
+          "target": "lib/brand-config.tsx"
         }
       ]
     },
@@ -1784,6 +1789,16 @@
           "path": "base/auth-login/lib/auth-validation.ts",
           "type": "registry:file",
           "target": "lib/auth-validation.ts"
+        },
+        {
+          "path": "base/auth-login/lib/auth-config.tsx",
+          "type": "registry:file",
+          "target": "lib/auth-config.tsx"
+        },
+        {
+          "path": "base/auth-login/components/password-input.tsx",
+          "type": "registry:component",
+          "target": "components/auth/password-input.tsx"
         },
         {
           "path": "base/auth-login/messages/en.json",

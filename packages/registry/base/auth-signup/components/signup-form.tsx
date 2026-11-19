@@ -24,11 +24,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
+import { PasswordInput } from "@/components/auth/password-input";
+import { authConfig } from "@/lib/auth-config";
 import { signupSchema, type SignupInput } from "@/lib/auth-validation";
 
 /** `next`: where to go once signed up — a path on this site. */
 export function SignupForm({ next = "/dashboard" }: { next?: string }) {
   const t = useTranslations("auth-signup");
+  const inside = authConfig.labels === "inside";
+  const labelClass = inside ? "sr-only" : undefined;
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -89,11 +93,14 @@ export function SignupForm({ next = "/dashboard" }: { next?: string }) {
       )}
 
       <Field data-invalid={errors.name ? true : undefined}>
-        <FieldLabel htmlFor="name">{t("signupForm.nameLabel")}</FieldLabel>
+        <FieldLabel htmlFor="name" className={labelClass}>
+          {t("signupForm.nameLabel")}
+        </FieldLabel>
         <Input
           id="name"
           type="text"
           autoComplete="name"
+          placeholder={inside ? t("signupForm.nameLabel") : undefined}
           disabled={isLoading}
           aria-invalid={errors.name ? true : undefined}
           aria-describedby={errors.name ? "name-error" : undefined}
@@ -107,11 +114,14 @@ export function SignupForm({ next = "/dashboard" }: { next?: string }) {
       </Field>
 
       <Field data-invalid={errors.email ? true : undefined}>
-        <FieldLabel htmlFor="email">{t("signupForm.emailLabel")}</FieldLabel>
+        <FieldLabel htmlFor="email" className={labelClass}>
+          {t("signupForm.emailLabel")}
+        </FieldLabel>
         <Input
           id="email"
           type="email"
           autoComplete="email"
+          placeholder={inside ? t("signupForm.emailLabel") : undefined}
           disabled={isLoading}
           aria-invalid={errors.email ? true : undefined}
           aria-describedby={errors.email ? "email-error" : undefined}
@@ -125,13 +135,13 @@ export function SignupForm({ next = "/dashboard" }: { next?: string }) {
       </Field>
 
       <Field data-invalid={errors.password ? true : undefined}>
-        <FieldLabel htmlFor="password">
+        <FieldLabel htmlFor="password" className={labelClass}>
           {t("signupForm.passwordLabel")}
         </FieldLabel>
-        <Input
+        <PasswordInput
           id="password"
-          type="password"
           autoComplete="new-password"
+          placeholder={inside ? t("signupForm.passwordLabel") : undefined}
           disabled={isLoading}
           aria-invalid={errors.password ? true : undefined}
           aria-describedby={errors.password ? "password-error" : undefined}
@@ -145,13 +155,15 @@ export function SignupForm({ next = "/dashboard" }: { next?: string }) {
       </Field>
 
       <Field data-invalid={errors.confirmPassword ? true : undefined}>
-        <FieldLabel htmlFor="confirmPassword">
+        <FieldLabel htmlFor="confirmPassword" className={labelClass}>
           {t("signupForm.confirmPasswordLabel")}
         </FieldLabel>
-        <Input
+        <PasswordInput
           id="confirmPassword"
-          type="password"
           autoComplete="new-password"
+          placeholder={
+            inside ? t("signupForm.confirmPasswordLabel") : undefined
+          }
           disabled={isLoading}
           aria-invalid={errors.confirmPassword ? true : undefined}
           aria-describedby={
