@@ -95,7 +95,7 @@
     },
     "app-shell": {
       "marker": "app/[locale]/(app)/layout.tsx",
-      "files": ["i18n/navigation", "lib/utils"]
+      "files": ["i18n/navigation", "i18n/routing", "lib/utils"]
     },
     "settings-shell": {
       "marker": "app/[locale]/(app)/settings/layout.tsx",
