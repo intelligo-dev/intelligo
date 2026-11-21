@@ -61,6 +61,8 @@ import { invitationLinks } from "./invitation-links";
 import { oauthProviderConfigs } from "./oauth-providers";
 import { personalWorkspaceSlug } from "./workspace-slug";
 import { workspaceCreated } from "./workspace-bootstrap";
+import { workspaceCeilingReached } from "./workspace-ceiling";
+import { countOwnedWorkspaces } from "./workspace/ownership";
 import { runInBackground } from "@intelligo-dev/core/request-context";
 
 /**
@@ -301,7 +303,10 @@ export const auth = betterAuth({
   plugins: [
     organization({
       allowUserToCreateOrganization: async () => true,
-      organizationLimit: 5,
+      // True refuses the creation. Counted in owned workspaces: one a
+      // person was invited into is not theirs to be limited by.
+      organizationLimit: async (user) =>
+        workspaceCeilingReached(await countOwnedWorkspaces(user.id)),
       creatorRole: "owner",
       sendInvitationEmail: async (data) => {
         const { acceptUrl, declineUrl } = invitationLinks(APP_URL, data.id);

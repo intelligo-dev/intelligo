@@ -22,6 +22,12 @@ export {
   setWorkspaceCreatedHandler,
   clearWorkspaceCreatedHandler,
 } from "./workspace-bootstrap";
+export {
+  DEFAULT_WORKSPACE_CEILING,
+  setWorkspaceCeiling,
+  getWorkspaceCeiling,
+  clearWorkspaceCeiling,
+} from "./workspace-ceiling";
 export type {
   WorkspaceCreated,
   WorkspaceCreatedHandler,

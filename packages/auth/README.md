@@ -51,6 +51,13 @@ and the mandatory reason.
 optimistic redirect in a consumer's `proxy.ts`. It reads cookie presence only
 and is never authorization; the scaffold does not use it.
 
+The same entry point carries the way back after signing in. The scaffold's
+`proxy.ts` calls `recordRequestedPath(request)`, which writes the path of
+every request into a header it always overwrites; a server layout reads it
+with `requestedPath(headers, locales)` and redirects with
+`withNext("/login", path)`. `safeReturnPath(value)` is the check every
+`?next=` passes before it is followed: a path on this site, or null.
+
 Platform admin is a row (`users.role`), not an environment variable. The
 allowlist in `PLATFORM_ADMIN_EMAILS` is promoted into that column on first use,
 so the plugin and the guard cannot disagree. The allowlist counts a verified
@@ -60,7 +67,10 @@ writes the column directly, and `intelligo admin revoke <email>` takes it away.
 Workspaces and memberships change through the team and workspace services,
 which apply the plan's limits and the deletion hook around Better-Auth's
 organization plugin; the plugin's own mutating endpoints answer 404 over HTTP
-(`SERVICE_ONLY_ORGANIZATION_PATHS`). An invitation can carry a product's
+(`SERVICE_ONLY_ORGANIZATION_PATHS`). Whatever the plan allows, one person
+owns at most five workspaces until the composition root calls
+`setWorkspaceCeiling(n)`; workspaces a person was invited into do not
+count. An invitation can carry a product's
 own fields (`inviteMember({ email, role, productFields })`, a few short
 strings — what the member is to the workspace, say); they are copied onto
 the membership when it is accepted and read back with
