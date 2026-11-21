@@ -2766,6 +2766,7 @@
         "@intelligo-dev/next",
         "lucide-react",
         "sonner",
+        "server-only",
         "next-intl"
       ],
       "files": [
@@ -2783,6 +2784,11 @@
           "path": "base/privacy-settings/actions.ts",
           "type": "registry:file",
           "target": "actions/privacy.ts"
+        },
+        {
+          "path": "base/privacy-settings/lib/privacy-export.ts",
+          "type": "registry:file",
+          "target": "lib/privacy-export.ts"
         },
         {
           "path": "base/privacy-settings/components/export-data-button.tsx",

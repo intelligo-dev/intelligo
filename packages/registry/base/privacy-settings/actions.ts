@@ -25,6 +25,8 @@ import {
 } from "@intelligo-dev/core/identity";
 import type { ActionResult } from "@intelligo-dev/next";
 
+import { exportProductData } from "@/lib/privacy-export";
+
 export type PrivacyActionResult<T = undefined> = ActionResult<T>;
 
 type Translator = Awaited<
@@ -75,20 +77,26 @@ export async function deleteFact(factId: string): Promise<PrivacyActionResult> {
 
 /**
  * A GDPR-style export of everything stored about the caller: facts,
- * memories, their latest profile snapshot, and the full audit trail.
- * Client-triggered, in-browser download — not a streamed endpoint.
+ * memories, their latest profile snapshot and the full audit trail,
+ * with what the product keeps about them (`@/lib/privacy-export`) under
+ * `product`. Client-triggered, in-browser download — not a streamed
+ * endpoint.
  */
 export async function exportIdentity(): Promise<
-  PrivacyActionResult<IdentityExport>
+  PrivacyActionResult<IdentityExport & { product?: Record<string, unknown> }>
 > {
   const t = await getTranslations("privacy-settings");
   try {
     const { user, workspace } = await requireWorkspace();
-    const data = await exportIdentityService({
-      userId: user.id,
-      workspaceId: workspace.id,
-    });
-    return { success: true, data };
+    const actor = { userId: user.id, workspaceId: workspace.id };
+    const [identity, product] = await Promise.all([
+      exportIdentityService(actor),
+      exportProductData(actor),
+    ]);
+    return {
+      success: true,
+      data: product ? { ...identity, product } : identity,
+    };
   } catch (error) {
     return { success: false, error: friendlyError(error, t) };
   }
