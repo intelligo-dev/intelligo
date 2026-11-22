@@ -36,6 +36,10 @@ export interface OrgInvitation {
   organizationName?: string;
   inviterEmail?: string;
   inviterId?: string;
+  /** Set by `getUserInvitations`, from the invitation's own row. */
+  inviterName?: string;
+  /** The product's own fields the inviter set, when there are any. */
+  productFields?: Record<string, string>;
 }
 
 /**

@@ -89,6 +89,14 @@ export default async function AcceptInvitationPage({ params }: Props) {
     );
   }
 
+  // What the inviter says the member is to the workspace, when the
+  // product's messages name it: `productFields.<field>.<value>` in this
+  // namespace. Without such a message the membership role shows.
+  const productLabel = Object.entries(invitation.productFields ?? {})
+    .map(([field, value]) => `productFields.${field}.${value}`)
+    .filter((key) => /^[\w.-]+$/.test(key) && t.has(key))
+    .map((key) => t(key))[0];
+
   return (
     <div className="flex min-h-96 items-center justify-center p-4">
       <Card className="w-full max-w-md">
@@ -112,8 +120,15 @@ export default async function AcceptInvitationPage({ params }: Props) {
                 {t("card.invitedByLabel")}
               </p>
               <p className="text-base">
-                {invitation.inviterEmail ?? t("card.invitedByFallback")}
+                {invitation.inviterName ??
+                  invitation.inviterEmail ??
+                  t("card.invitedByFallback")}
               </p>
+              {invitation.inviterName && invitation.inviterEmail ? (
+                <p className="text-sm text-muted-foreground">
+                  {invitation.inviterEmail}
+                </p>
+              ) : null}
             </div>
 
             <div>
@@ -121,7 +136,11 @@ export default async function AcceptInvitationPage({ params }: Props) {
                 {t("card.roleLabel")}
               </p>
               <div className="mt-1">
-                <RoleBadge role={invitation.role} />
+                {productLabel ? (
+                  <p className="text-base">{productLabel}</p>
+                ) : (
+                  <RoleBadge role={invitation.role} />
+                )}
               </div>
             </div>
 

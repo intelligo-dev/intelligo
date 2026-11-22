@@ -5,8 +5,46 @@
  */
 
 import { db } from "@intelligo-dev/core/db";
-import { invitation, member } from "@intelligo-dev/core/db/schema";
-import { and, eq } from "drizzle-orm";
+import { invitation, member, users } from "@intelligo-dev/core/db/schema";
+import { and, eq, inArray } from "drizzle-orm";
+
+/** What an invitation's own row adds to the organization API's answer. */
+export type InvitationDetails = {
+  inviterName?: string;
+  inviterEmail?: string;
+  productFields?: Record<string, string>;
+};
+
+/**
+ * Who sent each invitation and the product fields it carries, by
+ * invitation id. The caller passes ids the organization API already
+ * returned for the session's user, so the read needs no scope of its own.
+ */
+export async function details(
+  invitationIds: readonly string[]
+): Promise<Map<string, InvitationDetails>> {
+  if (invitationIds.length === 0) return new Map();
+  const rows = await db
+    .select({
+      id: invitation.id,
+      productFields: invitation.productFields,
+      inviterName: users.name,
+      inviterEmail: users.email,
+    })
+    .from(invitation)
+    .leftJoin(users, eq(users.id, invitation.inviterId))
+    .where(inArray(invitation.id, [...invitationIds]));
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      {
+        inviterName: row.inviterName ?? undefined,
+        inviterEmail: row.inviterEmail ?? undefined,
+        productFields: row.productFields ?? undefined,
+      },
+    ])
+  );
+}
 
 /** Keeps `fields` on an invitation the workspace just sent; nothing when there are none. */
 export async function keep(

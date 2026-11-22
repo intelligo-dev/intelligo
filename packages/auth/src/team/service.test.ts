@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => {
   const getSession = vi.fn();
   /** `count(*)` of the target workspace's members, read on accept. */
   const memberCount = vi.fn();
+  /** The invitation rows `getUserInvitations` reads beside the org API. */
+  const invitationRows = vi.fn((): unknown[] => []);
 
   const orgApi = {
     "/organization/invite-member": vi.fn(),
@@ -41,6 +43,7 @@ const mocks = vi.hoisted(() => {
     getFullOrganization,
     getSession,
     memberCount,
+    invitationRows,
     orgApi,
   };
 });
@@ -49,6 +52,10 @@ vi.mock("@intelligo-dev/core/db", () => ({
   db: {
     select: () => ({
       from: () => ({
+        // The invitations' own rows, joined to who sent each.
+        leftJoin: () => ({
+          where: async () => mocks.invitationRows(),
+        }),
         // Awaited: the member count. `.limit()`: an accepted invitation's
         // product fields, of which these tests carry none.
         where: () =>
@@ -64,8 +71,10 @@ vi.mock("@intelligo-dev/core/db/schema", () => ({
   invitation: {
     id: "id",
     organizationId: "organization_id",
+    inviterId: "inviter_id",
     productFields: "product_fields",
   },
+  users: { id: "id", name: "name", email: "email" },
 }));
 
 vi.mock("@intelligo-dev/core/request-context", () => ({
@@ -682,6 +691,43 @@ describe("getUserInvitations", () => {
     const result = await service.getUserInvitations();
 
     expect(result).toHaveLength(1);
+  });
+
+  it("names who sent each invitation and carries its product fields", async () => {
+    mocks.orgApi["/organization/list-user-invitations"].mockResolvedValue([
+      { id: "inv-1" },
+      { id: "inv-2", inviterEmail: "kept@example.test" },
+    ]);
+    mocks.invitationRows.mockReturnValueOnce([
+      {
+        id: "inv-1",
+        inviterName: "Ada",
+        inviterEmail: "ada@example.test",
+        productFields: { relation: "parent" },
+      },
+      {
+        id: "inv-2",
+        inviterName: null,
+        inviterEmail: "row@example.test",
+        productFields: null,
+      },
+    ]);
+
+    const result = await createTeamService().getUserInvitations();
+
+    expect(result[0]).toMatchObject({
+      id: "inv-1",
+      inviterName: "Ada",
+      inviterEmail: "ada@example.test",
+      productFields: { relation: "parent" },
+    });
+    // The organization API's own answer wins where it has one.
+    expect(result[1]).toMatchObject({
+      id: "inv-2",
+      inviterEmail: "kept@example.test",
+    });
+    expect(result[1]?.inviterName).toBeUndefined();
+    expect(result[1]?.productFields).toBeUndefined();
   });
 
   it("wraps a provider failure as provider_error", async () => {
