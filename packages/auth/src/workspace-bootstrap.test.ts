@@ -5,7 +5,12 @@ import {
   setBackgroundTaskRunner,
 } from "@intelligo-dev/core/request-context";
 
-import { workspaceCreated } from "./workspace-bootstrap";
+import {
+  clearPersonalWorkspaceName,
+  personalWorkspaceName,
+  setPersonalWorkspaceName,
+  workspaceCreated,
+} from "./workspace-bootstrap";
 
 const created = { workspaceId: "ws-1", userId: "u-1", email: "a@b.test" };
 
@@ -46,5 +51,28 @@ describe("workspaceCreated", () => {
     workspaceCreated(created, null);
 
     expect(runner).not.toHaveBeenCalled();
+  });
+});
+
+describe("personalWorkspaceName", () => {
+  afterEach(clearPersonalWorkspaceName);
+
+  const user = { name: "Ada", email: "ada@example.test" };
+
+  it("is \"<name>'s Workspace\" until the composition root names it", () => {
+    expect(personalWorkspaceName(user)).toBe("Ada's Workspace");
+    expect(personalWorkspaceName({ name: null, email: user.email })).toBe(
+      "User's Workspace"
+    );
+  });
+
+  it("is what the product returns for the user", () => {
+    setPersonalWorkspaceName(({ name }) => `${name} · family`);
+    expect(personalWorkspaceName(user)).toBe("Ada · family");
+  });
+
+  it("falls back when the product returns nothing", () => {
+    setPersonalWorkspaceName(() => "   ");
+    expect(personalWorkspaceName(user)).toBe("Ada's Workspace");
   });
 });

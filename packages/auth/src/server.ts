@@ -60,7 +60,10 @@ import { eq } from "drizzle-orm";
 import { invitationLinks } from "./invitation-links";
 import { oauthProviderConfigs } from "./oauth-providers";
 import { personalWorkspaceSlug } from "./workspace-slug";
-import { workspaceCreated } from "./workspace-bootstrap";
+import {
+  personalWorkspaceName,
+  workspaceCreated,
+} from "./workspace-bootstrap";
 import { workspaceCeilingReached } from "./workspace-ceiling";
 import { countOwnedWorkspaces } from "./workspace/ownership";
 import { runInBackground } from "@intelligo-dev/core/request-context";
@@ -212,7 +215,7 @@ export const auth = betterAuth({
               // and an empty `new Headers()` counts as present. Omitting
               // them takes the system path `body.userId` exists for.
               body: {
-                name: `${user.name || "User"}'s Workspace`,
+                name: personalWorkspaceName(user),
                 slug: personalWorkspaceSlug(user.email, user.id),
                 userId: user.id,
               },

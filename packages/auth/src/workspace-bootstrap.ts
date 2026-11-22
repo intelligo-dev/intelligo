@@ -40,6 +40,42 @@ export function clearWorkspaceCreatedHandler(): void {
   handler.set(null);
 }
 
+/** What names a new user's personal workspace. */
+export type PersonalWorkspaceNamer = (user: {
+  name?: string | null;
+  email: string;
+}) => string;
+
+const namer = createRegistryRef<PersonalWorkspaceNamer | null>(
+  "auth/personal-workspace-name",
+  null
+);
+
+/**
+ * Set from the composition root to name personal workspaces in the
+ * product's own words and language; the last call wins. It runs at
+ * signup, outside any request, so it cannot read the user's locale.
+ */
+export function setPersonalWorkspaceName(next: PersonalWorkspaceNamer): void {
+  namer.set(next);
+}
+
+export function clearPersonalWorkspaceName(): void {
+  namer.set(null);
+}
+
+/**
+ * The name a user's personal workspace is created with: the product's,
+ * or "<name>'s Workspace" when it sets none or returns nothing.
+ */
+export function personalWorkspaceName(user: {
+  name?: string | null;
+  email: string;
+}): string {
+  const custom = namer.get()?.(user)?.trim();
+  return custom || `${user.name || "User"}'s Workspace`;
+}
+
 /**
  * Runs the handler without waiting for it: a failed bootstrap is
  * logged and never fails the signup that created the workspace. The

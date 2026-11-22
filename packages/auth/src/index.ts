@@ -21,6 +21,9 @@ export { ensureUserWorkspace } from "./workspace-init";
 export {
   setWorkspaceCreatedHandler,
   clearWorkspaceCreatedHandler,
+  setPersonalWorkspaceName,
+  clearPersonalWorkspaceName,
+  type PersonalWorkspaceNamer,
 } from "./workspace-bootstrap";
 export {
   DEFAULT_WORKSPACE_CEILING,

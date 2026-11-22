@@ -10,6 +10,7 @@ import type { User } from "better-auth/types";
 import { createLogger } from "@intelligo-dev/core/logger";
 import { personalWorkspaceSlug } from "./workspace-slug";
 import {
+  personalWorkspaceName,
   workspaceCreated,
   type WorkspaceCreatedHandler,
 } from "./workspace-bootstrap";
@@ -87,7 +88,7 @@ export async function ensureUserWorkspace(
     const result = await auth.api.createOrganization({
       headers,
       body: {
-        name: `${user.name || "User"}'s Workspace`,
+        name: personalWorkspaceName(user),
         slug: personalWorkspaceSlug(user.email, user.id),
         userId: user.id,
       },
