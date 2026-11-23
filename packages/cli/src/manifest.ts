@@ -73,6 +73,15 @@ export type RegistryEntry = {
    * matches was never reworded, so a release's new text may replace it.
    */
   messages?: Record<string, Record<string, string>>;
+  /**
+   * Installed files the app has taken over, each with why: written by
+   * hand in the manifest, never by a command. `intelligo sync` keeps
+   * such a file as the app has it and `--check` does not fail on it,
+   * the way a copied shadcn component is the app's own; `files` then
+   * holds the registry's version at the last sync, so a release that
+   * changes the file is reported.
+   */
+  owned?: Record<string, string>;
 };
 
 export type Manifest = {

@@ -22,6 +22,11 @@
  *   registry replaced. Scaffold files an install replaces (globals.css,
  *   the theme provider) leave the `app-scaffold` record for this one,
  *   so `upgrade --check` stops calling them customized;
+ * - the files the app took over: a path under `registry.owned` in
+ *   intelligo.manifest.json, written there by hand with the reason, is
+ *   the app's own, as a copied shadcn component is. An install keeps it
+ *   as it is, `--check` does not fail on it, and when a release changes
+ *   the registry's version of it the check says so (`owned-changed`);
  * - the app's copies: seams and message files wait under
  *   `.intelligo/sync-restore/` while the install runs, and a file of
  *   shadcn's own items (`utils`, `card`…) the install replaced is saved
@@ -99,6 +104,10 @@ export type SyncFileState =
   | "seam"
   /** a seam whose shipped default changed since the last sync */
   | "seam-changed"
+  /** the manifest's `owned` names it: the app's own, kept as it is */
+  | "owned"
+  /** an owned file whose registry version changed since the last sync */
+  | "owned-changed"
   /** recorded by an earlier sync, but no item this app keeps ships it now */
   | "orphaned"
   /** a message file that lacks keys the registry's has, or holds its old text */
@@ -230,6 +239,7 @@ export function syncCheck(
   const seams = context.requires.seams ?? {};
   const manifest = readManifest(context.appRoot);
   const recorded = manifest?.registry?.files ?? {};
+  const owned = manifest?.registry?.owned ?? {};
   // What the scaffold wrote, by hash: a file it wrote and nobody edited
   // is the registry's to replace, not someone's work.
   const scaffolded = new Map(
@@ -254,6 +264,23 @@ export function syncCheck(
       };
     }
     const local = readFileSync(abs, "utf8");
+
+    // A file the app took over is compared with nothing: only whether
+    // the registry's version moved since the last sync is reported.
+    if (target in owned && !isMessages(target)) {
+      const seen = recorded[target];
+      const shippedHash = hashContents(asInstalled(content));
+      return {
+        item,
+        path: target,
+        state:
+          seen !== undefined &&
+          seen !== shippedHash &&
+          asInstalled(local) !== asInstalled(content)
+            ? "owned-changed"
+            : "owned",
+      };
+    }
 
     if (isMessages(target)) {
       return messageEntry(
@@ -347,8 +374,18 @@ function recordSync(
     ) {
       continue;
     }
+    if (!existsSync(path.join(context.appRoot, e.path))) continue;
+    // An owned file records the registry's version, not the app's, so
+    // the next check can tell when a release changes it.
+    const registryVersion =
+      e.state === "owned" || e.state === "owned-changed"
+        ? shipped.get(e.path)
+        : undefined;
     files[e.path] = hashContents(
-      asInstalled(readFileSync(path.join(context.appRoot, e.path), "utf8"))
+      asInstalled(
+        registryVersion ??
+          readFileSync(path.join(context.appRoot, e.path), "utf8")
+      )
     );
   }
   const recordedItems = new Set([
@@ -365,6 +402,7 @@ function recordSync(
       files: { ...manifest.registry?.files, ...files },
       seams: { ...manifest.registry?.seams, ...seams },
       messages: { ...manifest.registry?.messages, ...messages },
+      ...(manifest.registry?.owned ? { owned: manifest.registry.owned } : {}),
     },
   });
 }
@@ -464,12 +502,18 @@ export async function syncApply(
     return 1;
   }
 
-  // What the install must not lose: the app's seams and message files.
+  // What the install must not lose: the app's seams and message files,
+  // and the files it took over.
   const seams = context.requires.seams ?? {};
   const kept = new Map<string, string>();
   for (const e of before.entries) {
     if (e.state === "missing" || !shippedTargets.has(e.path)) continue;
-    if (e.path in seams || isMessages(e.path)) {
+    if (
+      e.path in seams ||
+      isMessages(e.path) ||
+      e.state === "owned" ||
+      e.state === "owned-changed"
+    ) {
       kept.set(e.path, readFileSync(path.join(appRoot, e.path), "utf8"));
     }
   }

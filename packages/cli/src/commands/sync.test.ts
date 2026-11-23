@@ -290,6 +290,49 @@ describe("syncCheck", () => {
     expect(states()["components/ui/button.tsx"]).toBe("edited");
   });
 
+  it("passes a file the manifest names as owned, and says when its registry version moves", () => {
+    const shipped = "export const Button = 1;\n";
+    const mine = "export const Button = 'mine';\n";
+    write(context.appRoot, "components/ui/button.tsx", mine);
+    const manifest = (recordedAs: string) =>
+      writeManifest(context.appRoot, {
+        schemaVersion: 1,
+        frameworkVersion: "1.0.0-test",
+        features: {},
+        registry: {
+          version: "1.0.0-test",
+          items: ["usage"],
+          files: { "components/ui/button.tsx": hashContents(recordedAs) },
+          owned: { "components/ui/button.tsx": "a taller button, upstream #1" },
+        },
+      });
+
+    // The last sync saw the registry's version as it ships now.
+    manifest(shipped);
+    expect(states()["components/ui/button.tsx"]).toBe("owned");
+    const owned = syncCheck(["usage"], context);
+    expect(
+      owned.entries.filter((e) => e.path === "components/ui/button.tsx")
+    ).toEqual([
+      { item: "button", path: "components/ui/button.tsx", state: "owned" },
+    ]);
+
+    // It saw an older one: the registry has changed the file since.
+    manifest("export const Button = 0;\n");
+    expect(states()["components/ui/button.tsx"]).toBe("owned-changed");
+    expect(formatSyncReport(syncCheck(["usage"], context))).toContain(
+      "owned-changed"
+    );
+
+    // Neither state fails the check on its own.
+    const failing = syncCheck(["usage"], context).entries.filter(
+      (e) => e.path === "components/ui/button.tsx"
+    );
+    expect(
+      syncCheckExitCode({ version: "x", items: [], entries: failing })
+    ).toBe(0);
+  });
+
   it("replaces a file the scaffold wrote and nobody edited, so a later sync needs no --force", () => {
     // `create --no-install`, or an install that failed: the scaffold's
     // files are on disk and recorded, and no sync has run.

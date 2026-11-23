@@ -56,6 +56,16 @@ export function formatSyncReport(report: SyncReport): string {
     );
     for (const e of changedSeams) lines.push(`  ${e.path}  [${e.item}]`);
   }
+  const ownedChanged = report.entries.filter(
+    (e) => e.state === "owned-changed"
+  );
+  if (ownedChanged.length > 0) {
+    lines.push(
+      "",
+      "owned-changed (the manifest's `owned` keeps your copy; the registry's version has changed since the last sync — `intelligo sync --diff <path>` shows what is new):"
+    );
+    for (const e of ownedChanged) lines.push(`  ${e.path}  [${e.item}]`);
+  }
   const changedMessages = report.entries.filter(
     (e) => e.state === "messages-changed"
   );

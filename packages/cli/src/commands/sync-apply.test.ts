@@ -19,6 +19,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { hashContents, readManifest, writeManifest } from "../manifest.js";
 import { syncApply, type SyncContext } from "./sync.js";
 import { RESTORE_DIR, onInterrupt } from "./sync-guard.js";
 
@@ -115,6 +116,36 @@ describe.skipIf(process.platform === "win32")("syncApply", () => {
     ).toBe("export const MyCard = 1;\n");
     expect(lines.join("\n")).toContain("components/ui/card.tsx");
     expect(existsSync(path.join(context.appRoot, RESTORE_DIR))).toBe(false);
+  });
+
+  it("keeps a page the manifest names as owned, without --force, and records the registry's version", async () => {
+    const mine = "export default 'mine';\n";
+    const shipped = "export default 1;\n";
+    write(context.appRoot, "app/usage/page.tsx", mine);
+    writeManifest(context.appRoot, {
+      schemaVersion: 1,
+      frameworkVersion: "1.0.0-test",
+      features: {},
+      registry: {
+        version: "1.0.0-old",
+        items: ["usage"],
+        files: { "app/usage/page.tsx": hashContents("export default 0;\n") },
+        owned: { "app/usage/page.tsx": "our own usage page" },
+      },
+    });
+    fakeShadcn({
+      "app/usage/page.tsx": shipped,
+      "lib/usage-config.ts": "export const shipped = 1;\n",
+    });
+
+    expect(await syncApply(["usage"], context, { log })).toBe(0);
+
+    expect(read("app/usage/page.tsx")).toBe(mine);
+    const registry = readManifest(context.appRoot)?.registry;
+    expect(registry?.owned).toEqual({
+      "app/usage/page.tsx": "our own usage page",
+    });
+    expect(registry?.files["app/usage/page.tsx"]).toBe(hashContents(shipped));
   });
 
   it("puts the seam back when the install fails part-way", async () => {
