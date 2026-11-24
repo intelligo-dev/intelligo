@@ -2,8 +2,9 @@
  * The part of `doctor` that asks the database, run when DATABASE_URL is
  * set and `--offline` is not: whether the framework's and the app's
  * chains are applied (the same reading as `migrate --check`), whether
- * pgvector can be installed, and whether the billing row's currency is
- * the one the app's code formats money in.
+ * pgvector can be installed, whether the database keeps time in UTC, and
+ * whether the billing row's currency is the one the app's code formats
+ * money in.
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -73,6 +74,22 @@ export async function databaseChecks(options: {
       status: "error",
       detail:
         "the pgvector extension is not available on this server — the framework's migrations need it (use a Postgres with pgvector, such as pgvector/pgvector or Neon)",
+    });
+  }
+
+  // The schema's timestamps carry no zone: the database stamps a row
+  // with its session's local time (`now()`), and the app compares and
+  // writes them in UTC. Off UTC the two disagree by the offset.
+  const [clock] = await query(
+    `SELECT current_setting('TimeZone') AS zone, extract(timezone FROM now())::int AS offset_seconds`
+  ).catch(() => []);
+  const offset = Number(clock?.offset_seconds ?? 0);
+  if (Number.isFinite(offset) && offset !== 0) {
+    const hours = offset / 3600;
+    results.push({
+      name: "database",
+      status: "warn",
+      detail: `the database's time zone is ${String(clock?.zone)} (UTC${hours > 0 ? "+" : ""}${hours}), not UTC — rows it stamps are ${Math.abs(hours)}h off the times the app compares them with (a pending local payment is not settled, a fresh row reads as old) — run \`ALTER DATABASE <name> SET timezone TO 'UTC'\` and reconnect`,
     });
   }
 

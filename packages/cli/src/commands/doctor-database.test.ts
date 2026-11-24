@@ -65,6 +65,36 @@ describe("databaseChecks", () => {
     ]);
   });
 
+  it("reports a database that keeps time off UTC", async () => {
+    const results = await databaseChecks({
+      appRoot: app(),
+      migrationsDir: null,
+      query: database([
+        [/pg_available_extensions/, [{ installed_version: "0.8.0" }]],
+        [/TimeZone/, [{ zone: "Asia/Ulaanbaatar", offset_seconds: 28800 }]],
+      ]),
+    });
+    expect(results).toEqual([
+      expect.objectContaining({
+        name: "database",
+        status: "warn",
+        detail: expect.stringContaining("Asia/Ulaanbaatar (UTC+8), not UTC"),
+      }),
+    ]);
+  });
+
+  it("says nothing about a database on UTC", async () => {
+    const results = await databaseChecks({
+      appRoot: app(),
+      migrationsDir: null,
+      query: database([
+        [/pg_available_extensions/, [{ installed_version: "0.8.0" }]],
+        [/TimeZone/, [{ zone: "Etc/UTC", offset_seconds: 0 }]],
+      ]),
+    });
+    expect(results).toEqual([]);
+  });
+
   it("finds nothing to report on an agreeing database", async () => {
     const results = await databaseChecks({
       appRoot: app("MNT"),
