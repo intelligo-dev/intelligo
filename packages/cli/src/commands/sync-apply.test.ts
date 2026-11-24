@@ -148,6 +148,66 @@ describe.skipIf(process.platform === "win32")("syncApply", () => {
     expect(registry?.files["app/usage/page.tsx"]).toBe(hashContents(shipped));
   });
 
+  describe("the stylesheet", () => {
+    const CSS = "app/globals.css";
+    const brand = ":root {\n  --primary: red;\n  --radius: 1rem;\n}\n";
+    const grey = ":root {\n  --primary: grey;\n  --radius: 1rem;\n  --new: 1;\n}\n";
+    const install = () =>
+      fakeShadcn({
+        "app/usage/page.tsx": "export default 1;\n",
+        "lib/usage-config.ts": "export const shipped = 1;\n",
+        [CSS]: grey,
+      });
+
+    beforeEach(() => {
+      write(
+        context.appRoot,
+        "components.json",
+        JSON.stringify({ aliases: {}, tailwind: { css: CSS } })
+      );
+      write(context.appRoot, CSS, brand);
+    });
+
+    it("copies the app's aside and names the tokens the install changed", async () => {
+      install();
+
+      await syncApply(["usage"], context, { log });
+
+      expect(read(CSS)).toBe(grey);
+      const backups = path.join(context.appRoot, ".intelligo/backup");
+      const [stamp] = readdirSync(backups);
+      expect(readFileSync(path.join(backups, stamp!, CSS), "utf8")).toBe(brand);
+      const said = lines.join("\n");
+      expect(said).toContain("1 token value(s)");
+      expect(said).toContain("--primary");
+      expect(said).not.toContain("--radius");
+      expect(said).toContain("registry.owned");
+    });
+
+    it("keeps the app's when the manifest names it as owned", async () => {
+      writeManifest(context.appRoot, {
+        schemaVersion: 1,
+        frameworkVersion: "1.0.0-test",
+        features: {},
+        registry: {
+          version: "1.0.0-test",
+          items: ["usage"],
+          files: {},
+          owned: { [CSS]: "the product's brand tokens" },
+        },
+      });
+      install();
+
+      await syncApply(["usage"], context, { log });
+
+      expect(read(CSS)).toBe(brand);
+      expect(lines.join("\n")).not.toContain("token value(s)");
+      expect(readManifest(context.appRoot)?.registry?.owned).toEqual({
+        [CSS]: "the product's brand tokens",
+      });
+    });
+  });
+
   it("puts the seam back when the install fails part-way", async () => {
     fakeShadcn({ "lib/usage-config.ts": "export const shipped = 1;\n" }, 1);
 

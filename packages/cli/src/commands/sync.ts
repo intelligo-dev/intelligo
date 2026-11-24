@@ -430,6 +430,31 @@ export function recordItems(
   });
 }
 
+/**
+ * The custom properties whose value differs between two stylesheets,
+ * by name, for those both declare. A property declared in several
+ * blocks (`:root`, `.dark`) is compared occurrence by occurrence, in
+ * order, so a dark value changed alone still counts.
+ */
+export function changedTokens(before: string, after: string): string[] {
+  const read = (css: string) => {
+    const values = new Map<string, string[]>();
+    for (const match of css.matchAll(/(--[\w-]+)\s*:\s*([^;}]+);/g)) {
+      const name = match[1]!;
+      values.set(name, [...(values.get(name) ?? []), match[2]!.trim()]);
+    }
+    return values;
+  };
+  const was = read(before);
+  const is = read(after);
+  return [...was]
+    .filter(([name, values]) => {
+      const now = is.get(name);
+      return now !== undefined && now.join("|") !== values.join("|");
+    })
+    .map(([name]) => name);
+}
+
 export type SyncApplyOptions = {
   force?: boolean;
   log?: (line: string) => void;
@@ -523,6 +548,19 @@ export async function syncApply(
     tailwind?: { css?: string };
     aliases?: Record<string, string>;
   };
+  // The stylesheet is no item's file: the base item writes its tokens
+  // into it. One the app owns goes back as it was; any other is copied
+  // aside when the install changes it, so a brand is never lost unseen.
+  const cssPath = componentsBefore.tailwind?.css;
+  const cssBefore =
+    cssPath && existsSync(path.join(appRoot, cssPath))
+      ? readFileSync(path.join(appRoot, cssPath), "utf8")
+      : null;
+  const ownsCss =
+    cssPath !== undefined &&
+    cssPath in (readManifest(appRoot)?.registry?.owned ?? {});
+  if (ownsCss && cssPath && cssBefore !== null) kept.set(cssPath, cssBefore);
+
   // The scaffold's files as they are now, to see which the install replaces.
   const scaffold = snapshotScaffold(appRoot);
   // shadcn's own items' files, which no check here covers.
@@ -561,6 +599,21 @@ export async function syncApply(
         ...[...replaced.keys()].map((file) => `  ${file}`),
       ].join("\n")
     );
+  }
+
+  if (cssPath && cssBefore !== null && !ownsCss) {
+    const cssAfter = readFileSync(path.join(appRoot, cssPath), "utf8");
+    const changed = changedTokens(cssBefore, cssAfter);
+    if (changed.length > 0) {
+      const dir = backUpContents(appRoot, new Map([[cssPath, cssBefore]]));
+      log(
+        [
+          `The install changed ${changed.length} token value(s) in ${cssPath}; the app's copy is in ${dir}:`,
+          `  ${changed.slice(0, 12).join(", ")}${changed.length > 12 ? ", …" : ""}`,
+          `To keep your own stylesheet through a sync, list ${cssPath} under registry.owned in intelligo.manifest.json.`,
+        ].join("\n")
+      );
+    }
   }
 
   if (failed) {
