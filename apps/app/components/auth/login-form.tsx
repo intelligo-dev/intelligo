@@ -18,11 +18,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
+import { PasswordInput } from "@/components/auth/password-input";
+import { authConfig } from "@/lib/auth-config";
 import { loginSchema, type LoginInput } from "@/lib/auth-validation";
 
 /** `next`: where to go once signed in — a path on this site. */
 export function LoginForm({ next = "/dashboard" }: { next?: string }) {
   const t = useTranslations("auth-login");
+  const inside = authConfig.labels === "inside";
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -71,11 +74,14 @@ export function LoginForm({ next = "/dashboard" }: { next?: string }) {
       )}
 
       <Field data-invalid={errors.email ? true : undefined}>
-        <FieldLabel htmlFor="email">{t("loginForm.emailLabel")}</FieldLabel>
+        <FieldLabel htmlFor="email" className={inside ? "sr-only" : undefined}>
+          {t("loginForm.emailLabel")}
+        </FieldLabel>
         <Input
           id="email"
           type="email"
           autoComplete="email"
+          placeholder={inside ? t("loginForm.emailLabel") : undefined}
           disabled={isLoading}
           aria-invalid={errors.email ? true : undefined}
           aria-describedby={errors.email ? "email-error" : undefined}
@@ -89,21 +95,27 @@ export function LoginForm({ next = "/dashboard" }: { next?: string }) {
       </Field>
 
       <Field data-invalid={errors.password ? true : undefined}>
-        <div className="flex items-center justify-between">
-          <FieldLabel htmlFor="password">
+        {inside ? (
+          <FieldLabel htmlFor="password" className="sr-only">
             {t("loginForm.passwordLabel")}
           </FieldLabel>
-          <Link
-            href="/forgot-password"
-            className="text-xs font-medium text-primary hover:text-primary/80"
-          >
-            {t("loginForm.forgotPassword")}
-          </Link>
-        </div>
-        <Input
+        ) : (
+          <div className="flex items-center justify-between">
+            <FieldLabel htmlFor="password">
+              {t("loginForm.passwordLabel")}
+            </FieldLabel>
+            <Link
+              href="/forgot-password"
+              className="text-xs font-medium text-primary hover:text-primary/80"
+            >
+              {t("loginForm.forgotPassword")}
+            </Link>
+          </div>
+        )}
+        <PasswordInput
           id="password"
-          type="password"
           autoComplete="current-password"
+          placeholder={inside ? t("loginForm.passwordLabel") : undefined}
           disabled={isLoading}
           aria-invalid={errors.password ? true : undefined}
           aria-describedby={errors.password ? "password-error" : undefined}
@@ -114,6 +126,14 @@ export function LoginForm({ next = "/dashboard" }: { next?: string }) {
             {t(`validation.${errors.password.message}`)}
           </FieldError>
         )}
+        {inside ? (
+          <Link
+            href="/forgot-password"
+            className="text-right text-xs text-muted-foreground hover:text-foreground"
+          >
+            {t("loginForm.forgotPassword")}
+          </Link>
+        ) : null}
       </Field>
 
       <Button

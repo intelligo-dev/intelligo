@@ -3,7 +3,8 @@ import { getLocale, getTranslations } from "next-intl/server";
  * The layout for every route under `(app)`. Checks, in order:
  *
  * 1. A session, checked here because middleware only reads the cookie.
- *    None → `/login`; one for an account scheduled for deletion →
+ *    None → `/login`, with the page asked for as `?next=` when
+ *    `proxy.ts` records it; one for an account scheduled for deletion →
  *    `/restore-account` (the auth-login item).
  * 2. Completed onboarding. Incomplete → `shellConfig.onboardingRedirect`
  *    (`/onboarding` unless the seam says otherwise; `false` skips the
@@ -26,6 +27,7 @@ import {
   getPendingDeletion,
   getWorkspaceContextById,
 } from "@intelligo-dev/auth";
+import { requestedPath, withNext } from "@intelligo-dev/auth/edge";
 import { db } from "@intelligo-dev/core/db";
 import { users } from "@intelligo-dev/core/db/schema";
 
@@ -35,19 +37,25 @@ import { ShellHeader } from "@/components/shell/shell-header";
 import { TimeZoneCookie } from "@/components/shell/time-zone-cookie";
 import { AISidebarInset, AISidebarProvider } from "@/components/ui/ai-sidebar";
 import { redirect } from "@/i18n/navigation";
+import { routing } from "@/i18n/routing";
 import { shellConfig } from "@/lib/shell-config";
 
 const SKIP_LINK_CLASS =
   "sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:border focus:border-ring focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-md focus:outline-none focus:ring-3 focus:ring-ring/40";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
+  const hdrs = await headers();
+  // The page asked for, when `proxy.ts` records it: a reader sent to
+  // sign in or to onboarding comes back to it.
+  const next = requestedPath(hdrs, routing.locales);
+
   const session = await getAuthSession();
   if (!session) {
     // A signed-in account scheduled for deletion goes to the restore
     // screen; everyone else signs in.
     const pending = await getPendingDeletion();
     redirect({
-      href: pending ? "/restore-account" : "/login",
+      href: pending ? "/restore-account" : withNext("/login", next),
       locale: await getLocale(),
     });
     return null;
@@ -68,14 +76,16 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
     if (userRecord && !userRecord.onboardingCompleted) {
       redirect({
-        href: typeof onboarding === "string" ? onboarding : "/onboarding",
+        href: withNext(
+          typeof onboarding === "string" ? onboarding : "/onboarding",
+          next
+        ),
         locale: await getLocale(),
       });
       return null;
     }
   }
 
-  const hdrs = await headers();
   const activeWorkspaceId = await ensureUserWorkspace(session.user, hdrs);
 
   const [workspaces, workspaceContext] = await Promise.all([

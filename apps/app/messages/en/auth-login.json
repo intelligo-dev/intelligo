@@ -9,6 +9,10 @@
     "description": "Log in to your account",
     "passwordReset": "Your password was updated. Sign in with the new one."
   },
+  "password": {
+    "show": "Show password",
+    "hide": "Hide password"
+  },
   "loginForm": {
     "emailLabel": "Email",
     "passwordLabel": "Password",

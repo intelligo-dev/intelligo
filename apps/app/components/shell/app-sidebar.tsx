@@ -21,9 +21,11 @@ import {
   AISidebarMenuItem,
   AISidebarRail,
   AISidebarSection,
+  useAISidebarPanel,
 } from "@/components/ui/ai-sidebar";
 import { UserMenu } from "./user-menu";
 import { WorkspaceSwitcher, type Workspace } from "./workspace-switcher";
+import { brandConfig } from "@/lib/brand-config";
 import { navItems as configuredNavItems } from "@/lib/nav-config";
 
 export interface NavItem {
@@ -49,6 +51,27 @@ interface AppSidebarProps {
   children?: React.ReactNode;
 }
 
+/** The mark and the name; the mark alone on the collapsed rail. */
+function SidebarBrand() {
+  const { collapsed } = useAISidebarPanel();
+  return (
+    <Link
+      href={brandConfig.homeHref ?? "/dashboard"}
+      aria-label={brandConfig.name}
+      className="flex h-9 items-center gap-2 rounded-lg px-2 text-sidebar-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+    >
+      {brandConfig.logo ? (
+        <span className="size-6 shrink-0">{brandConfig.logo}</span>
+      ) : null}
+      {collapsed || !brandConfig.name ? null : (
+        <span className="truncate text-[17px] font-semibold tracking-tight">
+          {brandConfig.name}
+        </span>
+      )}
+    </Link>
+  );
+}
+
 export function AppSidebar({
   workspace,
   workspaces,
@@ -59,18 +82,22 @@ export function AppSidebar({
   const pathname = usePathname();
   const t = useTranslations("app-shell");
 
+  // With a brand the product leads and the switcher moves to the footer.
+  const branded = Boolean(brandConfig.logo || brandConfig.name);
+  const switcher = (
+    <WorkspaceSwitcher currentWorkspace={workspace} workspaces={workspaces} />
+  );
+  const switcherInFooter =
+    branded &&
+    (brandConfig.workspaceSwitcher !== "multiple" || workspaces.length > 1);
+
   return (
     <AISidebar
       collapsible="icon"
       label={t("sidebar.label")}
       closeLabel={t("sidebar.close")}
     >
-      <AISidebarHeader>
-        <WorkspaceSwitcher
-          currentWorkspace={workspace}
-          workspaces={workspaces}
-        />
-      </AISidebarHeader>
+      <AISidebarHeader>{branded ? <SidebarBrand /> : switcher}</AISidebarHeader>
 
       <AISidebarContent>
         <AISidebarSection>
@@ -97,6 +124,7 @@ export function AppSidebar({
       </AISidebarContent>
 
       <AISidebarFooter>
+        {switcherInFooter ? switcher : null}
         <UserMenu user={user} />
       </AISidebarFooter>
       <AISidebarRail label={t("sidebar.toggle")} />
