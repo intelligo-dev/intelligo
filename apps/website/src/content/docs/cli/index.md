@@ -201,6 +201,11 @@ shadcn cannot know:
   registry replaced. Scaffold files an install replaces (globals.css,
   the theme provider) leave the `app-scaffold` record for this one,
   so `upgrade --check` stops calling them customized;
+- the files the app took over: a path under `registry.owned` in
+  intelligo.manifest.json, written there by hand with the reason, is
+  the app's own, as a copied shadcn component is. An install keeps it
+  as it is, `--check` does not fail on it, and when a release changes
+  the registry's version of it the check says so (`owned-changed`);
 - the app's copies: seams and message files wait under
   `.intelligo/sync-restore/` while the install runs, and a file of
   shadcn's own items (`utils`, `card`…) the install replaced is saved

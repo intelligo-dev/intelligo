@@ -7,13 +7,16 @@
   "invitation-accept": [],
   "app-shell": [
     "lib/shell-config.tsx",
-    "lib/nav-config.ts"
+    "lib/nav-config.ts",
+    "lib/brand-config.tsx"
   ],
   "settings-shell": [
     "lib/settings-nav.ts"
   ],
   "workspace-settings": [],
-  "auth-login": [],
+  "auth-login": [
+    "lib/auth-config.tsx"
+  ],
   "auth-signup": [],
   "auth-password-reset": [],
   "auth-email-verification": [],
@@ -46,12 +49,15 @@
   ],
   "dashboard": [
     "lib/dashboard-config.tsx",
-    "lib/dashboard-data.ts"
+    "lib/dashboard-data.ts",
+    "lib/dashboard-panels.tsx"
   ],
   "artifacts": [
     "lib/document-patterns.ts"
   ],
-  "privacy-settings": [],
+  "privacy-settings": [
+    "lib/privacy-export.ts"
+  ],
   "chat": [
     "lib/chat-model.ts",
     "lib/chat-models.ts",

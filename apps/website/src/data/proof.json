@@ -1,11 +1,11 @@
 {
-  "sampledAt": "2026-10-26",
+  "sampledAt": "2026-11-25",
   "version": "1.3.0-next.2",
   "published": "1.2.4",
-  "onNpm": false,
+  "onNpm": true,
   "packages": 11,
-  "testFiles": 205,
-  "testCases": 2089,
+  "testFiles": 208,
+  "testCases": 2150,
   "architectureTests": 29,
   "registryItems": 29
 }

@@ -70,10 +70,14 @@ export function MessageList({
         t("list.navigationItem", { sender, index, total })
       }
       emptyPreviewLabel={t("list.emptyPreview")}
+      // The rail's gutter on the right is matched on the left, so the
+      // column centres on the composer, and its text is the composer's
+      // width (48rem inside this padding).
+      viewportClassName={compact ? undefined : "md:px-10"}
       contentClassName={
         compact
           ? "flex w-full flex-col gap-4 px-3 py-4"
-          : "mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6"
+          : "mx-auto flex w-full max-w-[50rem] flex-col gap-6 px-4 py-6"
       }
     >
       {earlier ? (

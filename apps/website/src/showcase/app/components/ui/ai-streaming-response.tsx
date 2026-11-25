@@ -239,6 +239,32 @@ function StreamingResponse({
               data-slot="streaming-response-actions"
               className={cn("flex items-center gap-0.5", actionsClassName)}
             >
+              {/* The sources lead the row, at the reply's edge: actions a
+                  caller hides until hover would otherwise leave them
+                  floating mid-row. */}
+              {hasSources ? (
+                <button
+                  data-slot="streaming-response-sources-trigger"
+                  type="button"
+                  aria-expanded={currentSourcesOpen}
+                  aria-controls={sourcesContentId}
+                  onClick={() => setSourcesOpen(!currentSourcesOpen)}
+                  className="group mr-1 -ml-1.5 inline-flex min-h-7 items-center gap-2 rounded-md px-1.5 text-xs text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <CitationStack citations={sources} />
+                  <span className="tabular-nums">
+                    {sourcesLabel(sources.length)}
+                  </span>
+                  <motion.span
+                    aria-hidden="true"
+                    animate={{ rotate: currentSourcesOpen ? 180 : 0 }}
+                    transition={reduced ? { duration: 0 } : SPRING_SWAP}
+                    className="text-muted-foreground/50 group-hover:text-muted-foreground"
+                  >
+                    <ChevronDownIcon className="size-3" />
+                  </motion.span>
+                </button>
+              ) : null}
               {customActions ? actions : null}
               {!customActions && canCopy ? (
                 <ResponseAction
@@ -274,29 +300,6 @@ function StreamingResponse({
                     <ThumbsDownIcon className="size-3.5" />
                   </ResponseAction>
                 </>
-              ) : null}
-              {hasSources ? (
-                <button
-                  data-slot="streaming-response-sources-trigger"
-                  type="button"
-                  aria-expanded={currentSourcesOpen}
-                  aria-controls={sourcesContentId}
-                  onClick={() => setSourcesOpen(!currentSourcesOpen)}
-                  className="group ml-1 inline-flex min-h-7 items-center gap-2 rounded-md px-1.5 text-xs text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <CitationStack citations={sources} />
-                  <span className="tabular-nums">
-                    {sourcesLabel(sources.length)}
-                  </span>
-                  <motion.span
-                    aria-hidden="true"
-                    animate={{ rotate: currentSourcesOpen ? 180 : 0 }}
-                    transition={reduced ? { duration: 0 } : SPRING_SWAP}
-                    className="text-muted-foreground/50 group-hover:text-muted-foreground"
-                  >
-                    <ChevronDownIcon className="size-3" />
-                  </motion.span>
-                </button>
               ) : null}
             </div>
 

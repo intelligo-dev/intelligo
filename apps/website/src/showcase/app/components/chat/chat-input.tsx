@@ -146,7 +146,11 @@ export function ChatInput({
   return (
     <div
       className={
-        compact ? "bg-background p-3 pt-2" : "bg-background px-4 pt-2 pb-4"
+        // md:px-14 is the message list's gutter and padding together, so
+        // the composer and the conversation keep one width.
+        compact
+          ? "bg-background p-3 pt-2"
+          : "bg-background px-4 pt-2 pb-4 md:px-14"
       }
     >
       <PromptInput

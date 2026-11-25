@@ -74,7 +74,8 @@ import type { MessageVote } from "./message-actions";
  * `allowance_depleted`…), which is what the banner keys its copy on; a
  * feature gate is a block too, and so is a 503 for what only the
  * deployment can fix (`billing_not_configured`, `unknown_model`), which
- * the banner words neutrally. Anything else — a rate limit, a stream
+ * the banner words neutrally, and its spend cap, which the banner words
+ * with when it resets. Anything else — a rate limit, a stream
  * failure — is transient and belongs in the error strip.
  */
 function refusalFrom(chatError: Error): ChatBlock | null {
@@ -84,12 +85,19 @@ function refusalFrom(chatError: Error): ChatBlock | null {
     parsed.code !== "QUOTA_EXCEEDED" &&
     parsed.code !== "BILLING_NOT_CONFIGURED" &&
     parsed.code !== "MODEL_UNAVAILABLE" &&
+    parsed.code !== "SPEND_CAP_REACHED" &&
     (parsed.code !== "FEATURE_GATED" ||
       parsed.reasonCode === "model_not_allowed")
   ) {
     return null;
   }
-  return { code: parsed.reasonCode ?? parsed.code, message: parsed.error };
+  return {
+    code: parsed.reasonCode ?? parsed.code,
+    message: parsed.error,
+    ...(parsed.retryAfterSeconds !== undefined
+      ? { retryAfterSeconds: parsed.retryAfterSeconds }
+      : {}),
+  };
 }
 
 const MODEL_STORAGE_KEY = "chat:model";

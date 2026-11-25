@@ -96,6 +96,38 @@ server/client boundary.
 `titleKey`s are keys in `messages/<locale>/app-shell.json`. Remove the
 entries whose routes you did not install; they would 404.
 
+### `lib/brand-config.tsx`
+
+Bundled for the browser: no server imports, no secrets. Exports `BrandConfig`, `brandConfig`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/app-shell/lib/brand-config.tsx)
+
+Brand configuration — consumer-owned, imported by client components
+(so it holds values, never server-only code).
+
+As shipped it is empty and the sidebar leads with the workspace
+switcher. Give it a `name` or a `logo` and the product leads instead:
+the mark and the name sit at the top of the sidebar, linking to
+`homeHref`, and the workspace switcher moves to the footer.
+
+ - `logo`: the product's mark. It fills the box it is given, so pass
+   an element sized `size-full`. On the collapsed rail it shows alone.
+ - `name`: the product's name, beside the mark.
+ - `homeHref`: where the mark leads a signed-in user. Defaults to
+   `/dashboard`.
+ - `workspaceSwitcher`: `always` keeps the switcher in the footer for
+   everyone, which is also how a person creates a second workspace.
+   `multiple` shows it only to someone who belongs to more than one,
+   for a product where a workspace is not something people manage.
+
+```tsx
+import { Mark } from "@/components/product/mark";
+
+export const brandConfig: BrandConfig = {
+  logo: <Mark className="size-full" />,
+  name: "Acme",
+  homeHref: "/dashboard",
+};
+```
+
 ## [settings-shell](/blocks/settings-shell)
 
 ### `lib/settings-nav.ts`
@@ -120,6 +152,43 @@ Icons are Lucide components. They live here — a client-imported
 config file — rather than being passed from a server layout, because
 component values can't cross the RSC boundary as props (see
 `nav-config.ts`).
+
+## [auth-login](/blocks/auth-login)
+
+### `lib/auth-config.tsx`
+
+Bundled for the browser: no server imports, no secrets. Exports `AuthConfig`, `authConfig`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/auth-login/lib/auth-config.tsx)
+
+Sign-in pages configuration — consumer-owned, imported by server and
+client components alike (so it holds values, never server-only code).
+
+Every auth page (`auth-login`, `auth-signup`, `auth-password-reset`,
+`auth-email-verification`) renders inside `AuthCard` and reads this
+file, so the product's mark and the pages' look are set once here
+rather than in a component:
+
+ - `logo`: the product's mark. It fills the box it is given, so pass
+   an element sized `size-full`. Shown over the title, and in the
+   page's corner in the `plain` frame.
+ - `name`: the product's name, the mark's accessible label.
+ - `homeHref`: where the mark in the corner leads. Defaults to `/`.
+ - `frame`: `card` draws the form inside a bordered card, centred on
+   the page. `plain` drops the card: one narrow column under the
+   title, with taller, rounder fields and buttons.
+ - `labels`: `above` puts each field's label over it. `inside` shows
+   it as the field's placeholder; the label stays in the markup for
+   screen readers.
+
+```tsx
+import { Mark } from "@/components/product/mark";
+
+export const authConfig: AuthConfig = {
+  logo: <Mark className="size-full" />,
+  name: "Acme",
+  frame: "plain",
+  labels: "inside",
+};
+```
 
 ## [trial-banner](/blocks/trial-banner)
 
@@ -463,6 +532,32 @@ export async function getResume(actor: ResumeActor) {
 Return `null` when there is nothing to resume — the pill is hidden
 rather than rendered empty.
 
+### `lib/dashboard-panels.tsx`
+
+Runs on the server. Exports `DashboardPanelProps`, `DashboardPanel`, `dashboardPanels`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/dashboard/lib/dashboard-panels.tsx)
+
+Dashboard panels — consumer-owned, server-side.
+
+What the product shows on the home page under the composer: the
+workspace's own figures, the next step, recent work. Each panel is a
+server component (it may be async and read the database), rendered in
+the order listed, each inside its own Suspense boundary so a slow one
+does not hold the page.
+
+Kept apart from `dashboard-config.tsx`, which client components
+import: a server component must not reach the browser bundle.
+
+```ts
+import { UsagePanel } from "@/components/product/usage-panel";
+
+export const dashboardPanels: DashboardPanel[] = [
+  { id: "usage", Panel: UsagePanel },
+];
+```
+
+Every query a panel makes filters by the `workspaceId` it is given,
+and by `userId` where the data is private to the user.
+
 ## [artifacts](/blocks/artifacts)
 
 ### `lib/document-patterns.ts`
@@ -476,6 +571,41 @@ gets the generic "AI Assistant" label.
 Call this exactly once, from your composition root: calling it from a
 request-scoped file (an action, a page) would push duplicate entries
 onto the same in-memory registry.
+
+## [privacy-settings](/blocks/privacy-settings)
+
+### `lib/privacy-export.ts`
+
+Runs on the server. Exports `PrivacyExportActor`, `exportProductData`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/privacy-settings/lib/privacy-export.ts)
+
+Privacy export seam — consumer-owned, server-side.
+
+The export on the privacy page holds what the framework's identity
+service keeps about the caller: facts, memories, the profile snapshot
+and the audit trail. What the product itself keeps about them — its
+own tables, their conversations, their documents — is added here, and
+arrives in the downloaded file under `product`.
+
+Return `null` (the default) and the export is the identity data alone.
+Whatever is returned must be JSON-serialisable, and every read must
+filter by the `workspaceId` and `userId` it is given: this is one
+person's data, never the workspace's.
+
+```ts
+import { getMessages, listConversations } from "@intelligo-dev/core/conversations";
+
+export async function exportProductData(actor: PrivacyExportActor) {
+  const chats = await listConversations(actor, { limit: 10_000 });
+  return {
+    conversations: await Promise.all(
+      chats.map(async (chat) => ({
+        ...chat,
+        messages: await getMessages(actor, chat.id),
+      }))
+    ),
+  };
+}
+```
 
 ## [chat](/blocks/chat)
 

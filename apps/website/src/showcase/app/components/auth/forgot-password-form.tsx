@@ -20,6 +20,7 @@ import { Button } from "@showcase/components/ui/button";
 import { Input } from "@showcase/components/ui/input";
 import { Field, FieldError, FieldLabel } from "@showcase/components/ui/field";
 import { Spinner } from "@showcase/components/ui/spinner";
+import { authConfig } from "@showcase/lib/auth-config";
 import {
   forgotPasswordSchema,
   type ForgotPasswordInput,
@@ -27,6 +28,7 @@ import {
 
 export function ForgotPasswordForm() {
   const t = useTranslations("auth-password-reset");
+  const inside = authConfig.labels === "inside";
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -91,11 +93,14 @@ export function ForgotPasswordForm() {
       )}
 
       <Field data-invalid={errors.email ? true : undefined}>
-        <FieldLabel htmlFor="email">{t("forgotForm.emailLabel")}</FieldLabel>
+        <FieldLabel htmlFor="email" className={inside ? "sr-only" : undefined}>
+          {t("forgotForm.emailLabel")}
+        </FieldLabel>
         <Input
           id="email"
           type="email"
           autoComplete="email"
+          placeholder={inside ? t("forgotForm.emailLabel") : undefined}
           disabled={isLoading}
           aria-invalid={errors.email ? true : undefined}
           aria-describedby={errors.email ? "email-error" : undefined}

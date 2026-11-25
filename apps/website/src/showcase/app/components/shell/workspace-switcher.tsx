@@ -94,9 +94,6 @@ export function WorkspaceSwitcher({
               <span className="truncate text-sm font-medium">
                 {currentWorkspace.name}
               </span>
-              <span className="truncate text-xs text-muted-foreground">
-                {currentWorkspace.slug}
-              </span>
             </div>
             {workspaces.length > 1 && (
               <ChevronsUpDown className="ml-auto size-4 opacity-50" />
@@ -128,9 +125,6 @@ export function WorkspaceSwitcher({
                 </div>
                 <div className="grid flex-1 leading-tight">
                   <span className="truncate text-sm">{ws.name}</span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {ws.slug}
-                  </span>
                 </div>
                 {ws.id === currentWorkspace.id && (
                   <Check className="ml-auto size-4" />

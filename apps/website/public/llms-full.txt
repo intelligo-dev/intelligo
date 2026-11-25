@@ -596,7 +596,7 @@ pnpm exec shadcn add @intelligo/admin-console
 | [pricing](/blocks/pricing) | [route-error](/blocks/route-error) | — | — |
 | [usage](/blocks/usage) | [pricing](/blocks/pricing), [route-error](/blocks/route-error) | `i18n/navigation` | — |
 | [invitation-accept](/blocks/invitation-accept) | [route-error](/blocks/route-error), [team-settings](/blocks/team-settings) | `i18n/navigation` | — |
-| [app-shell](/blocks/app-shell) | — | `i18n/navigation`, `lib/utils` | — |
+| [app-shell](/blocks/app-shell) | — | `i18n/navigation`, `i18n/routing`, `lib/utils` | — |
 | [settings-shell](/blocks/settings-shell) | — | `i18n/navigation` | — |
 | [workspace-settings](/blocks/workspace-settings) | [route-error](/blocks/route-error) | `i18n/navigation` | — |
 | [auth-login](/blocks/auth-login) | [route-error](/blocks/route-error) | `i18n/navigation` | — |
@@ -721,6 +721,38 @@ server/client boundary.
 `titleKey`s are keys in `messages/<locale>/app-shell.json`. Remove the
 entries whose routes you did not install; they would 404.
 
+### `lib/brand-config.tsx`
+
+Bundled for the browser: no server imports, no secrets. Exports `BrandConfig`, `brandConfig`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/app-shell/lib/brand-config.tsx)
+
+Brand configuration — consumer-owned, imported by client components
+(so it holds values, never server-only code).
+
+As shipped it is empty and the sidebar leads with the workspace
+switcher. Give it a `name` or a `logo` and the product leads instead:
+the mark and the name sit at the top of the sidebar, linking to
+`homeHref`, and the workspace switcher moves to the footer.
+
+ - `logo`: the product's mark. It fills the box it is given, so pass
+   an element sized `size-full`. On the collapsed rail it shows alone.
+ - `name`: the product's name, beside the mark.
+ - `homeHref`: where the mark leads a signed-in user. Defaults to
+   `/dashboard`.
+ - `workspaceSwitcher`: `always` keeps the switcher in the footer for
+   everyone, which is also how a person creates a second workspace.
+   `multiple` shows it only to someone who belongs to more than one,
+   for a product where a workspace is not something people manage.
+
+```tsx
+import { Mark } from "@/components/product/mark";
+
+export const brandConfig: BrandConfig = {
+  logo: <Mark className="size-full" />,
+  name: "Acme",
+  homeHref: "/dashboard",
+};
+```
+
 ## [settings-shell](/blocks/settings-shell)
 
 ### `lib/settings-nav.ts`
@@ -745,6 +777,43 @@ Icons are Lucide components. They live here — a client-imported
 config file — rather than being passed from a server layout, because
 component values can't cross the RSC boundary as props (see
 `nav-config.ts`).
+
+## [auth-login](/blocks/auth-login)
+
+### `lib/auth-config.tsx`
+
+Bundled for the browser: no server imports, no secrets. Exports `AuthConfig`, `authConfig`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/auth-login/lib/auth-config.tsx)
+
+Sign-in pages configuration — consumer-owned, imported by server and
+client components alike (so it holds values, never server-only code).
+
+Every auth page (`auth-login`, `auth-signup`, `auth-password-reset`,
+`auth-email-verification`) renders inside `AuthCard` and reads this
+file, so the product's mark and the pages' look are set once here
+rather than in a component:
+
+ - `logo`: the product's mark. It fills the box it is given, so pass
+   an element sized `size-full`. Shown over the title, and in the
+   page's corner in the `plain` frame.
+ - `name`: the product's name, the mark's accessible label.
+ - `homeHref`: where the mark in the corner leads. Defaults to `/`.
+ - `frame`: `card` draws the form inside a bordered card, centred on
+   the page. `plain` drops the card: one narrow column under the
+   title, with taller, rounder fields and buttons.
+ - `labels`: `above` puts each field's label over it. `inside` shows
+   it as the field's placeholder; the label stays in the markup for
+   screen readers.
+
+```tsx
+import { Mark } from "@/components/product/mark";
+
+export const authConfig: AuthConfig = {
+  logo: <Mark className="size-full" />,
+  name: "Acme",
+  frame: "plain",
+  labels: "inside",
+};
+```
 
 ## [trial-banner](/blocks/trial-banner)
 
@@ -1088,6 +1157,32 @@ export async function getResume(actor: ResumeActor) {
 Return `null` when there is nothing to resume — the pill is hidden
 rather than rendered empty.
 
+### `lib/dashboard-panels.tsx`
+
+Runs on the server. Exports `DashboardPanelProps`, `DashboardPanel`, `dashboardPanels`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/dashboard/lib/dashboard-panels.tsx)
+
+Dashboard panels — consumer-owned, server-side.
+
+What the product shows on the home page under the composer: the
+workspace's own figures, the next step, recent work. Each panel is a
+server component (it may be async and read the database), rendered in
+the order listed, each inside its own Suspense boundary so a slow one
+does not hold the page.
+
+Kept apart from `dashboard-config.tsx`, which client components
+import: a server component must not reach the browser bundle.
+
+```ts
+import { UsagePanel } from "@/components/product/usage-panel";
+
+export const dashboardPanels: DashboardPanel[] = [
+  { id: "usage", Panel: UsagePanel },
+];
+```
+
+Every query a panel makes filters by the `workspaceId` it is given,
+and by `userId` where the data is private to the user.
+
 ## [artifacts](/blocks/artifacts)
 
 ### `lib/document-patterns.ts`
@@ -1101,6 +1196,41 @@ gets the generic "AI Assistant" label.
 Call this exactly once, from your composition root: calling it from a
 request-scoped file (an action, a page) would push duplicate entries
 onto the same in-memory registry.
+
+## [privacy-settings](/blocks/privacy-settings)
+
+### `lib/privacy-export.ts`
+
+Runs on the server. Exports `PrivacyExportActor`, `exportProductData`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/privacy-settings/lib/privacy-export.ts)
+
+Privacy export seam — consumer-owned, server-side.
+
+The export on the privacy page holds what the framework's identity
+service keeps about the caller: facts, memories, the profile snapshot
+and the audit trail. What the product itself keeps about them — its
+own tables, their conversations, their documents — is added here, and
+arrives in the downloaded file under `product`.
+
+Return `null` (the default) and the export is the identity data alone.
+Whatever is returned must be JSON-serialisable, and every read must
+filter by the `workspaceId` and `userId` it is given: this is one
+person's data, never the workspace's.
+
+```ts
+import { getMessages, listConversations } from "@intelligo-dev/core/conversations";
+
+export async function exportProductData(actor: PrivacyExportActor) {
+  const chats = await listConversations(actor, { limit: 10_000 });
+  return {
+    conversations: await Promise.all(
+      chats.map(async (chat) => ({
+        ...chat,
+        messages: await getMessages(actor, chat.id),
+      }))
+    ),
+  };
+}
+```
 
 ## [chat](/blocks/chat)
 
@@ -1858,6 +1988,13 @@ and the mandatory reason.
 optimistic redirect in a consumer's `proxy.ts`. It reads cookie presence only
 and is never authorization; the scaffold does not use it.
 
+The same entry point carries the way back after signing in. The scaffold's
+`proxy.ts` calls `recordRequestedPath(request)`, which writes the path of
+every request into a header it always overwrites; a server layout reads it
+with `requestedPath(headers, locales)` and redirects with
+`withNext("/login", path)`. `safeReturnPath(value)` is the check every
+`?next=` passes before it is followed: a path on this site, or null.
+
 Platform admin is a row (`users.role`), not an environment variable. The
 allowlist in `PLATFORM_ADMIN_EMAILS` is promoted into that column on first use,
 so the plugin and the guard cannot disagree. The allowlist counts a verified
@@ -1867,7 +2004,10 @@ writes the column directly, and `intelligo admin revoke <email>` takes it away.
 Workspaces and memberships change through the team and workspace services,
 which apply the plan's limits and the deletion hook around Better-Auth's
 organization plugin; the plugin's own mutating endpoints answer 404 over HTTP
-(`SERVICE_ONLY_ORGANIZATION_PATHS`). An invitation can carry a product's
+(`SERVICE_ONLY_ORGANIZATION_PATHS`). Whatever the plan allows, one person
+owns at most five workspaces until the composition root calls
+`setWorkspaceCeiling(n)`; workspaces a person was invited into do not
+count. An invitation can carry a product's
 own fields (`inviteMember({ email, role, productFields })`, a few short
 strings — what the member is to the workspace, say); they are copied onto
 the membership when it is accepted and read back with
@@ -3379,6 +3519,11 @@ shadcn cannot know:
   registry replaced. Scaffold files an install replaces (globals.css,
   the theme provider) leave the `app-scaffold` record for this one,
   so `upgrade --check` stops calling them customized;
+- the files the app took over: a path under `registry.owned` in
+  intelligo.manifest.json, written there by hand with the reason, is
+  the app's own, as a copied shadcn component is. An install keeps it
+  as it is, `--check` does not fail on it, and when a release changes
+  the registry's version of it the check says so (`owned-changed`);
 - the app's copies: seams and message files wait under
   `.intelligo/sync-restore/` while the install runs, and a file of
   shadcn's own items (`utils`, `card`…) the install replaced is saved

@@ -31,9 +31,17 @@ import { OnboardingStep } from "./onboarding-step";
 
 interface OnboardingWizardProps {
   initialStepId: string | null;
+  /**
+   * Where finishing or skipping leads, in place of the completion
+   * screen's `ctaHref`: the page the caller was going to.
+   */
+  completeHref?: string;
 }
 
-export function OnboardingWizard({ initialStepId }: OnboardingWizardProps) {
+export function OnboardingWizard({
+  initialStepId,
+  completeHref,
+}: OnboardingWizardProps) {
   const t = useTranslations("onboarding");
   // Namespace-less: completion-screen copy keys are fully qualified
   // (see `@/lib/onboarding-steps`).
@@ -124,7 +132,7 @@ export function OnboardingWizard({ initialStepId }: OnboardingWizardProps) {
         setError(result.error);
         return;
       }
-      router.push(complete.ctaHref);
+      router.push(completeHref ?? complete.ctaHref);
       router.refresh();
     });
   }
@@ -137,24 +145,28 @@ export function OnboardingWizard({ initialStepId }: OnboardingWizardProps) {
         setError(result.error);
         return;
       }
-      router.push(complete.ctaHref);
+      router.push(completeHref ?? complete.ctaHref);
       router.refresh();
     });
   }
 
   return (
     <div className="w-full max-w-md">
-      <div className="flex justify-end mb-4">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={handleSkip}
-          disabled={isSkipping}
-          className="text-muted-foreground"
-        >
-          {isSkipping ? t("wizard.skipping") : t("wizard.skip")}
-        </Button>
+      {/* The row keeps its height on the completion screen, where nothing
+          is left to skip, so the card does not jump. */}
+      <div className="mb-4 flex min-h-8 justify-end">
+        {isCompleteScreen ? null : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleSkip}
+            disabled={isSkipping}
+            className="text-muted-foreground"
+          >
+            {isSkipping ? t("wizard.skipping") : t("wizard.skip")}
+          </Button>
+        )}
       </div>
 
       <div

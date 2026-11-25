@@ -19,9 +19,10 @@ import { authClient } from "@showcase/shims/auth-client";
 import { useRouter } from "@showcase/i18n/navigation";
 import { Alert, AlertDescription } from "@showcase/components/ui/alert";
 import { Button } from "@showcase/components/ui/button";
-import { Input } from "@showcase/components/ui/input";
 import { Field, FieldError, FieldLabel } from "@showcase/components/ui/field";
 import { Spinner } from "@showcase/components/ui/spinner";
+import { PasswordInput } from "@showcase/components/auth/password-input";
+import { authConfig } from "@showcase/lib/auth-config";
 import {
   resetPasswordSchema,
   type ResetPasswordInput,
@@ -29,6 +30,8 @@ import {
 
 export function ResetPasswordForm() {
   const t = useTranslations("auth-password-reset");
+  const inside = authConfig.labels === "inside";
+  const labelClass = inside ? "sr-only" : undefined;
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
@@ -93,13 +96,13 @@ export function ResetPasswordForm() {
       )}
 
       <Field data-invalid={errors.password ? true : undefined}>
-        <FieldLabel htmlFor="password">
+        <FieldLabel htmlFor="password" className={labelClass}>
           {t("resetForm.passwordLabel")}
         </FieldLabel>
-        <Input
+        <PasswordInput
           id="password"
-          type="password"
           autoComplete="new-password"
+          placeholder={inside ? t("resetForm.passwordLabel") : undefined}
           disabled={isLoading}
           aria-invalid={errors.password ? true : undefined}
           aria-describedby={errors.password ? "password-error" : undefined}
@@ -113,13 +116,15 @@ export function ResetPasswordForm() {
       </Field>
 
       <Field data-invalid={errors.confirmPassword ? true : undefined}>
-        <FieldLabel htmlFor="confirmPassword">
+        <FieldLabel htmlFor="confirmPassword" className={labelClass}>
           {t("resetForm.confirmPasswordLabel")}
         </FieldLabel>
-        <Input
+        <PasswordInput
           id="confirmPassword"
-          type="password"
           autoComplete="new-password"
+          placeholder={
+            inside ? t("resetForm.confirmPasswordLabel") : undefined
+          }
           disabled={isLoading}
           aria-invalid={errors.confirmPassword ? true : undefined}
           aria-describedby={

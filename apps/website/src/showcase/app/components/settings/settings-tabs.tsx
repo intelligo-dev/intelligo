@@ -42,7 +42,10 @@ export function SettingsTabs() {
 
   return (
     <Tabs value={activeTab}>
-      <TabsList className="h-auto w-full flex-wrap justify-start gap-1 bg-transparent p-0">
+      {/* The list's horizontal height is set under this variant, which
+          wins over a bare `h-auto`: tabs that wrap on a phone need the
+          height released under the same variant. */}
+      <TabsList className="w-full flex-wrap justify-start gap-1 bg-transparent p-0 group-data-horizontal/tabs:h-auto">
         {settingsTabs.map((tab) => {
           const Icon = tab.icon;
           return (
