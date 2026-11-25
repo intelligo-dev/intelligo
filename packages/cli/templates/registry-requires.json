@@ -13,6 +13,8 @@
     "lib/nav-config.ts": "navigation",
     "lib/settings-nav.ts": "settings tabs",
     "lib/error-reporting.ts": "the error reporter",
+    "lib/auth-config.tsx": "the mark, frame and label style of the sign-in pages",
+    "lib/brand-config.tsx": "the product's mark and name in the sidebar, and where the workspace switcher sits",
     "lib/billing-config.ts": "product slug, currency, credit bundles",
     "lib/credit-bundle-config.tsx": "other ways to buy a credit bundle, and whether card checkout shows",
     "lib/plan-card-config.tsx": "other ways to buy a plan on its pricing card",
@@ -24,6 +26,8 @@
     "lib/onboarding-steps.ts": "onboarding steps",
     "lib/dashboard-config.tsx": "dashboard copy",
     "lib/dashboard-data.ts": "dashboard resume data",
+    "lib/dashboard-panels.tsx": "the product's panels on the dashboard",
+    "lib/privacy-export.ts": "what the product adds to a person's data export",
     "lib/document-patterns.ts": "artifact detection",
     "lib/chat-model.ts": "the deployment's model",
     "lib/chat-models.ts": "the models the composer offers",
@@ -41,6 +45,8 @@
     "lib/nav-config.ts": "client",
     "lib/settings-nav.ts": "client",
     "lib/error-reporting.ts": "client",
+    "lib/auth-config.tsx": "client",
+    "lib/brand-config.tsx": "client",
     "lib/billing-config.ts": "client",
     "lib/credit-bundle-config.tsx": "client",
     "lib/plan-card-config.tsx": "client",
@@ -52,6 +58,8 @@
     "lib/onboarding-steps.ts": "client",
     "lib/dashboard-config.tsx": "client",
     "lib/dashboard-data.ts": "server",
+    "lib/dashboard-panels.tsx": "server",
+    "lib/privacy-export.ts": "server",
     "lib/document-patterns.ts": "server",
     "lib/chat-model.ts": "server",
     "lib/chat-models.ts": "server",
@@ -89,7 +97,7 @@
     },
     "app-shell": {
       "marker": "app/[locale]/(app)/layout.tsx",
-      "files": ["i18n/navigation", "lib/utils"]
+      "files": ["i18n/navigation", "i18n/routing", "lib/utils"]
     },
     "settings-shell": {
       "marker": "app/[locale]/(app)/settings/layout.tsx",
