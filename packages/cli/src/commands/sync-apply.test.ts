@@ -151,7 +151,8 @@ describe.skipIf(process.platform === "win32")("syncApply", () => {
   describe("the stylesheet", () => {
     const CSS = "app/globals.css";
     const brand = ":root {\n  --primary: red;\n  --radius: 1rem;\n}\n";
-    const grey = ":root {\n  --primary: grey;\n  --radius: 1rem;\n  --new: 1;\n}\n";
+    const grey =
+      ":root {\n  --primary: grey;\n  --radius: 1rem;\n  --new: 1;\n}\n";
     const install = () =>
       fakeShadcn({
         "app/usage/page.tsx": "export default 1;\n",

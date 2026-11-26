@@ -34,12 +34,13 @@ import { isUniqueViolation, requestIdTaken } from "./errors";
 import { recordExtendedHold } from "./hold";
 import type { EntitlementDecision, ExecutionPorts } from "./ports";
 import { PROVIDER_CURRENCY } from "./pricing";
-import type {
-  BeginExecutionInput,
-  CompleteExecutionInput,
-  ExecutionRun,
-  ExecutionStatus,
-  ReconcileResult,
+import {
+  refusedRun,
+  type BeginExecutionInput,
+  type CompleteExecutionInput,
+  type ExecutionRun,
+  type ExecutionStatus,
+  type ReconcileResult,
 } from "./run";
 
 const log = createLogger("Executions");
@@ -139,26 +140,7 @@ export function createExecutions(ports: ExecutionPorts = {}) {
         },
       });
 
-      return {
-        id,
-        requestId,
-        allowed: false,
-        code: decision.code,
-        reason: decision.reason,
-        estimated: decision.estimated,
-        retryAt: decision.retryAt,
-        usingTrialCredits,
-        async complete() {},
-        async fail() {},
-        async progress() {},
-        async extend() {
-          return {
-            allowed: false,
-            code: decision.code,
-            reason: decision.reason ?? "refused",
-          };
-        },
-      };
+      return refusedRun({ id, requestId, usingTrialCredits }, decision);
     }
 
     /**

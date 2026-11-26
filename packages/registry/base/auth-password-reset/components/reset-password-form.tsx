@@ -122,9 +122,7 @@ export function ResetPasswordForm() {
         <PasswordInput
           id="confirmPassword"
           autoComplete="new-password"
-          placeholder={
-            inside ? t("resetForm.confirmPasswordLabel") : undefined
-          }
+          placeholder={inside ? t("resetForm.confirmPasswordLabel") : undefined}
           disabled={isLoading}
           aria-invalid={errors.confirmPassword ? true : undefined}
           aria-describedby={

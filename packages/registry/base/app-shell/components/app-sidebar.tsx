@@ -64,7 +64,7 @@ function SidebarBrand() {
         <span className="size-6 shrink-0">{brandConfig.logo}</span>
       ) : null}
       {collapsed || !brandConfig.name ? null : (
-        <span className="truncate text-[17px] font-semibold tracking-tight">
+        <span className="truncate text-lg font-semibold tracking-tight">
           {brandConfig.name}
         </span>
       )}

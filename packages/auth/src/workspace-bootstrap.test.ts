@@ -59,7 +59,7 @@ describe("personalWorkspaceName", () => {
 
   const user = { name: "Ada", email: "ada@example.test" };
 
-  it("is \"<name>'s Workspace\" until the composition root names it", () => {
+  it('is "<name>\'s Workspace" until the composition root names it', () => {
     expect(personalWorkspaceName(user)).toBe("Ada's Workspace");
     expect(personalWorkspaceName({ name: null, email: user.email })).toBe(
       "User's Workspace"

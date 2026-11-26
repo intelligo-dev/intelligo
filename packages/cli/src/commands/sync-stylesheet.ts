@@ -1,0 +1,76 @@
+/**
+ * The app's stylesheet around an install. It is no item's file: the
+ * base item writes its tokens into it, so no check covers what an
+ * install does to it. One the app owns (`registry.owned` in the
+ * manifest) goes back as it was; any other is copied aside when the
+ * install changes a token's value, so a brand is never lost unseen.
+ */
+
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+
+import { readManifest } from "../manifest.js";
+import { backUpContents } from "./backup.js";
+
+/**
+ * The custom properties whose value differs between two stylesheets,
+ * by name, for those both declare. A property declared in several
+ * blocks (`:root`, `.dark`) is compared occurrence by occurrence, in
+ * order, so a dark value changed alone still counts.
+ */
+export function changedTokens(before: string, after: string): string[] {
+  const read = (css: string) => {
+    const values = new Map<string, string[]>();
+    for (const match of css.matchAll(/(--[\w-]+)\s*:\s*([^;}]+);/g)) {
+      const name = match[1]!;
+      values.set(name, [...(values.get(name) ?? []), match[2]!.trim()]);
+    }
+    return values;
+  };
+  const was = read(before);
+  const is = read(after);
+  return [...was]
+    .filter(([name, values]) => {
+      const now = is.get(name);
+      return now !== undefined && now.join("|") !== values.join("|");
+    })
+    .map(([name]) => name);
+}
+
+/** The stylesheet as it is before an install, and what to do after. */
+export function snapshotStylesheet(
+  appRoot: string,
+  cssPath: string | undefined
+): {
+  /** Adds an owned stylesheet to what the install must put back. */
+  keep(kept: Map<string, string>): void;
+  /** After the install: copies a changed stylesheet aside and says so. */
+  report(log: (line: string) => void): void;
+} {
+  const before =
+    cssPath && existsSync(path.join(appRoot, cssPath))
+      ? readFileSync(path.join(appRoot, cssPath), "utf8")
+      : null;
+  if (!cssPath || before === null) return { keep() {}, report() {} };
+  const owned = cssPath in (readManifest(appRoot)?.registry?.owned ?? {});
+
+  return {
+    keep(kept) {
+      if (owned) kept.set(cssPath, before);
+    },
+    report(log) {
+      if (owned) return;
+      const after = readFileSync(path.join(appRoot, cssPath), "utf8");
+      const changed = changedTokens(before, after);
+      if (changed.length === 0) return;
+      const dir = backUpContents(appRoot, new Map([[cssPath, before]]));
+      log(
+        [
+          `The install changed ${changed.length} token value(s) in ${cssPath}; the app's copy is in ${dir}:`,
+          `  ${changed.slice(0, 12).join(", ")}${changed.length > 12 ? ", …" : ""}`,
+          `To keep your own stylesheet through a sync, list ${cssPath} under registry.owned in intelligo.manifest.json.`,
+        ].join("\n")
+      );
+    },
+  };
+}

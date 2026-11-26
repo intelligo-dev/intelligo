@@ -46,6 +46,27 @@ export async function details(
   );
 }
 
+/**
+ * `invitations` with who sent each and its product fields added. An
+ * inviter's email the organization API already gave is kept.
+ */
+export async function withDetails<
+  T extends { id: string; inviterEmail?: string },
+>(invitations: readonly T[]): Promise<Array<T & InvitationDetails>> {
+  const extra = await details(invitations.map((invite) => invite.id));
+  return invitations.map((invite) => {
+    const more = extra.get(invite.id);
+    return more
+      ? {
+          ...invite,
+          inviterName: more.inviterName,
+          inviterEmail: invite.inviterEmail ?? more.inviterEmail,
+          productFields: more.productFields,
+        }
+      : invite;
+  });
+}
+
 /** Keeps `fields` on an invitation the workspace just sent; nothing when there are none. */
 export async function keep(
   invitationId: string | undefined,

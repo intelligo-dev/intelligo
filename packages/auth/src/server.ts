@@ -60,10 +60,7 @@ import { eq } from "drizzle-orm";
 import { invitationLinks } from "./invitation-links";
 import { oauthProviderConfigs } from "./oauth-providers";
 import { personalWorkspaceSlug } from "./workspace-slug";
-import {
-  personalWorkspaceName,
-  workspaceCreated,
-} from "./workspace-bootstrap";
+import { personalWorkspaceName, workspaceCreated } from "./workspace-bootstrap";
 import { workspaceCeilingReached } from "./workspace-ceiling";
 import { countOwnedWorkspaces } from "./workspace/ownership";
 import { runInBackground } from "@intelligo-dev/core/request-context";

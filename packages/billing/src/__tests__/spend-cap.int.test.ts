@@ -67,15 +67,13 @@ d("deployment spend cap (integration)", () => {
       );
     }
 
-    const { ensureBillingSettingsRow, getBillingSettings } = await import(
-      "../billing-settings"
-    );
+    const { ensureBillingSettingsRow, getBillingSettings } =
+      await import("../billing-settings");
     await ensureBillingSettingsRow();
     const { currency } = await getBillingSettings();
 
-    const { setDefaultProductSlug, registerProductPlans } = await import(
-      "../plans"
-    );
+    const { setDefaultProductSlug, registerProductPlans } =
+      await import("../plans");
     setDefaultProductSlug(product);
     registerProductPlans(product, {
       free: {
@@ -178,7 +176,10 @@ d("deployment spend cap (integration)", () => {
     const { total } = await baseline();
     cap.registerSpendCap({ totalUsd: (total + HOLD / 2) / 1e6 });
     const refused = await reserve();
-    expect(refused).toMatchObject({ allowed: false, code: "spend_cap_reached" });
+    expect(refused).toMatchObject({
+      allowed: false,
+      code: "spend_cap_reached",
+    });
     expect(refused.retryAt).toBeUndefined();
   });
 
@@ -285,9 +286,9 @@ d("deployment spend cap (integration)", () => {
     );
     // The fee, not the 200 tokens' 200 micros.
     expect(Number(recorded.rows[0]?.provider_cost_micros)).toBe(7_000);
-    expect((await cap.getSpendSummary()).today.amount - before.today.amount).toBe(
-      7_000
-    );
+    expect(
+      (await cap.getSpendSummary()).today.amount - before.today.amount
+    ).toBe(7_000);
   });
 
   it("never lets concurrent admissions in different workspaces cross the cap", async () => {

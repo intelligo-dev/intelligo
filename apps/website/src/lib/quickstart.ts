@@ -47,6 +47,7 @@ export const QUICKSTART = [
       "    0007_schema_hardening",
       "    0008_wide_counters_kept_ledgers",
       "    0009_invitation_product_fields",
+      "    0010_deployment_spend",
     ],
   },
   {

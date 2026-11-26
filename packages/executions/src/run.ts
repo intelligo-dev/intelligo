@@ -1,6 +1,7 @@
 /**
  * The shapes the execution lifecycle takes and returns: what `begin()`
- * is given, the run handle it hands back, and what `reconcile()` did.
+ * is given, the run handle it hands back (and the one a refusal gets),
+ * and what `reconcile()` did.
  */
 
 import type { Money } from "@intelligo-dev/core/money";
@@ -126,6 +127,40 @@ export type HoldExtension = {
   /** True when only the trial grant covers this extension. */
   usingTrialCredits?: boolean;
 };
+
+/**
+ * The handle of a run entitlement refused: it carries the refusal, and
+ * every method is a no-op, so a caller that ignores `allowed` charges
+ * and holds nothing.
+ */
+export function refusedRun(
+  run: { id: string; requestId: string; usingTrialCredits: boolean },
+  decision: {
+    code?: string;
+    reason?: string;
+    estimated?: Money;
+    retryAt?: Date;
+  }
+): ExecutionRun {
+  return {
+    ...run,
+    allowed: false,
+    code: decision.code,
+    reason: decision.reason,
+    estimated: decision.estimated,
+    retryAt: decision.retryAt,
+    async complete() {},
+    async fail() {},
+    async progress() {},
+    async extend() {
+      return {
+        allowed: false,
+        code: decision.code,
+        reason: decision.reason ?? "refused",
+      };
+    },
+  };
+}
 
 export type ReconcileResult =
   | {

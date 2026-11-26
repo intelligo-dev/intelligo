@@ -77,9 +77,7 @@ describe("requestedPath", () => {
   });
 
   it("keeps a first segment that is not a locale", () => {
-    expect(requestedPath(headersWith("/energy"), ["en", "mn"])).toBe(
-      "/energy"
-    );
+    expect(requestedPath(headersWith("/energy"), ["en", "mn"])).toBe("/energy");
   });
 
   it("is null for the root, with or without a locale", () => {
