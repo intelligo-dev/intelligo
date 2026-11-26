@@ -40,9 +40,15 @@ export default async function DashboardPage() {
         <DashboardHero resume={resume} />
         <PromptBar />
         {dashboardPanels.length > 0 ? (
-          <div data-slot="dashboard-panels" className="mt-10 flex flex-col gap-6">
+          <div
+            data-slot="dashboard-panels"
+            className="mt-10 flex flex-col gap-6"
+          >
             {dashboardPanels.map(({ id, Panel }) => (
-              <Suspense key={id} fallback={<Skeleton className="h-28 w-full" />}>
+              <Suspense
+                key={id}
+                fallback={<Skeleton className="h-28 w-full" />}
+              >
                 <Panel {...scope} />
               </Suspense>
             ))}

@@ -77,7 +77,7 @@ export function MessageList({
       contentClassName={
         compact
           ? "flex w-full flex-col gap-4 px-3 py-4"
-          : "mx-auto flex w-full max-w-[50rem] flex-col gap-6 px-4 py-6"
+          : "mx-auto flex w-full max-w-200 flex-col gap-6 px-4 py-6"
       }
     >
       {earlier ? (

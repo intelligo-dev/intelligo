@@ -861,7 +861,7 @@ function AISidebarSection({
           aria-hidden={collapsed}
           data-slot="sidebar-section-label"
           className={cn(
-            "mb-0.5 flex h-7 items-center justify-between gap-2 overflow-hidden px-2 text-[13px] text-muted-foreground transition-opacity",
+            "mb-0.5 flex h-7 items-center justify-between gap-2 overflow-hidden px-2 text-xs text-muted-foreground transition-opacity",
             collapsed ? "opacity-0" : "opacity-100"
           )}
         >
