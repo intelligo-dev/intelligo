@@ -535,16 +535,13 @@ export function createTeamService(ports: TeamServicePorts = {}) {
    * session off `headers` itself.
    */
   async function getUserInvitations(): Promise<OrgInvitation[]> {
-    const hdrs = await getRequestHeaders();
-
-    const invitations = await callOrgApi("list-user-invitations", () =>
-      orgApi["/organization/list-user-invitations"]({ headers: hdrs })
-    );
-
+    const headers = await getRequestHeaders();
     // The organization API names neither the inviter nor the product
     // fields; both are on the invitation's own row.
-    return callOrgApi("invitation-details", () =>
-      fields.withDetails(invitations ?? [])
+    return callOrgApi("list-user-invitations", async () =>
+      fields.withDetails(
+        (await orgApi["/organization/list-user-invitations"]({ headers })) ?? []
+      )
     );
   }
 
