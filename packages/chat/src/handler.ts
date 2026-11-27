@@ -1006,7 +1006,9 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
           },
           {
             ...limitHeaders,
-            ...(seconds !== undefined ? { "Retry-After": String(seconds) } : {}),
+            ...(seconds !== undefined
+              ? { "Retry-After": String(seconds) }
+              : {}),
           }
         );
       }

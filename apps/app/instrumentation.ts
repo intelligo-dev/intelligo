@@ -27,7 +27,8 @@ export const onRequestError: Instrumentation.onRequestError = async (
   const { createLogger } = await import("@intelligo-dev/core/logger");
   const failure = error as { message?: unknown; digest?: unknown };
   createLogger("server").error("Request failed", {
-    error: typeof failure?.message === "string" ? failure.message : String(error),
+    error:
+      typeof failure?.message === "string" ? failure.message : String(error),
     digest: typeof failure?.digest === "string" ? failure.digest : undefined,
     method: request.method,
     path: request.path.split("?")[0],
