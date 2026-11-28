@@ -23,8 +23,46 @@ previous tag of its series.
 
 ## [Unreleased]
 
+### Added
+
+- **A deployment-wide spend cap.** A workspace's allowance bounds what one customer spends; nothing bounded the deployment, so a free tier or a launch day had no ceiling on the provider bill.
+  - `registerSpendCap({ dailyUsd, totalUsd })` in `@intelligo-dev/billing`, called once from the composition root, turns it on. Admission holds each run's worst-case provider cost against the cap under one deployment-wide lock, after the workspace's own, and refuses the run that would cross it as `spend_cap_reached`. Settlement records what the run cost in the new `deployment_spend_daily` table, in the charge's own transaction. Without a registered cap nothing is locked, held or recorded.
+  - A stepwise run's extended steps count too: `extendReservation` holds each step against the cap and refuses the one that would cross it.
+  - A daily cap's refusal carries `retryAt`, the next UTC midnight, on `QuotaAdmission`, `HoldExtensionResult`, `EntitlementDecision`, `ExecutionRun` and `HoldExtension`. The chat transport answers 503 with `Retry-After`, and the `chat` item's credit banner says when the cap resets.
+  - `getSpendSummary()` returns the caps, today's and the total spend, what is held and the last days, as aggregates with no workspace, user or model in them.
+  - `estimateWorstCaseCost(modelId, workload)` in `@intelligo-dev/executions/pricing` is the worst case before the margin, in USD. A fixed-price run names what it costs the provider with `executions.begin({ price, providerCost })`; that amount is held against the cap and recorded as the run's provider cost in place of its tokens'.
+- **A reader sent to sign in or to onboarding comes back to the page they asked for.** The `(app)` layout redirected to `/login` and `/onboarding` without it, and the wizard always ended at the seam's `ctaHref`.
+  - `@intelligo-dev/auth/edge` gains `recordRequestedPath(request)`, `requestedPath(headers, locales)`, `safeReturnPath(value)` and `withNext(href, path)`. The scaffold's `proxy.ts` records the path of every request in a header it always overwrites, so a client cannot supply it.
+  - The `app-shell` layout redirects with that path as `?next=`, and the `onboarding` page ends the wizard there (`OnboardingWizard`'s new `completeHref`). Every value passes `safeReturnPath`: a path on this site, or nothing.
+  - An app whose `proxy.ts` predates this records no path, and its redirects are as before.
+  - app-scaffold template 1.29.0.
+- **Brand seams for the sidebar and the sign-in pages.**
+  - `app-shell` ships `lib/brand-config.tsx`. With a `logo` or a `name` the product leads the sidebar, linking to `homeHref`, and the workspace switcher moves to the footer: for everyone, or with `workspaceSwitcher: "multiple"` only for someone in more than one workspace. Empty, as shipped, the sidebar is as before.
+  - `auth-login` ships `lib/auth-config.tsx`, read by every auth page: `logo` and `name` put the mark over the title, `frame: "plain"` drops the card for one narrow column with taller fields, and `labels: "inside"` shows each label as its field's placeholder while keeping it for screen readers.
+  - Password fields have a button that shows what was typed (`components/auth/password-input.tsx`).
+- **The dashboard renders the product's own panels.** `dashboard` ships `lib/dashboard-panels.tsx`, a server-side seam: each panel is a server component given the workspace and the user, rendered under the composer in its own Suspense boundary.
+- **A product adds its own data to the privacy export.** `privacy-settings` ships `lib/privacy-export.ts`: what `exportProductData(actor)` returns arrives in the downloaded file under `product`. It returns null as shipped.
+- **An invitation names who sent it and what the member will be.** `getUserInvitations` adds `inviterName`, the inviter's email and the invitation's `productFields` from its own row. The `invitation-accept` page shows the name, and in place of the membership role a label the product's messages give for a field, under `productFields.<field>.<value>` in the item's namespace.
+- **`setWorkspaceCeiling(n)` and `setPersonalWorkspaceName(fn)` in `@intelligo-dev/auth`**, both set from the composition root. The first replaces the organization plugin's fixed limit of five workspaces a person; the second names the workspace made at signup in place of "<name>'s Workspace".
+- **An app can own an installed registry file.** A path listed under `registry.owned` in `intelligo.manifest.json`, with the reason, is kept by `intelligo sync` and passes `sync --check`, as a copied shadcn component does. When a release changes the registry's version of the file, the check reports it as `owned-changed` without failing. The app's stylesheet can be listed the same way.
+- **`intelligo doctor` warns when the database keeps time off UTC.** The schema's timestamps carry no zone: the database stamps a row with its session's local time and the app compares it in UTC, so off UTC a pending local payment is never settled and a fresh row reads as old.
+- **The scaffold's `instrumentation.ts` logs every server error Next.js catches** (`onRequestError`), with the route and never the request's headers. The route-error boundaries report only what reaches the browser.
+
+### Changed
+
+- **The workspace ceiling counts the workspaces a person owns.** The organization plugin's limit counted every workspace a person belonged to, so someone invited into five could not create their own.
+- **`StreamingResponse` renders the sources before the actions**, at the reply's edge. Actions a caller hides until hover left the sources floating mid-row.
+- **The chat column is the composer's width and centred on it.** The message list's text was 32px narrower than the composer and 20px off its centre.
+- **Sidebar section labels are sentence case**, in place of tracked capitals, and the workspace switcher shows names without the generated slug.
+- **The maintenance route template uses `withCronSecret`** in place of its own copy of the bearer check. maintenance template 1.5.0.
+
 ### Fixed
 
+- **`intelligo sync` no longer replaces a brand's token values unseen.** The base item writes its tokens into the app's stylesheet, which no check covered, so a sync returned a branded app to the registry's grey. An install that changes a token's value now copies the app's stylesheet to `.intelligo/backup` and names the tokens.
+- **A tall dialog scrolls.** `DialogContent` had no height limit, so a long body — a payment modal listing every bank — ran off the screen.
+- **The settings tabs no longer cover the page when they wrap.** `TabsList` sets its height under a variant that won over the bare `h-auto` the item passed, so on a phone the wrapped rows ran over the heading below.
+- **The onboarding wizard's completion screen has no "skip".**
+- **The reference app builds again.** A `react-data-grid` canary without type declarations had been taken as newer than the beta the sheet canvas is typed against; the package is held at `7.0.0-beta.61`, and `chat-mastra` passes the installed AI SDK's messages to a Mastra typed against its own copy of the SDK.
 - **A chat turn with tools is held a step at a time, at the agent's own output cap.** Admission held every step the loop might take, each at the registered model's output ceiling, so a plan with a small monthly allowance could not start an ordinary tool-using turn that would have cost a fraction of the hold.
   - `Workload` gains `outputTokens`, the caller's ceiling on what one call may write. `estimateWorstCaseCharge` holds it where it is below the model's `maxOutputTokens`, never above. The chat transport passes the agent's `generation.maxOutputTokens`, else the registered model's, and gives `streamText` the same number: an agent ceiling above the registered model's is now clamped to it, so no step writes more than its hold covers.
   - `executions.begin({ stepwise: true })` holds the workload's first step only. `run.extend({ workload })` grows the hold before each next step through the new optional `extendHold` port, under admission's rule; a refusal holds nothing more and the caller stops before that step. The row's `reservedMicros` grows in the database, and `run.usingTrialCredits` turns on once an extension needs the trial grant. Without an `extendHold` port the whole workload is held at admission, as before.

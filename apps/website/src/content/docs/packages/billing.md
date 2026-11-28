@@ -170,6 +170,28 @@ state an amount used out of an amount allowed. The billing period is the
 calendar month in UTC (`getCurrentPeriodStart`, `getCurrentPeriodEnd`,
 `getCurrentPeriodKey`), whatever zone the host runs in.
 
+## A cap on what the deployment spends
+
+A workspace's allowance bounds one customer. `registerSpendCap({ dailyUsd,
+totalUsd })`, called once from the composition root, bounds the deployment:
+the most its providers may be paid per UTC day and in total, across every
+workspace — a free tier, a public demo, a launch day.
+
+While a cap is registered, admission holds each run's worst-case provider cost
+(before the margin, in USD) against it, under one deployment-wide lock taken
+after the workspace's own, and refuses the run that would cross it with the
+code `spend_cap_reached`; a daily cap's refusal carries `retryAt`, the next UTC
+midnight. Each step a stepwise run extends is held the same way. Settlement
+adds what the run cost to `deployment_spend_daily` in the charge's own
+transaction, and the total counts what settled while a cap was registered.
+Without a registered cap nothing is locked, held or recorded.
+
+`getSpendSummary()` returns the caps, today's and the total spend, what is held
+and the last days as aggregates only, so a status page can show them. A
+fixed-price run that pays a provider per call names that cost with
+`executions.begin({ price, providerCost })`; without it a fixed price is held
+at nothing against the cap and its tokens count when it settles.
+
 ## Rate limits and the payment provider
 
 `checkRateLimit(workspaceId, planSlug, endpoint?)` counts in the `"chat"` bucket
