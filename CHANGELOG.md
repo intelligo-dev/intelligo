@@ -69,6 +69,18 @@ previous tag of its series.
   - `@intelligo-dev/billing` binds the port to the new `extendReservation`: the request's own reservation grows under the workspace lock, with every outstanding reservation counted, and settlement or release frees it whole. Each extension moves the reservation's expiry a full `RESERVATION_TTL_MS` on, so a loop that runs past admission's ten minutes keeps its hold. A request with no active reservation is refused as `hold_not_active`.
   - The transport begins a `streamText` turn with tools stepwise and holds each next step in its stop condition, after `stepCountIs(maxSteps)` and the agent's own `stopWhen`, so a loop that stops anyway holds nothing more. A refused step ends the turn with the steps it took, settled as usual: the reply's metadata carries `stopReason: "hold_refused"`, and `onTurn.complete` gets `stopReason` and `holdRefusal` with the port's code. A `streamTurn` runtime runs its own loop and is still held whole.
 
+### Upgrading
+
+`docs/migrations/1.3.0.md` is the whole upgrade from 1.2.x, in order.
+
+Run `intelligo migrate` before deploying: `0010_deployment_spend` adds the `deployment_spend_daily` table, `credit_reservations.provider_estimate_micros` and `executions.provider_cost_micros`. It only adds.
+
+Run `intelligo sync` for every item. It installs `lib/brand-config.tsx`, `lib/auth-config.tsx`, `lib/dashboard-panels.tsx` and `lib/privacy-export.ts`, each a no-op as shipped. A file edited by hand is either replaced with `--force`, now that a seam covers it, or listed under `registry.owned` in `intelligo.manifest.json`.
+
+Add `recordRequestedPath(request)` to `proxy.ts` (app-scaffold 1.29.0) for redirects that carry `?next=`, and `onRequestError` to `instrumentation.ts`. Add the `auth-login` keys `password.show` and `password.hide`, and the `chat` keys `route.spendCapReached`, `creditBanner.spendCap`, `creditBanner.spendCapUntil` and `creditBanner.spendCapDescription`, to any locale you own.
+
+If `intelligo doctor` warns that the database keeps time off UTC, run `ALTER DATABASE <name> SET timezone TO 'UTC'`.
+
 ## [1.3.0-next.2] — 2026-10-27
 
 - **Upgrade:** recommended — input a provider read from or wrote to its prompt cache was charged at the full input price, and `intelligo sync` lowered dependencies an app had raised
