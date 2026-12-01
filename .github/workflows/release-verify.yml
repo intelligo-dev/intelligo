@@ -335,7 +335,7 @@ jobs:
           (cd packages/cli && pnpm pack --pack-destination "$out" >/dev/null)
           tar -xzf "$out"/*.tgz -C "$out"
           cd "$out/package"
-          npm install --omit=dev --no-package-lock --ignore-scripts --no-audit --no-fund
+          pnpm install --prod --ignore-scripts --no-lockfile
           node dist/bin.js help
           node dist/bin.js create "$out/scaffolded"
           test -f "$out/scaffolded/lib/intelligo.ts"
