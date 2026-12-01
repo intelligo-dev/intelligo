@@ -235,7 +235,11 @@ describe.skipIf(process.platform === "win32")("syncApply", () => {
     });
 
     it("says nothing when an owned stylesheet has every token the registry writes", async () => {
-      write(context.appRoot, CSS, brand.replace("}", "  --new: 2;\n}"));
+      write(
+        context.appRoot,
+        CSS,
+        ":root {\n  --primary: red;\n  --radius: 1rem;\n  --new: 2;\n}\n"
+      );
       writeManifest(context.appRoot, {
         schemaVersion: 1,
         frameworkVersion: "1.0.0-test",
