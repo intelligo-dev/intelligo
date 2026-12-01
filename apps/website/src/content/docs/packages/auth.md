@@ -68,7 +68,12 @@ organization plugin; the plugin's own mutating endpoints answer 404 over HTTP
 (`SERVICE_ONLY_ORGANIZATION_PATHS`). Whatever the plan allows, one person
 owns at most five workspaces until the composition root calls
 `setWorkspaceCeiling(n)`; workspaces a person was invited into do not
-count. An invitation can carry a product's
+count. The workspace made at signup is named "<name>'s Workspace" until
+the composition root calls `setPersonalWorkspaceName((user) => …)`; it
+runs outside any request, so it cannot read the user's locale.
+`getUserInvitations()` returns each of the caller's pending invitations
+with who sent it (`inviterName`, `inviterEmail`) and its `productFields`.
+An invitation can carry a product's
 own fields (`inviteMember({ email, role, productFields })`, a few short
 strings — what the member is to the workspace, say); they are copied onto
 the membership when it is accepted and read back with

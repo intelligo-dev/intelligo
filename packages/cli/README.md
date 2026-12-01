@@ -52,6 +52,33 @@ first. `intelligo sync --check` installs nothing, lists every file that is
 `missing`, `edited`, `outdated`, `messages-behind` or `locale-behind`, and
 exits 1 on any — the gate to run in CI.
 
+A file you mean to keep as your own is listed, with the reason, under
+`registry.owned` in `intelligo.manifest.json`:
+
+```json
+{
+  "registry": {
+    "owned": { "components/chat/message.tsx": "our own reply footer" }
+  }
+}
+```
+
+Sync then leaves it as it is and the check passes it, the way a copied shadcn
+component is yours. When a release changes the registry's version of the file
+the check reports it as `owned-changed`, without failing, so the change is
+seen and merged by hand.
+
+The stylesheet (`app/globals.css`) is no item's file: the design-system base
+writes its tokens into it. A sync that changes a token's value copies your
+stylesheet to `.intelligo/backup/` first and names the tokens; list the
+stylesheet under `registry.owned` to keep yours through every sync.
+
+`intelligo doctor` reads the database when `DATABASE_URL` is set: the
+migration chains, whether pgvector is available, whether the billing row's
+currency matches the code's, and whether the database keeps time in UTC. The
+schema's timestamps carry no zone, so a database on local time stamps rows
+hours away from the times the app compares them with.
+
 ### Other locales
 
 The registry ships English (`messages/en/<item>.json`). When the app's

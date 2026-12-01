@@ -51,6 +51,7 @@ previous tag of its series.
 ### Changed
 
 - **The workspace ceiling counts the workspaces a person owns.** The organization plugin's limit counted every workspace a person belonged to, so someone invited into five could not create their own.
+- **The auth forms are built against `@hookform/resolvers` 7**, up from 5. `intelligo sync` raises an app on an older major to `^7.0.2` with the items, so a form of the app's own that uses the package moves with it.
 - **`StreamingResponse` renders the sources before the actions**, at the reply's edge. Actions a caller hides until hover left the sources floating mid-row.
 - **The chat column is the composer's width and centred on it.** The message list's text was 32px narrower than the composer and 20px off its centre.
 - **Sidebar section labels are sentence case**, in place of tracked capitals, and the workspace switcher shows names without the generated slug.
@@ -74,7 +75,9 @@ previous tag of its series.
 
 `docs/migrations/1.3.0.md` is the whole upgrade from 1.2.x, in order.
 
-Run `intelligo migrate` before deploying: `0010_deployment_spend` adds the `deployment_spend_daily` table, `credit_reservations.provider_estimate_micros` and `executions.provider_cost_micros`. It only adds.
+Run `intelligo migrate` before deploying: `0010_deployment_spend` adds the `deployment_spend_daily` table, `credit_reservations.provider_estimate_micros` with an index on that table's status and expiry, and `executions.provider_cost_micros`. It only adds.
+
+An app whose maintenance route was written from the 1.2 template adds `purgeDeletedAccounts` and `pruneNotifications` to it, as the template has since 1.4.0: without them a deleted account is never removed. The guide has the lines.
 
 Run `intelligo sync` for every item. It installs `lib/brand-config.tsx`, `lib/auth-config.tsx`, `lib/dashboard-panels.tsx` and `lib/privacy-export.ts`, each a no-op as shipped. A file edited by hand is either replaced with `--force`, now that a seam covers it, or listed under `registry.owned` in `intelligo.manifest.json`.
 

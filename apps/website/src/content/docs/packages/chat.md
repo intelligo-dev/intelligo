@@ -180,11 +180,24 @@ who can fix them:
 | `insufficient_credits`, `allowance_depleted` | 402 `QUOTA_EXCEEDED`         | The workspace's: upgrade or top up          |
 | `billing_not_configured`                     | 503 `BILLING_NOT_CONFIGURED` | The deployment's: no product or plans       |
 | `unknown_model`                              | 503 `MODEL_UNAVAILABLE`      | The deployment's: the model id has no price |
+| `spend_cap_reached`                          | 503 `SPEND_CAP_REACHED`      | The deployment's: its own spend cap         |
 
-The two 503s are logged at error level — `unknown_model` with the model id
-— and `MODEL_UNAVAILABLE` answers with neutral copy (`modelUnavailable`)
-rather than the engine's reason, which names the registry. `reasonCode`
-carries the admission code either way.
+`billing_not_configured` and `unknown_model` are logged at error level —
+`unknown_model` with the model id — and `MODEL_UNAVAILABLE` answers with
+neutral copy (`modelUnavailable`) rather than the engine's reason, which
+names the registry. `reasonCode` carries the admission code either way. A
+daily spend cap's refusal also carries `Retry-After` and
+`retryAfterSeconds`, the time to the next UTC day.
+
+A turn with tools is held a step at a time: admission holds the first
+step at the agent's own output limit (`generation.maxOutputTokens`, never
+above the registered model's), and each next step is held before it is
+taken. A step whose hold is refused is not taken. The turn ends with the
+steps it took, settled as usual, and no error reaches the reader: the
+reply's metadata carries `stopReason: "hold_refused"` and the port's code
+as `stopCode`, which the `chat` item reads to say whose limit ended the
+reply, and `onTurn.complete` gets `stopReason` and `holdRefusal` with
+that code. A `streamTurn` runtime runs its own loop and is held whole.
 
 `getChatQuotaState({ modelId })` is the same decision as a read, for a
 page that wants to say so before a turn is spent; `getChatQuotaStates({
