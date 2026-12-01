@@ -72,7 +72,7 @@ export function AuthCard({
             </div>
             {/* The forms keep their own markup; their fields and buttons
                 are made taller and rounder here, through their slots. */}
-            <div className="[&_[data-slot=button]]:h-11 [&_[data-slot=button]]:rounded-xl [&_[data-slot=button]]:text-base[&_[data-slot=input]]:h-11 [&_[data-slot=input]]:rounded-xl [&_[data-slot=input]]:bg-background [&_[data-slot=input]]:px-3.5">
+            <div className="[&_[data-slot=button]]:h-11 [&_[data-slot=button]]:rounded-xl [&_[data-slot=button]]:text-base [&_[data-slot=input]]:h-11 [&_[data-slot=input]]:rounded-xl [&_[data-slot=input]]:bg-background [&_[data-slot=input]]:px-3.5">
               {children}
             </div>
             {footer && <div className="mt-6">{footer}</div>}
