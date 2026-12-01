@@ -76,16 +76,18 @@ type Reader = Tx | typeof db;
 
 const LOCK = sql`SELECT pg_advisory_xact_lock(hashtext('intelligo:spend-cap'))`;
 
-/** Settled and held provider cost, today and in total, in USD micros. */
+/**
+ * Settled and held provider cost, today and in total, in USD micros.
+ *
+ * One statement, so both sums come from one snapshot. A settlement
+ * moves a run's cost from held to spent in its own transaction, under
+ * its workspace's lock alone; read as two statements, one that commits
+ * between them is in neither sum, and the run it settled is missing
+ * from the decision.
+ */
 async function readSpend(reader: Reader, now: Date) {
   const day = utcDay(now);
-  const [spent] = await reader
-    .select({
-      today: sql<number>`coalesce(sum(${deploymentSpendDaily.providerCostMicros}) filter (where ${deploymentSpendDaily.day} = ${day}), 0)::bigint`,
-      total: sql<number>`coalesce(sum(${deploymentSpendDaily.providerCostMicros}), 0)::bigint`,
-    })
-    .from(deploymentSpendDaily);
-  const [held] = await reader
+  const held = reader
     .select({
       total: sql<number>`coalesce(sum(${creditReservations.providerEstimateMicros}), 0)::bigint`,
     })
@@ -96,10 +98,17 @@ async function readSpend(reader: Reader, now: Date) {
         gt(creditReservations.expiresAt, now)
       )
     );
+  const [row] = await reader
+    .select({
+      today: sql<number>`coalesce(sum(${deploymentSpendDaily.providerCostMicros}) filter (where ${deploymentSpendDaily.day} = ${day}), 0)::bigint`,
+      total: sql<number>`coalesce(sum(${deploymentSpendDaily.providerCostMicros}), 0)::bigint`,
+      held: sql<number>`(${held})`,
+    })
+    .from(deploymentSpendDaily);
   return {
-    today: Number(spent?.today ?? 0),
-    total: Number(spent?.total ?? 0),
-    held: Number(held?.total ?? 0),
+    today: Number(row?.today ?? 0),
+    total: Number(row?.total ?? 0),
+    held: Number(row?.held ?? 0),
   };
 }
 

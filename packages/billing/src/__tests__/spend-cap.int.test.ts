@@ -300,6 +300,89 @@ d("deployment spend cap (integration)", () => {
     expect(decisions.filter((decision) => decision.allowed)).toHaveLength(3);
   });
 
+  /** Settles `requestId` at the whole hold: 1,000 in and 1,000 out. */
+  const settle = (requestId: string, workspaceId = workspaces[0]!) =>
+    quota.recordTokenUsage({
+      workspaceId,
+      userId,
+      model: MODEL,
+      agent: "chat.message",
+      inputTokens: 1_000,
+      outputTokens: 1_000,
+      totalTokens: 2_000,
+      usingTrialCredits: false,
+      requestId,
+    });
+
+  it("moves a run from held to spent when it settles, and counts a replay once", async () => {
+    cap.registerSpendCap({ dailyUsd: 1_000 });
+    const before = await cap.getSpendSummary();
+    const admitted = await reserve();
+    if (!admitted.allowed) throw new Error("expected admission");
+    const id = admitted.reservedRequestId!;
+    expect((await cap.getSpendSummary()).held.amount - before.held.amount).toBe(
+      HOLD
+    );
+
+    await settle(id);
+    const settled = await cap.getSpendSummary();
+    expect(settled.held.amount).toBe(before.held.amount);
+    expect(settled.today.amount - before.today.amount).toBe(HOLD);
+
+    // The same request settled again is the first charge, not a second.
+    const replay = await settle(id);
+    expect(replay.replayed).toBe(true);
+    expect((await cap.getSpendSummary()).today.amount).toBe(
+      settled.today.amount
+    );
+  });
+
+  it("stops counting a hold that is released or has expired", async () => {
+    cap.registerSpendCap({ dailyUsd: 1_000 });
+    const before = await cap.getSpendSummary();
+
+    const released = await reserve();
+    if (!released.allowed) throw new Error("expected admission");
+    await quota.releaseReservation(released.reservedRequestId!, workspaces[0]!);
+    expect((await cap.getSpendSummary()).held.amount).toBe(before.held.amount);
+
+    const expired = await reserve();
+    if (!expired.allowed) throw new Error("expected admission");
+    await client.query(
+      `UPDATE credit_reservations SET expires_at = now() - interval '1 minute'
+        WHERE request_id = $1`,
+      [expired.reservedRequestId]
+    );
+    const after = await cap.getSpendSummary();
+    expect(after.held.amount).toBe(before.held.amount);
+    expect(after.today.amount).toBe(before.today.amount);
+  });
+
+  it("keeps settled spend under the cap while runs are admitted and settled in every workspace at once", async () => {
+    const RUNS = 4;
+    const { today } = await baseline();
+    cap.registerSpendCap({ dailyUsd: (today + RUNS * HOLD) / 1e6 });
+
+    // Each worker admits and settles at the whole hold until refused.
+    // A settlement the admission's read missed would let one more in.
+    const worker = async (workspaceId: string) => {
+      for (;;) {
+        const admitted = await reserve(workspaceId);
+        if (!admitted.allowed) return;
+        await settle(admitted.reservedRequestId!, workspaceId);
+      }
+    };
+    await Promise.all(
+      Array.from({ length: 12 }, (_, i) => worker(workspaces[i % 2]!))
+    );
+
+    const after = await cap.getSpendSummary();
+    expect(after.held.amount + after.today.amount - today).toBeLessThanOrEqual(
+      RUNS * HOLD
+    );
+    expect(after.today.amount - today).toBe(RUNS * HOLD);
+  });
+
   it("takes no part when no cap is registered", async () => {
     const decisions = await Promise.all(
       Array.from({ length: 4 }, (_, i) => reserve(workspaces[i % 2]))

@@ -186,7 +186,9 @@ code `spend_cap_reached`; a daily cap's refusal carries `retryAt`, the next UTC
 midnight. Each step a stepwise run extends is held the same way. Settlement
 adds what the run cost to `deployment_spend_daily` in the charge's own
 transaction, and the total counts what settled while a cap was registered.
-Without a registered cap nothing is locked, held or recorded.
+Without a registered cap nothing is locked, refused or recorded; a
+reservation still carries its provider estimate, so the holds open at the
+moment a cap is registered count against it from then on.
 
 `getSpendSummary()` returns the caps, today's and the total spend, what is held
 and the last days as aggregates only, so a status page can show them. A

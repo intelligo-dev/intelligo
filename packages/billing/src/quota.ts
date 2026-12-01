@@ -731,7 +731,6 @@ async function settleCharge(
           : null,
       metadata: params.metadata ? JSON.stringify(params.metadata) : null,
     });
-    await recordDeploymentSpend(tx, providerCost);
 
     // The plan allowance funds the charge first. Make sure the period
     // row exists, lock it, and take only what is left of the allowance.
@@ -817,6 +816,11 @@ async function settleCharge(
           )
         );
     }
+
+    // Last: with a cap registered every settlement in the deployment
+    // writes today's one row, and its lock is held until commit. Here
+    // that is the commit itself, not the rest of this transaction.
+    await recordDeploymentSpend(tx, providerCost);
 
     return { charged, plan, topup, trial, replayed: false };
   });
