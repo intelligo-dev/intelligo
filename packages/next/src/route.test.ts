@@ -207,6 +207,45 @@ describe("executionRefusalResponse", () => {
     expect((await billing.json()).code).toBe("BILLING_NOT_CONFIGURED");
   });
 
+  it("answers 503 for the deployment's spend cap, and says when a daily one resets", async () => {
+    const now = new Date("2026-03-01T23:59:30Z");
+    const daily = executionRefusalResponse(
+      {
+        code: "spend_cap_reached",
+        reason: "The deployment's daily spend cap is reached",
+        retryAt: new Date("2026-03-02T00:00:00Z"),
+      },
+      now
+    );
+    expect(daily.status).toBe(503);
+    expect(daily.headers.get("Retry-After")).toBe("30");
+    expect(await daily.json()).toEqual({
+      error: "unavailable",
+      code: "SPEND_CAP_REACHED",
+      reasonCode: "spend_cap_reached",
+      retryAfterSeconds: 30,
+    });
+
+    // The total cap does not reset: nothing to wait for.
+    const total = executionRefusalResponse({ code: "spend_cap_reached" });
+    expect(total.status).toBe(503);
+    expect(total.headers.get("Retry-After")).toBeNull();
+    expect(await total.json()).toEqual({
+      error: "unavailable",
+      code: "SPEND_CAP_REACHED",
+      reasonCode: "spend_cap_reached",
+    });
+  });
+
+  it("never asks a caller to wait less than a second", () => {
+    const now = new Date("2026-03-02T00:00:05Z");
+    const late = executionRefusalResponse(
+      { code: "spend_cap_reached", retryAt: new Date("2026-03-02T00:00:00Z") },
+      now
+    );
+    expect(late.headers.get("Retry-After")).toBe("1");
+  });
+
   it("answers 402 for what paying fixes, the engine's reason left out", async () => {
     const response = executionRefusalResponse({
       code: "insufficient_credits",

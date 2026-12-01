@@ -142,26 +142,44 @@ export function withCronSecret<Context = unknown>(
 /**
  * The answer to a refused execution, the chat route's mapping for any
  * route: 503 for what only the deployment can fix (a model with no
- * registered price, billing not configured), 402 for what the workspace
- * can fix by paying. The engine's `reason` is English for the log; the
- * caller gets `code` and `reasonCode`.
+ * registered price, billing not configured, the deployment's spend cap),
+ * 402 for what the workspace can fix by paying. A daily spend cap's
+ * refusal says when it resets, in `Retry-After` and `retryAfterSeconds`;
+ * `now` is what that wait is counted from. The engine's `reason` is
+ * English for the log; the caller gets `code` and `reasonCode`.
  */
-export function executionRefusalResponse(run: {
-  code?: string;
-  reason?: string;
-}): Response {
+export function executionRefusalResponse(
+  run: {
+    code?: string;
+    reason?: string;
+    retryAt?: Date;
+  },
+  now: Date = new Date()
+): Response {
   const code =
     run.code === "unknown_model"
       ? "MODEL_UNAVAILABLE"
       : run.code === "billing_not_configured"
         ? "BILLING_NOT_CONFIGURED"
-        : "QUOTA_EXCEEDED";
+        : run.code === "spend_cap_reached"
+          ? "SPEND_CAP_REACHED"
+          : "QUOTA_EXCEEDED";
+  const retryAfterSeconds =
+    code === "SPEND_CAP_REACHED" && run.retryAt
+      ? Math.max(1, Math.ceil((run.retryAt.getTime() - now.getTime()) / 1000))
+      : undefined;
   return Response.json(
     {
       error: code === "QUOTA_EXCEEDED" ? "quota exceeded" : "unavailable",
       code,
       ...(run.code ? { reasonCode: run.code } : {}),
+      ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
     },
-    { status: code === "QUOTA_EXCEEDED" ? 402 : 503 }
+    {
+      status: code === "QUOTA_EXCEEDED" ? 402 : 503,
+      ...(retryAfterSeconds !== undefined
+        ? { headers: { "Retry-After": String(retryAfterSeconds) } }
+        : {}),
+    }
   );
 }

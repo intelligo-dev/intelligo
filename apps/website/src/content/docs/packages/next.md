@@ -76,6 +76,12 @@ export const DELETE = withWorkspace<{ params: Promise<{ id: string }> }>(
 );
 ```
 
+A route that begins an execution answers a refused one with
+`executionRefusalResponse(run)`: 402 `QUOTA_EXCEEDED` for what the workspace
+can fix by paying, 503 for what only the deployment can (`MODEL_UNAVAILABLE`,
+`BILLING_NOT_CONFIGURED`, and `SPEND_CAP_REACHED` with `Retry-After` when a
+daily cap resets). The engine's reason stays in the log.
+
 `ActionResult<T>` is the shape a Server Action returns to its form —
 `{ success: true, data }` or `{ success: false, error }` — shared by every
 registry item's actions:
