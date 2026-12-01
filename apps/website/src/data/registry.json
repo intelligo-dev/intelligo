@@ -3038,6 +3038,11 @@
           "target": "components/chat/message.tsx"
         },
         {
+          "path": "base/chat/components/stopped-note.tsx",
+          "type": "registry:component",
+          "target": "components/chat/stopped-note.tsx"
+        },
+        {
           "path": "base/chat/components/message-actions.tsx",
           "type": "registry:component",
           "target": "components/chat/message-actions.tsx"

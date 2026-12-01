@@ -113,10 +113,18 @@ export type ChatMessageMetadata = {
   finishedAt?: string;
   /**
    * Set when the transport ended the tool loop before the model did:
-   * `hold_refused`, the workspace could not cover another step, so the
-   * reply ends with the steps it took.
+   * `hold_refused`, the next step's hold was refused or could not be
+   * taken, so the reply ends with the steps it took.
    */
   stopReason?: "hold_refused";
+  /**
+   * With `stopReason`, why the hold was refused, as the execution port
+   * named it: a workspace's balance (`insufficient_credits`,
+   * `allowance_depleted`), the deployment's spend cap
+   * (`spend_cap_reached`), or `hold_failed` when the hold itself threw.
+   * What a UI reads to say whose limit ended the reply.
+   */
+  stopCode?: string;
   /** The reader's feedback, folded in by the UI from the votes table. */
   vote?: "up" | "down";
 };

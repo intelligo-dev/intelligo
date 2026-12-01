@@ -1335,7 +1335,12 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
       modelId: captured?.modelId ?? modelId,
       usage: pickUsage(usage),
       finishedAt: new Date().toISOString(),
-      ...(holdRefusal ? { stopReason: "hold_refused" as const } : {}),
+      ...(holdRefusal
+        ? {
+            stopReason: "hold_refused" as const,
+            ...(holdRefusal.code ? { stopCode: holdRefusal.code } : {}),
+          }
+        : {}),
     });
 
     /**

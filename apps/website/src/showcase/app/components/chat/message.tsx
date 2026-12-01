@@ -86,6 +86,7 @@ import {
   type NumberedSource,
 } from "@showcase/lib/message-parts";
 import { MessageActions, type MessageVote } from "./message-actions";
+import { StoppedNote } from "./stopped-note";
 import { ToolActivity } from "./tool-activity";
 
 // Read with `in`: a config written before the field existed still
@@ -482,6 +483,9 @@ export function Message({
             actionsClassName="gap-1"
           >
             {body}
+            {isStreamingThis ? null : (
+              <StoppedNote metadata={message.metadata} />
+            )}
           </StreamingResponse>
         )}
       </MessageContent>

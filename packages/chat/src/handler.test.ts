@@ -1751,6 +1751,8 @@ describe("POST streaming", () => {
       // No error reaches the reader; the reply says why it ended.
       expect(text).not.toContain('"type":"error"');
       expect(text).toContain('"stopReason":"hold_refused"');
+      // And whose limit it met, for the reader's own screen.
+      expect(text).toContain('"stopCode":"insufficient_credits"');
       await vi.waitFor(() =>
         expect(complete).toHaveBeenCalledWith(
           expect.objectContaining({
