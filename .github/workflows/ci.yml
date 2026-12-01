@@ -140,7 +140,13 @@ jobs:
       # rewrites its table under a lock, so run it in a quiet window.
       # 0009 adds one nullable column to invitation and member
       # (product_fields, jsonb): nothing renamed or removed, and no table
-      # rewritten.
+      # rewritten. 0010 creates one table (deployment_spend_daily, what
+      # the providers were paid per UTC day) and adds two columns
+      # (credit_reservations.provider_estimate_micros, defaulted to 0;
+      # executions.provider_cost_micros, nullable) and one index on
+      # credit_reservations: nothing renamed or removed, and the
+      # previous release's code writes neither column, so it can migrate
+      # ahead of the deploy.
       #
       # Raising it again: confirm `intelligo migrate --check` reports
       # zero pending, then raise FROZEN_AT in the same commit as the
@@ -148,7 +154,7 @@ jobs:
       - name: The migration chain is frozen
         run: |
           set -euo pipefail
-          FROZEN_AT=10
+          FROZEN_AT=11
           entries=$(node -p "require('./packages/core/src/db/migrations/meta/_journal.json').entries.length")
           echo "journal has $entries entries, frozen at $FROZEN_AT"
           if [ "$entries" -gt "$FROZEN_AT" ]; then
