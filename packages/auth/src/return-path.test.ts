@@ -39,6 +39,29 @@ describe("safeReturnPath", () => {
   ])("refuses %s", (_name, value) => {
     expect(safeReturnPath(value)).toBeNull();
   });
+
+  it.each([
+    "/.//evil.example",
+    "/..//evil.example/x",
+    "/%2e//evil.example",
+    "/%2E%2e//evil.example",
+    "/a/..//evil.example",
+    "/././/evil.example?q=1",
+    "/.//",
+  ])("holds %j to the same rule once it is resolved", (value) => {
+    expect(safeReturnPath(value)).toBeNull();
+  });
+
+  it("returns a path that stays on this site when read as a URL", () => {
+    for (const value of ["/ok//double", "/a//b/../c", "/%2F%2Fevil.example"]) {
+      const result = safeReturnPath(value);
+      expect(result).not.toBeNull();
+      expect(result!.startsWith("//")).toBe(false);
+      expect(new URL(result!, "https://app.example").origin).toBe(
+        "https://app.example"
+      );
+    }
+  });
 });
 
 describe("recordRequestedPath", () => {
@@ -88,6 +111,13 @@ describe("requestedPath", () => {
 
   it("is null for a value that is not a path on this site", () => {
     expect(requestedPath(headersWith("//evil.example/x"))).toBeNull();
+  });
+
+  it("holds what is left without the locale to the same rule", () => {
+    expect(requestedPath(headersWith("/en//evil.example"), ["en"])).toBeNull();
+    expect(
+      requestedPath(headersWith("/en//evil.example/x?y=1"), ["en", "mn"])
+    ).toBeNull();
   });
 });
 

@@ -46,7 +46,8 @@ const SAME_SITE = "http://same.site";
  * `next` as a path on this site, or null: a full URL, `//host`, a
  * backslash or a control character would let a link send a reader who
  * just signed in to somebody else's site. What is returned is the path
- * as resolved against this site, never the raw input.
+ * as resolved against this site, never the raw input, and the resolved
+ * path is held to the same rule as the input.
  */
 export function safeReturnPath(next: unknown): string | null {
   if (typeof next !== "string" || !next.startsWith("/")) return null;
@@ -58,6 +59,7 @@ export function safeReturnPath(next: unknown): string | null {
     return null;
   }
   if (url.origin !== SAME_SITE) return null;
+  if (url.pathname.startsWith("//")) return null;
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
@@ -93,7 +95,8 @@ export function requestedPath(
   const rest = locales.includes(first)
     ? path.slice(first.length + 1) || "/"
     : path;
-  const local = rest.startsWith("/") ? rest : `/${rest}`;
+  // What is left without the locale is held to the same rule.
+  const local = safeReturnPath(rest.startsWith("/") ? rest : `/${rest}`);
   return local === "/" ? null : local;
 }
 

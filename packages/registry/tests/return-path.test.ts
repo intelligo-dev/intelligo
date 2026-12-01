@@ -30,6 +30,10 @@ describe("returnPath", () => {
     "/\r/evil.com",
     "\t//evil.com",
     "/%09/evil.com\u0000",
+    "/.//evil.com",
+    "/..//evil.com/x",
+    "/%2e//evil.com",
+    "/a/..//evil.com",
   ])("falls back to /dashboard for %j", (next) => {
     expect(returnPath(next)).toBe("/dashboard");
   });

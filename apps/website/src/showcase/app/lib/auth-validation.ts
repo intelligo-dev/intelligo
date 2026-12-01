@@ -86,5 +86,7 @@ export function returnPath(next: string | null | undefined): string {
     return "/dashboard";
   }
   if (url.origin !== SAME_SITE) return "/dashboard";
+  // The resolved path is held to the same rule as the input.
+  if (url.pathname.startsWith("//")) return "/dashboard";
   return `${url.pathname}${url.search}${url.hash}`;
 }
