@@ -60,7 +60,7 @@ ls "$TARBALLS"
 step "scaffold with the packed CLI"
 mkdir -p "$WORK/cli"
 tar -xzf "$TARBALLS"/intelligo-dev-cli-*.tgz -C "$WORK/cli"
-(cd "$WORK/cli/package" && npm install --omit=dev --no-audit --no-fund >/dev/null)
+(cd "$WORK/cli/package" && pnpm install --prod --ignore-scripts --no-lockfile >/dev/null)
 node "$WORK/cli/package/dist/bin.js" create "$APP"
 cd "$APP"
 
