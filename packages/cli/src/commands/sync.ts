@@ -78,6 +78,7 @@ import {
   type MessageHashes,
 } from "./sync-messages.js";
 import { SCAFFOLD_FEATURE, snapshotScaffold } from "./sync-scaffold.js";
+import { ownedEntry, unmatchedOwned } from "./sync-owned.js";
 import { snapshotStylesheet } from "./sync-stylesheet.js";
 
 export {
@@ -109,6 +110,8 @@ export type SyncFileState =
   | "owned"
   /** an owned file whose registry version changed since the last sync */
   | "owned-changed"
+  /** an `owned` entry naming nothing an installed item ships */
+  | "owned-unmatched"
   /** recorded by an earlier sync, but no item this app keeps ships it now */
   | "orphaned"
   /** a message file that lacks keys the registry's has, or holds its old text */
@@ -266,21 +269,9 @@ export function syncCheck(
     }
     const local = readFileSync(abs, "utf8");
 
-    // A file the app took over is compared with nothing: only whether
-    // the registry's version moved since the last sync is reported.
     if (target in owned && !isMessages(target)) {
-      const seen = recorded[target];
-      const shippedHash = hashContents(asInstalled(content));
-      return {
-        item,
-        path: target,
-        state:
-          seen !== undefined &&
-          seen !== shippedHash &&
-          asInstalled(local) !== asInstalled(content)
-            ? "owned-changed"
-            : "owned",
-      };
+      const at = { item, path: target };
+      return ownedEntry(at, content, local, recorded[target]);
     }
 
     if (isMessages(target)) {
@@ -326,6 +317,7 @@ export function syncCheck(
       entries.push({ item: "", path: target, state: "orphaned" });
     }
   }
+  entries.push(...unmatchedOwned(context.appRoot, owned, kept));
   return { version: context.frameworkVersion, items: closure, entries };
 }
 
@@ -398,12 +390,15 @@ function recordSync(
     // The pages now match this release, so the app is on it.
     frameworkVersion: context.frameworkVersion,
     registry: {
+      // Every key the block already has is carried: `owned`, which the
+      // app writes, and any field a later release adds, which a sync by
+      // this one must not drop.
+      ...manifest.registry,
       version: context.frameworkVersion,
       items: installOrder([...recordedItems], context.requires),
       files: { ...manifest.registry?.files, ...files },
       seams: { ...manifest.registry?.seams, ...seams },
       messages: { ...manifest.registry?.messages, ...messages },
-      ...(manifest.registry?.owned ? { owned: manifest.registry.owned } : {}),
     },
   });
 }
@@ -549,14 +544,17 @@ export async function syncApply(
     items,
     log,
     restorePoint: new Map([...kept, ["components.json", componentsRaw]]),
-    // Seams back as they were; messages merged over the registry's.
-    settle: () =>
+    // Seams back as they were; messages merged over the registry's. The
+    // registry's stylesheet is read first, while it is still on disk.
+    settle: () => {
+      stylesheet.installed();
       restoreKept(
         appRoot,
         kept,
         shipped,
         readManifest(appRoot)?.registry?.messages ?? {}
-      ),
+      );
+    },
   });
 
   const replaced = upstream.replaced();

@@ -207,6 +207,78 @@ describe.skipIf(process.platform === "win32")("syncApply", () => {
         [CSS]: "the product's brand tokens",
       });
     });
+
+    it("names the tokens the registry's stylesheet has that an owned one lacks", async () => {
+      writeManifest(context.appRoot, {
+        schemaVersion: 1,
+        frameworkVersion: "1.0.0-test",
+        features: {},
+        registry: {
+          version: "1.0.0-test",
+          items: ["usage"],
+          files: {},
+          owned: { [CSS]: "the product's brand tokens" },
+        },
+      });
+      install();
+
+      await syncApply(["usage"], context, { log });
+
+      // The app's file is kept, and the token a component may now use
+      // is named rather than lost without a word.
+      expect(read(CSS)).toBe(brand);
+      const said = lines.join("\n");
+      expect(said).toContain("--new");
+      expect(said).toContain("lacks 1 token(s)");
+      // A value the app chose differently is its own, and not reported.
+      expect(said).not.toContain("--primary");
+    });
+
+    it("says nothing when an owned stylesheet has every token the registry writes", async () => {
+      write(context.appRoot, CSS, brand.replace("}", "  --new: 2;\n}"));
+      writeManifest(context.appRoot, {
+        schemaVersion: 1,
+        frameworkVersion: "1.0.0-test",
+        features: {},
+        registry: {
+          version: "1.0.0-test",
+          items: ["usage"],
+          files: {},
+          owned: { [CSS]: "the product's brand tokens" },
+        },
+      });
+      install();
+
+      await syncApply(["usage"], context, { log });
+
+      expect(lines.join("\n")).not.toContain("token(s)");
+    });
+  });
+
+  it("keeps a manifest field it does not know through a sync", async () => {
+    writeManifest(context.appRoot, {
+      schemaVersion: 1,
+      frameworkVersion: "1.0.0-test",
+      features: {},
+      registry: {
+        version: "1.0.0-old",
+        items: ["usage"],
+        files: {},
+        // What a later release of the CLI may write.
+        ...({ later: { kept: true } } as object),
+      },
+    });
+    fakeShadcn({
+      "app/usage/page.tsx": "export default 1;\n",
+      "lib/usage-config.ts": "export const shipped = 1;\n",
+    });
+
+    await syncApply(["usage"], context, { log });
+
+    const registry = readManifest(context.appRoot)?.registry as
+      Record<string, unknown> | undefined;
+    expect(registry?.later).toEqual({ kept: true });
+    expect(registry?.version).toBe("1.0.0-test");
   });
 
   it("puts the seam back when the install fails part-way", async () => {

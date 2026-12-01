@@ -40,6 +40,8 @@ export type RemoveResult =
       status: "removed";
       deleted: string[];
       keptSeams: string[];
+      /** Files the manifest's `owned` names: left in place, still owned. */
+      keptOwned?: string[];
       /** Where the deleted files edited by hand were copied first. */
       backedUp?: { dir: string; files: string[] };
     }
@@ -48,8 +50,9 @@ export type RemoveResult =
 
 /**
  * `intelligo remove <item>`: delete the files only this item ships and
- * forget it in the manifest. A seam is the app's and stays; an item
- * another kept item needs is refused. A file edited since it was
+ * forget it in the manifest. A seam is the app's and stays, and so does
+ * a file the manifest's `owned` names; an item another kept item needs
+ * is refused. A file edited since it was
  * installed is copied under `.intelligo/backup/` before it goes.
  */
 export function removeItem(name: string, context: SyncContext): RemoveResult {
@@ -74,12 +77,20 @@ export function removeItem(name: string, context: SyncContext): RemoveResult {
   const doomed: string[] = [];
   const edited: string[] = [];
   const keptSeams: string[] = [];
+  const owned = manifest.registry.owned ?? {};
+  const keptOwned: string[] = [];
   for (const { target, content } of shippedFiles(context, [name]).files) {
     if (stillShipped.has(target)) continue;
     const abs = path.join(context.appRoot, target);
     if (!existsSync(abs)) continue;
     if (target in seams) {
       keptSeams.push(target);
+      continue;
+    }
+    // A file the app took over stays, with its `owned` entry: it is the
+    // app's, as sync treats it.
+    if (target in owned) {
+      keptOwned.push(target);
       continue;
     }
     const current = hashContents(asInstalled(readFileSync(abs, "utf8")));
@@ -110,6 +121,7 @@ export function removeItem(name: string, context: SyncContext): RemoveResult {
     status: "removed",
     deleted,
     keptSeams,
+    ...(keptOwned.length > 0 ? { keptOwned } : {}),
     ...(backedUp ? { backedUp } : {}),
   };
 }
@@ -133,6 +145,12 @@ export function formatRemoveResult(name: string, result: RemoveResult): string {
       ? [
           "Kept, as yours (seams) — delete them if nothing else uses them:",
           ...result.keptSeams.map((f) => `  ${f}`),
+        ]
+      : []),
+    ...(result.keptOwned?.length
+      ? [
+          "Kept, as yours (registry.owned in intelligo.manifest.json) — delete them and their entries if nothing else uses them:",
+          ...result.keptOwned.map((f) => `  ${f}`),
         ]
       : []),
     "Its messages and any import of its files are yours to remove.",

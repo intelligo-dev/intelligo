@@ -31,7 +31,11 @@ import {
   syncCheckExitCode,
   type SyncContext,
 } from "./sync.js";
-import { removeItem, syncDiff } from "./sync-maintenance.js";
+import {
+  formatRemoveResult,
+  removeItem,
+  syncDiff,
+} from "./sync-maintenance.js";
 import { backUp } from "./backup.js";
 
 let root: string;
@@ -290,6 +294,59 @@ describe("syncCheck", () => {
     expect(states()["components/ui/button.tsx"]).toBe("edited");
   });
 
+  it("says when an owned entry names nothing the registry ships, without failing", () => {
+    write(
+      context.appRoot,
+      "components/ui/button.tsx",
+      "export const Button = 1;\n"
+    );
+    writeManifest(context.appRoot, {
+      schemaVersion: 1,
+      frameworkVersion: "1.0.0-test",
+      features: {},
+      registry: {
+        version: "1.0.0-test",
+        items: ["usage"],
+        files: {},
+        owned: {
+          // A slip of the keyboard: sync would replace the real file.
+          "components/ui/buton.tsx": "a taller button",
+        },
+      },
+    });
+
+    const report = syncCheck(["usage"], context);
+    const unmatched = report.entries.filter(
+      (e) => e.state === "owned-unmatched"
+    );
+    expect(unmatched.map((e) => e.path)).toEqual(["components/ui/buton.tsx"]);
+    expect(syncCheckExitCode({ ...report, entries: unmatched })).toBe(0);
+    const text = formatSyncReport(report);
+    expect(text).toContain("owned-unmatched");
+    expect(text).toContain("components/ui/buton.tsx");
+  });
+
+  it("tells a failing check about owning a file, the third way on", () => {
+    write(
+      context.appRoot,
+      "components/ui/button.tsx",
+      "export const Button = 2;\n"
+    );
+    writeManifest(context.appRoot, {
+      schemaVersion: 1,
+      frameworkVersion: "1.0.0-test",
+      features: {},
+      registry: {
+        version: "1.0.0-old",
+        items: ["usage"],
+        files: { "components/ui/button.tsx": hashContents("other\n") },
+      },
+    });
+    expect(formatSyncReport(syncCheck(["usage"], context))).toContain(
+      "registry.owned"
+    );
+  });
+
   it("passes a file the manifest names as owned, and says when its registry version moves", () => {
     const shipped = "export const Button = 1;\n";
     const mine = "export const Button = 'mine';\n";
@@ -534,6 +591,35 @@ describe("orphaned files, backups and removal", () => {
     );
     expect(existsSync(path.join(context.appRoot, "app/error.tsx"))).toBe(true);
     expect(removeItem("usage", context)).toEqual({ status: "not_installed" });
+  });
+
+  it("keeps a file the manifest names as owned when its item is removed", () => {
+    write(context.appRoot, "app/usage/page.tsx", "mine\n");
+    write(context.appRoot, "lib/usage-config.ts", "mine\n");
+    write(context.appRoot, "app/error.tsx", "export default 1;\n");
+    writeManifest(context.appRoot, {
+      schemaVersion: 1,
+      frameworkVersion: "1.0.0-test",
+      features: {},
+      registry: {
+        version: "1.0.0-test",
+        items: ["route-error", "usage"],
+        files: { "app/usage/page.tsx": "x" },
+        owned: { "app/usage/page.tsx": "our own usage page" },
+      },
+    });
+
+    const result = removeItem("usage", context);
+
+    // The app took the file over: remove leaves it, as sync does.
+    expect(result).toMatchObject({
+      status: "removed",
+      keptOwned: ["app/usage/page.tsx"],
+    });
+    expect(existsSync(path.join(context.appRoot, "app/usage/page.tsx"))).toBe(
+      true
+    );
+    expect(formatRemoveResult("usage", result)).toContain("app/usage/page.tsx");
   });
 
   it("copies a page edited by hand under .intelligo/backup before removing it", () => {

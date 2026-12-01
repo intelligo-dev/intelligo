@@ -30,7 +30,7 @@ export function formatSyncReport(report: SyncReport): string {
   const HINT: Partial<Record<SyncFileState, string>> = {
     outdated: "a newer registry version — `intelligo sync` replaces it",
     edited:
-      "edited by hand — move the change into a seam, or ask for one upstream",
+      "edited by hand — move the change into a seam, ask for one upstream, or take the file over by listing it under registry.owned in intelligo.manifest.json",
     differs: "not what the registry ships, and never synced",
     missing: "not installed",
     "messages-behind":
@@ -66,6 +66,16 @@ export function formatSyncReport(report: SyncReport): string {
     );
     for (const e of ownedChanged) lines.push(`  ${e.path}  [${e.item}]`);
   }
+  const ownedUnmatched = report.entries.filter(
+    (e) => e.state === "owned-unmatched"
+  );
+  if (ownedUnmatched.length > 0) {
+    lines.push(
+      "",
+      "owned-unmatched (the manifest's `owned` names it, and no installed item ships a file at that path, so the entry protects nothing — check the spelling, or remove it):"
+    );
+    for (const e of ownedUnmatched) lines.push(`  ${e.path}`);
+  }
   const changedMessages = report.entries.filter(
     (e) => e.state === "messages-changed"
   );
@@ -88,7 +98,9 @@ export function formatSyncReport(report: SyncReport): string {
     }
   }
   if (!report.entries.some((e) => FAILING.has(e.state))) {
-    lines.push("✓ every installed file is the registry's, seams aside");
+    lines.push(
+      "✓ every installed file is the registry's, seams and owned files aside"
+    );
   }
   return lines.join("\n");
 }
