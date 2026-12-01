@@ -10,7 +10,12 @@ import {
 } from "@intelligo-dev/core/money";
 
 import { ChargeError } from "./charge-error";
-import { assertChargeable, decideQuota, type Pools } from "./quota-decision";
+import {
+  assertChargeable,
+  assertProviderCost,
+  decideQuota,
+  type Pools,
+} from "./quota-decision";
 
 const CODE = "MNT";
 
@@ -309,17 +314,17 @@ describe("admission's decision", () => {
   });
 });
 
-describe("a fixed amount admission can hold", () => {
-  function chargeError(run: () => unknown): ChargeError | undefined {
-    try {
-      run();
-    } catch (error) {
-      if (error instanceof ChargeError) return error;
-      throw error;
-    }
-    return undefined;
+function chargeError(run: () => unknown): ChargeError | undefined {
+  try {
+    run();
+  } catch (error) {
+    if (error instanceof ChargeError) return error;
+    throw error;
   }
+  return undefined;
+}
 
+describe("a fixed amount admission can hold", () => {
   it("is a positive whole number of micros", () => {
     const invalid = fc.oneof(
       fc.integer({ min: -MAX, max: 0 }),
@@ -362,6 +367,52 @@ describe("a fixed amount admission can hold", () => {
     fc.assert(
       fc.property(positive, (amount) => {
         expect(() => assertChargeable(mnt(amount), CODE)).not.toThrow();
+      })
+    );
+  });
+});
+
+describe("a fixed price's provider cost", () => {
+  it("is US dollars, whatever the deployment bills in", () => {
+    fc.assert(
+      fc.property(
+        micros,
+        fc.constantFrom(CODE, "EUR", "JPY"),
+        (amount, code) => {
+          const error = chargeError(() =>
+            assertProviderCost(money(amount, code))
+          );
+          expect(error?.code).toBe("currency_mismatch");
+          expect(error?.message).toContain("USD");
+          expect(error?.message).toContain(code);
+        }
+      )
+    );
+  });
+
+  it("is a whole number of micros, zero or more", () => {
+    const invalid = fc.oneof(
+      fc.integer({ min: -MAX, max: -1 }),
+      fc.double({ min: 0.1, max: 1_000, noInteger: true, noNaN: true }),
+      fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53)
+    );
+    fc.assert(
+      fc.property(invalid, (amount) => {
+        const error = chargeError(() =>
+          assertProviderCost({
+            amount: amount as Micros,
+            currency: currency("USD"),
+          })
+        );
+        expect(error?.code).toBe("invalid_amount");
+      })
+    );
+  });
+
+  it("passes the check whenever it is both, nothing included", () => {
+    fc.assert(
+      fc.property(micros, (amount) => {
+        expect(() => assertProviderCost(money(amount, "USD"))).not.toThrow();
       })
     );
   });

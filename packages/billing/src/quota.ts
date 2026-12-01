@@ -61,6 +61,7 @@ import { BillingNotConfiguredError } from "./plan-registry";
 import { warnDeprecated } from "./deprecation";
 import {
   assertChargeable,
+  assertProviderCost,
   decideQuota,
   type Pools,
   type Price,
@@ -187,9 +188,12 @@ function priceOf(options?: {
  * tokens count when it settles.
  */
 function providerHoldOf(price: Price, providerCost?: Money): number {
-  return "amount" in price
-    ? (providerCost?.amount ?? 0)
-    : estimateWorstCaseCost(price.modelId, price.workload).amount;
+  if (!("amount" in price)) {
+    return estimateWorstCaseCost(price.modelId, price.workload).amount;
+  }
+  if (!providerCost) return 0;
+  assertProviderCost(providerCost);
+  return providerCost.amount;
 }
 
 /** Admission's answer when the workspace could pay and the deployment cannot. */
@@ -637,6 +641,7 @@ export async function recordFixedCharge(params: {
   if (params.providerCost) {
     // A fee the provider charges per call: what it was paid, whatever
     // tokens the work also spent.
+    assertProviderCost(params.providerCost);
     providerCost = params.providerCost;
   } else if (params.model) {
     try {

@@ -194,6 +194,44 @@ describe("begin", () => {
     ).rejects.toThrow("providerCost");
   });
 
+  it("refuses a provider cost that is not US dollars, before anything is held or written", async () => {
+    const checkEntitlement = vi.fn();
+    const executions = createExecutions({ checkEntitlement });
+    // The price is in the deployment's currency; the provider's bill is not.
+    await expect(
+      executions.begin({
+        ...beginInput,
+        price: money(50_000_000, "MNT"),
+        providerCost: money(18_000_000, "MNT"),
+      })
+    ).rejects.toThrow(/providerCost is in USD/);
+    expect(checkEntitlement).not.toHaveBeenCalled();
+  });
+
+  it.each([-1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])(
+    "refuses a provider cost of %s micros",
+    async (amount) => {
+      const executions = createExecutions();
+      await expect(
+        executions.begin({
+          ...beginInput,
+          price: money(10_000, "USD"),
+          providerCost: { amount, currency: "USD" } as never,
+        })
+      ).rejects.toThrow(/whole number of micros, zero or more/);
+    }
+  );
+
+  it("accepts a provider cost of nothing: a fixed price the provider does not bill for", async () => {
+    const executions = createExecutions();
+    const run = await executions.begin({
+      ...beginInput,
+      price: money(10_000, "USD"),
+      providerCost: money(0, "USD"),
+    });
+    expect(run.allowed).toBe(true);
+  });
+
   it("refuses the run and records it when entitlement says no", async () => {
     const executions = createExecutions({
       checkEntitlement: vi.fn().mockResolvedValue({

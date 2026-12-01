@@ -35,6 +35,7 @@ import { recordExtendedHold } from "./hold";
 import type { EntitlementDecision, ExecutionPorts } from "./ports";
 import { PROVIDER_CURRENCY } from "./pricing";
 import {
+  assertProviderCost,
   refusedRun,
   type BeginExecutionInput,
   type CompleteExecutionInput,
@@ -56,6 +57,7 @@ export function createExecutions(ports: ExecutionPorts = {}) {
         "providerCost is a fixed-price run's cost; pass it with price, or neither."
       );
     }
+    if (input.providerCost) assertProviderCost(input.providerCost);
     const requestId = input.requestId ?? crypto.randomUUID();
     const id = crypto.randomUUID();
     const startedAt = new Date();

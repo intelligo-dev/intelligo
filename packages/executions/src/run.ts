@@ -6,7 +6,7 @@
 
 import type { Money } from "@intelligo-dev/core/money";
 
-import type { Workload } from "./pricing";
+import { PROVIDER_CURRENCY, type Workload } from "./pricing";
 
 /**
  * Row lifecycle. `settling` is non-terminal and deliberate: it marks
@@ -127,6 +127,26 @@ export type HoldExtension = {
   /** True when only the trial grant covers this extension. */
   usingTrialCredits?: boolean;
 };
+
+/**
+ * A fixed-price run's provider cost is what the provider was paid: US
+ * dollars, a whole number of micros, zero or more. The price beside it
+ * is in the deployment's currency, so the two are easy to write alike,
+ * and the row keeps the amount alone: one in another currency would be
+ * recorded, and held against a spend cap, as that many dollars.
+ */
+export function assertProviderCost(cost: Money): void {
+  if (cost.currency !== PROVIDER_CURRENCY) {
+    throw new Error(
+      `providerCost is in ${PROVIDER_CURRENCY}, what the provider was paid; ${cost.currency} cannot be recorded as one.`
+    );
+  }
+  if (!Number.isSafeInteger(cost.amount) || cost.amount < 0) {
+    throw new Error(
+      `providerCost is a whole number of micros, zero or more, not ${cost.amount}.`
+    );
+  }
+}
 
 /**
  * The handle of a run entitlement refused: it carries the refusal, and

@@ -194,7 +194,10 @@ moment a cap is registered count against it from then on.
 and the last days as aggregates only, so a status page can show them. A
 fixed-price run that pays a provider per call names that cost with
 `executions.begin({ price, providerCost })`; without it a fixed price is held
-at nothing against the cap and its tokens count when it settles.
+at nothing against the cap and its tokens count when it settles. The price
+is in the deployment's currency and the provider cost in US dollars, a whole
+number of micros, zero or more: anything else is refused before the run is
+held or recorded.
 
 ## Rate limits and the payment provider
 

@@ -6,6 +6,7 @@
  */
 
 import {
+  PROVIDER_CURRENCY,
   UnknownModelError,
   estimateWorstCaseCharge,
   type BillingRate,
@@ -69,6 +70,29 @@ export function assertChargeable(amount: Money, currency: string): void {
     throw new ChargeError(
       "currency_mismatch",
       `This deployment bills in ${currency}; ${amount.currency} cannot be charged.`
+    );
+  }
+}
+
+/**
+ * A fixed price's provider cost is what the provider was paid: a whole
+ * number of micros, zero or more, in US dollars, the currency every
+ * provider cost and the deployment's spend cap are kept in. The price
+ * beside it is in the deployment's currency, so the two are easy to
+ * write alike; an amount in another currency would be held and recorded
+ * as that many dollars.
+ */
+export function assertProviderCost(cost: Money): void {
+  if (!Number.isSafeInteger(cost.amount) || cost.amount < 0) {
+    throw new ChargeError(
+      "invalid_amount",
+      `A provider cost is a whole number of micros, zero or more, not ${cost.amount}.`
+    );
+  }
+  if (cost.currency !== PROVIDER_CURRENCY) {
+    throw new ChargeError(
+      "currency_mismatch",
+      `A provider cost is in ${PROVIDER_CURRENCY}; ${cost.currency} cannot be recorded as one.`
     );
   }
 }
