@@ -206,6 +206,40 @@ describe("inviteMember", () => {
     expect(mocks.orgApi["/organization/invite-member"]).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION", "already_invited"],
+    ["USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION", "already_member"],
+  ])("answers %s as %s, not as a provider failure", async (code, expected) => {
+    mocks.orgApi["/organization/invite-member"].mockRejectedValue(
+      Object.assign(new Error("refused by the organization plugin"), {
+        status: "BAD_REQUEST",
+        body: { code, message: "refused by the organization plugin" },
+      })
+    );
+    const sendInvitationEmail = vi.fn();
+    const service = createTeamService({ sendInvitationEmail });
+
+    const err = await service
+      .inviteMember({ email: "again@test.com", role: "member" })
+      .catch((e) => e);
+
+    expect(isTeamServiceError(err)).toBe(true);
+    expect(err.code).toBe(expected);
+    expect(sendInvitationEmail).not.toHaveBeenCalled();
+  });
+
+  it("still answers any other invite failure as a provider failure", async () => {
+    mocks.orgApi["/organization/invite-member"].mockRejectedValue(
+      Object.assign(new Error("upstream"), {
+        body: { code: "SOMETHING_ELSE" },
+      })
+    );
+    const err = await createTeamService()
+      .inviteMember({ email: "new@test.com", role: "member" })
+      .catch((e) => e);
+    expect(err.code).toBe("provider_error");
+  });
+
   it("refuses as rate_limited when the invitation-rate port says so", async () => {
     const checkInvitationRate = vi.fn().mockResolvedValue({ allowed: false });
     const service = createTeamService({ checkInvitationRate });

@@ -35,6 +35,8 @@ function friendlyMessage(
       limit === undefined
         ? t("errors.memberLimitReached")
         : t("errors.memberLimitReachedCount", { limit }),
+    already_invited: t("errors.alreadyInvited"),
+    already_member: t("errors.alreadyMember"),
     invitation_not_found: t("errors.invitationNotFound"),
     sole_owner: t("errors.soleOwner"),
     last_workspace: t("errors.lastWorkspace"),

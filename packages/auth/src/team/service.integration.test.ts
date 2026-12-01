@@ -143,7 +143,7 @@ d("team service — real DB integration", () => {
       expect(invitations.some((i) => i.id === invitationId)).toBe(true);
     });
 
-    it("inviteMember again for the same email is rejected (Better-Auth's own duplicate guard)", async () => {
+    it("inviteMember again for the same email is refused as already invited (Better-Auth's own duplicate guard)", async () => {
       asUser(owner.cookie);
       const err = await service()
         .inviteMember({
@@ -153,7 +153,7 @@ d("team service — real DB integration", () => {
         .catch((e) => e);
 
       expect(isTeamServiceError(err)).toBe(true);
-      expect(err.code).toBe("provider_error");
+      expect(err.code).toBe("already_invited");
     });
 
     it("getUserInvitations shows the invitation for the invited (not-yet-a-member) user", async () => {
@@ -205,6 +205,19 @@ d("team service — real DB integration", () => {
       const members = await service().listMembers();
       const matches = members.filter((m) => m.userId === member.userId);
       expect(matches).toHaveLength(1);
+    });
+
+    it("inviting someone who has joined is refused as already a member", async () => {
+      asUser(owner.cookie);
+      const err = await service()
+        .inviteMember({
+          email: `it-member-${suffix}@example.test`,
+          role: "member",
+        })
+        .catch((e) => e);
+
+      expect(isTeamServiceError(err)).toBe(true);
+      expect(err.code).toBe("already_member");
     });
 
     it("updateMemberRole promotes the member to admin (owner)", async () => {

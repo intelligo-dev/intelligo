@@ -22,9 +22,14 @@
  *   itself failed (network, upstream API error, etc.).
  * - `last_workspace` — leaving would leave the caller with no workspace,
  *   which the next page replaces with a new personal one.
+ * - `already_invited` — the address already has a pending invitation to
+ *   this workspace.
+ * - `already_member` — the address already belongs to this workspace.
  */
 export type TeamServiceErrorCode =
   | "member_limit_reached"
+  | "already_invited"
+  | "already_member"
   | "last_workspace"
   | "invitation_not_found"
   | "sole_owner"
@@ -65,4 +70,36 @@ export class TeamServiceError extends Error {
 
 export function isTeamServiceError(error: unknown): error is TeamServiceError {
   return error instanceof TeamServiceError;
+}
+
+/** Better-Auth's codes for an invitation that is refused as a duplicate. */
+const DUPLICATE_INVITE: Record<string, TeamServiceErrorCode> = {
+  USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION: "already_invited",
+  USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION: "already_member",
+};
+
+/**
+ * What a failed organization-plugin call is to the service's caller. An
+ * invite refused because the address is already invited or already a
+ * member is named so, from the code the plugin's own error carries:
+ * neither is the provider failing. Anything else is `provider_error`.
+ */
+export function orgApiError(context: string, error: unknown): TeamServiceError {
+  const code = (error as { body?: { code?: unknown } } | undefined)?.body?.code;
+  const duplicate =
+    typeof code === "string" ? DUPLICATE_INVITE[code] : undefined;
+  if (duplicate) {
+    return new TeamServiceError(
+      duplicate,
+      duplicate === "already_invited"
+        ? "This address already has a pending invitation to the workspace."
+        : "This address already belongs to the workspace.",
+      { cause: error }
+    );
+  }
+  return new TeamServiceError(
+    "provider_error",
+    `Better-Auth organization API call failed (${context})`,
+    { cause: error }
+  );
 }

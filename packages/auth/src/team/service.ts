@@ -24,7 +24,7 @@ import {
   updateRoleSchema,
   type InviteMemberInput,
 } from "./schemas";
-import { TeamServiceError, isTeamServiceError } from "./errors";
+import { TeamServiceError, isTeamServiceError, orgApiError } from "./errors";
 import type { TeamServicePorts } from "./ports";
 
 const log = createLogger("TeamService");
@@ -92,12 +92,14 @@ export function createTeamService(ports: TeamServicePorts = {}) {
       return await fn();
     } catch (error) {
       if (isTeamServiceError(error)) throw error;
-      log.error("Org API call failed", { context, error: errorMessage(error) });
-      throw new TeamServiceError(
-        "provider_error",
-        `Better-Auth organization API call failed (${context})`,
-        { cause: error }
-      );
+      const failure = orgApiError(context, error);
+      if (failure.code === "provider_error") {
+        log.error("Org API call failed", {
+          context,
+          error: errorMessage(error),
+        });
+      }
+      throw failure;
     }
   }
 
@@ -202,9 +204,9 @@ export function createTeamService(ports: TeamServicePorts = {}) {
       );
     }
 
-    // Better-Auth's own duplicate-pending-invite guard
-    // (USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION) runs inside this
-    // call and surfaces as a provider_error.
+    // Better-Auth's own guards against a second pending invitation and
+    // against inviting a member run inside this call. Neither is the
+    // provider failing: each is named, so the inviter is told which.
     const result = await callOrgApi("invite-member", () =>
       orgApi["/organization/invite-member"]({
         headers: hdrs,

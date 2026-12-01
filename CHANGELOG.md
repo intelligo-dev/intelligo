@@ -59,6 +59,7 @@ previous tag of its series.
 ### Fixed
 
 - **`intelligo sync` no longer replaces a brand's token values unseen.** The base item writes its tokens into the app's stylesheet, which no check covered, so a sync returned a branded app to the registry's grey. An install that changes a token's value now copies the app's stylesheet to `.intelligo/backup` and names the tokens.
+- **Inviting someone already invited, or already a member, says so.** The organization plugin refuses both, and the team service answered either as `provider_error`, so the form said "Something went wrong" and the inviter tried again. `TeamServiceError` gains the codes `already_invited` and `already_member`, and the `team-settings` item gains the messages `errors.alreadyInvited` and `errors.alreadyMember`. Code that switches over `TeamServiceErrorCode` exhaustively adds the two cases.
 - **A tall dialog scrolls.** `DialogContent` had no height limit, so a long body — a payment modal listing every bank — ran off the screen.
 - **The settings tabs no longer cover the page when they wrap.** `TabsList` sets its height under a variant that won over the bare `h-auto` the item passed, so on a phone the wrapped rows ran over the heading below.
 - **The onboarding wizard's completion screen has no "skip".**
