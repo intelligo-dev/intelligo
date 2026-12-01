@@ -383,6 +383,26 @@ d("deployment spend cap (integration)", () => {
     expect(after.today.amount - today).toBe(RUNS * HOLD);
   });
 
+  it("says a run's worst case is larger than the cap itself, and names no time to retry", async () => {
+    // A cap under one hold: no day ever admits this run, so "come back
+    // after midnight" would be a promise the cap cannot keep.
+    cap.registerSpendCap({ dailyUsd: (HOLD - 1) / 1e6 });
+    const refused = await reserve();
+    expect(refused).toMatchObject({
+      allowed: false,
+      code: "spend_cap_reached",
+    });
+    expect(refused.retryAt).toBeUndefined();
+    expect(refused.reason).toMatch(
+      /worst case .* larger than the .* daily cap/
+    );
+
+    cap.registerSpendCap({ totalUsd: (HOLD - 1) / 1e6 });
+    const total = await reserve();
+    expect(total.retryAt).toBeUndefined();
+    expect(total.reason).toMatch(/worst case .* larger than the .* total cap/);
+  });
+
   it("takes no part when no cap is registered", async () => {
     const decisions = await Promise.all(
       Array.from({ length: 4 }, (_, i) => reserve(workspaces[i % 2]))

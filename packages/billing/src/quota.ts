@@ -196,11 +196,38 @@ function providerHoldOf(price: Price, providerCost?: Money): number {
   return providerCost.amount;
 }
 
+/**
+ * A refused run larger than the cap itself is the operator's to fix and
+ * invisible from the outside: every run of that size is refused however
+ * little has been spent. Logged where a run is refused, not where a page
+ * asks for an estimate.
+ */
+function logOversizedHold(
+  cap: Extract<SpendCapDecision, { allowed: false }>
+): void {
+  if (!cap.holdExceedsCap) return;
+  log.error("A run larger than the spend cap was refused", {
+    scope: cap.scope,
+    ...cap.holdExceedsCap,
+  });
+}
+
 /** Admission's answer when the workspace could pay and the deployment cannot. */
 function spendCapRefusal(
   decision: QuotaCheckResult,
   cap: Extract<SpendCapDecision, { allowed: false }>
 ): QuotaAdmission {
+  if (cap.holdExceedsCap) {
+    const usd = (micros: number) => `$${(micros / 1e6).toFixed(4)}`;
+    const reason = `This run's worst case (${usd(cap.holdExceedsCap.holdMicros)}) is larger than the deployment's ${cap.scope} cap (${usd(cap.holdExceedsCap.capMicros)}): raise the cap, or lower what one run may hold (its steps, its output limit).`;
+    return {
+      ...decision,
+      allowed: false,
+      code: "spend_cap_reached",
+      reason,
+      usingTrialCredits: false,
+    };
+  }
   return {
     ...decision,
     allowed: false,
@@ -316,7 +343,10 @@ export async function reserveQuota(
       // workspace lock, the order every admission takes them in.
       const providerHold = providerHoldOf(price, options.providerCost);
       const cap = await admitUnderSpendCap(tx, providerHold);
-      if (!cap.allowed) return spendCapRefusal(decision, cap);
+      if (!cap.allowed) {
+        logOversizedHold(cap);
+        return spendCapRefusal(decision, cap);
+      }
 
       await tx.insert(creditReservations).values({
         id: crypto.randomUUID(),
@@ -427,6 +457,7 @@ export async function extendReservation(
       const providerHold = providerHoldOf(price);
       const cap = await admitUnderSpendCap(tx, providerHold, now);
       if (!cap.allowed) {
+        logOversizedHold(cap);
         const refused = spendCapRefusal(decision, cap);
         return {
           allowed: false,

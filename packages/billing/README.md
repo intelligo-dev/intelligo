@@ -179,6 +179,15 @@ totalUsd })`, called once from the composition root, bounds the deployment:
 the most its providers may be paid per UTC day and in total, across every
 workspace — a free tier, a public demo, a launch day.
 
+Size it against the hold, not the bill. What is held for a run is its worst
+case: the prompt and the model's full output limit, for every step a run that
+is not stepwise may take. A cap must be larger than the largest hold a run
+can ask for, or that run is refused on an empty day too; the refusal then
+names no time to retry and says the run is larger than the cap, and the
+error log carries both amounts. Because holds count until they settle, the
+cap also bounds how many runs can be in flight at once: the cap divided by
+one hold.
+
 While a cap is registered, admission holds each run's worst-case provider cost
 (before the margin, in USD) against it, under one deployment-wide lock taken
 after the workspace's own, and refuses the run that would cross it with the

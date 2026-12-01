@@ -119,6 +119,13 @@ export type SpendCapDecision =
       scope: "daily" | "total";
       /** When the daily cap resets; unset for the total, which does not. */
       retryAt?: Date;
+      /**
+       * Set when the run's own worst case is larger than the cap: no
+       * amount of waiting admits it, so there is no time to retry. The
+       * cap is below what one run can hold, or the run asks for more
+       * steps or output than the cap leaves room for.
+       */
+      holdExceedsCap?: { holdMicros: number; capMicros: number };
     };
 
 function decide(
@@ -128,6 +135,19 @@ function decide(
 ): SpendCapDecision {
   const caps = registered.get();
   if (!caps) return { allowed: true };
+  // A run larger than the cap is refused whatever has been spent, today
+  // and every day after: that is the cap's size against the run's, not
+  // a limit that has been reached, and it resets at no time.
+  for (const scope of ["total", "daily"] as const) {
+    const limit = caps[scope];
+    if (limit && hold > limit.amount) {
+      return {
+        allowed: false,
+        scope,
+        holdExceedsCap: { holdMicros: hold, capMicros: limit.amount },
+      };
+    }
+  }
   // A hold already admitted today counts against today; one from before
   // midnight that is still running counts too, which errs towards refusing.
   if (caps.total && spend.total + spend.held + hold > caps.total.amount) {
