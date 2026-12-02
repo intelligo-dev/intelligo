@@ -24,7 +24,11 @@ import {
   setDefaultProductSlug,
 } from "@intelligo-dev/billing/plans";
 import { setMaintenanceCadence } from "@intelligo-dev/admin";
-import { setWorkspaceCreatedHandler } from "@intelligo-dev/auth";
+import { recordSecurityEvent } from "@intelligo-dev/audit";
+import {
+  setSecurityEventHandler,
+  setWorkspaceCreatedHandler,
+} from "@intelligo-dev/auth";
 import { assertEnv } from "@intelligo-dev/core/env";
 import {
   setBackgroundTaskRunner,
@@ -126,6 +130,10 @@ function bind(): void {
 
   // What a new user's personal workspace starts with.
   setWorkspaceCreatedHandler(onWorkspaceCreated);
+
+  // Who invited, removed or promoted whom, who left, who took ownership:
+  // a workspace's own security history, in the audit trail.
+  setSecurityEventHandler(recordSecurityEvent);
 
   setDefaultProductSlug(PRODUCT_SLUG);
   registerProductPlans(PRODUCT_SLUG, REFERENCE_PLANS);

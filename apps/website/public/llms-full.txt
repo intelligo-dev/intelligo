@@ -2934,6 +2934,30 @@ reads the trail most recent first, paginated by `before`.
 exception: the `ON DELETE SET NULL` the foreign keys perform, so deleting a
 workspace does not require deleting its trail.
 
+## A workspace's own security history
+
+Who invited, removed or promoted whom, who left, who took ownership and who
+deleted the workspace: `@intelligo-dev/auth`'s team and workspace services say
+so to a port once the change is made, and `recordSecurityEvent` writes it as a
+row of that workspace's trail. A new app binds the two in its composition
+root; an existing one adds:
+
+```ts
+import { recordSecurityEvent } from "@intelligo-dev/audit";
+import { setSecurityEventHandler } from "@intelligo-dev/auth";
+
+setSecurityEventHandler(recordSecurityEvent);
+```
+
+The actions are `member.invited`, `invitation.cancelled`, `member.joined`,
+`member.removed`, `member.role_changed`, `member.left`,
+`workspace.ownership_transferred`, `workspace.updated` and
+`workspace.deleted` (`SECURITY_EVENT` in `@intelligo-dev/auth`). A row carries
+ids and roles and no email address. One made while a platform admin acted as
+the user is a `support` row with the admin's id in `metadata.impersonatedBy`.
+A failed write never fails the change it describes. A product's own services
+emit through the same port with `emitSecurityEvent`.
+
 ## Sinks
 
 ```ts

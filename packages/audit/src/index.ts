@@ -138,6 +138,48 @@ export async function recordAuditEvent(event: AuditEventInput): Promise<void> {
 }
 
 /**
+ * A security event as `@intelligo-dev/auth` emits one. Declared here by
+ * shape: neither package imports the other.
+ */
+export type SecurityEventInput = {
+  action: string;
+  workspaceId: string;
+  actorId: string;
+  impersonatedBy?: string | null;
+  resource: { kind: string; id?: string };
+  metadata?: Record<string, unknown>;
+};
+
+/**
+ * Record what a workspace's own people did to its membership and
+ * ownership, as a row of that workspace's trail. Bound from the
+ * composition root: `setSecurityEventHandler(recordSecurityEvent)`.
+ *
+ * A change made while a platform admin acted as the user is a `support`
+ * row naming the admin. A deleted workspace's row keeps no
+ * `workspaceId`, which would point at nothing; `resourceId` has it.
+ * Never throws, as `recordAuditEvent` does not.
+ */
+export async function recordSecurityEvent(
+  event: SecurityEventInput
+): Promise<void> {
+  const metadata = {
+    ...event.metadata,
+    ...(event.impersonatedBy ? { impersonatedBy: event.impersonatedBy } : {}),
+  };
+  await recordAuditEvent({
+    workspaceId:
+      event.action === "workspace.deleted" ? null : event.workspaceId,
+    actorId: event.actorId,
+    actorKind: event.impersonatedBy ? "support" : "user",
+    action: event.action,
+    resourceKind: event.resource.kind,
+    resourceId: event.resource.id ?? null,
+    ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
+  });
+}
+
+/**
  * Record an audit event, propagating failures. Use where the audit
  * trail is part of the contract (impersonation, destructive support
  * actions) and the operation must abort if it cannot be recorded.

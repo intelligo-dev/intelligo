@@ -19,6 +19,13 @@ export {
 } from "./guard-error";
 export { ensureUserWorkspace } from "./workspace-init";
 export {
+  SECURITY_EVENT,
+  emitSecurityEvent,
+  setSecurityEventHandler,
+  type SecurityEvent,
+  type SecurityEventHandler,
+} from "./security-events";
+export {
   setWorkspaceCreatedHandler,
   clearWorkspaceCreatedHandler,
   setPersonalWorkspaceName,

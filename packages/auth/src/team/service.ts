@@ -16,7 +16,11 @@ import { createLogger } from "@intelligo-dev/core/logger";
 
 import { auth } from "../server";
 import { requireAuth, requireRole, requireWorkspace } from "../helpers";
-import { parseInput, refuseWhileImpersonating } from "./own-decision";
+import {
+  parseInput,
+  refuseWhileImpersonating,
+  toForbidden,
+} from "./own-decision";
 import { orgApi, type OrgInvitation, type OrgMember } from "../org-api";
 import * as fields from "./product-fields";
 import {
@@ -24,24 +28,14 @@ import {
   updateRoleSchema,
   type InviteMemberInput,
 } from "./schemas";
+import { SECURITY_EVENT, securityEventBy as said } from "../security-events";
 import { TeamServiceError, isTeamServiceError, orgApiError } from "./errors";
+import { noticeMemberJoined } from "./join-notice";
 import type { TeamServicePorts } from "./ports";
 
 const log = createLogger("TeamService");
 
 export type { TeamServicePorts } from "./ports";
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-/** Maps requireAuth/requireWorkspace/requireRole failures to `forbidden`. */
-function toForbidden(error: unknown): TeamServiceError {
-  if (isTeamServiceError(error)) return error;
-  return new TeamServiceError("forbidden", errorMessage(error), {
-    cause: error,
-  });
-}
 
 export function createTeamService(ports: TeamServicePorts = {}) {
   async function callRequireAuth() {
@@ -161,7 +155,8 @@ export function createTeamService(ports: TeamServicePorts = {}) {
   async function inviteMember(
     input: InviteMemberInput
   ): Promise<OrgInvitation | null> {
-    const { workspace, user } = await callRequireRole(["owner", "admin"]);
+    const caller = await callRequireRole(["owner", "admin"]);
+    const { workspace, user } = caller;
     const validated = parseInput(inviteMemberSchema, input);
     const hdrs = await getRequestHeaders();
 
@@ -232,6 +227,15 @@ export function createTeamService(ports: TeamServicePorts = {}) {
     }
 
     await fields.keep(result?.id, workspace.id, validated.productFields);
+
+    // By id and role: the address invited is personal data the audit
+    // trail does not need, and the invitation row has it.
+    await said(
+      SECURITY_EVENT.memberInvited,
+      caller,
+      { kind: "invitation", ...(result?.id ? { id: result.id } : {}) },
+      { role: validated.role }
+    );
 
     return result;
   }
@@ -316,40 +320,17 @@ export function createTeamService(ports: TeamServicePorts = {}) {
     // inviter said this member is outlives the invitation.
     await fields.copy(invitationId, matched.organizationId, user.id);
 
+    await said(
+      SECURITY_EVENT.memberJoined,
+      { workspace: { id: matched.organizationId }, user },
+      { kind: "invitation", id: invitationId }
+    );
+
     // Notify the owner, fire-and-forget: acceptance has already succeeded.
     // Uses `targetOrg`, the organization just joined, rather than resolving
     // one from the session.
     if (ports.notifyMemberJoined) {
-      try {
-        const session = await auth.api.getSession({ headers: hdrs });
-        if (session?.session && targetOrg) {
-          const owner = targetOrg.members?.find(
-            (m: OrgMember) => m.role === "owner"
-          );
-          if (owner) {
-            const memberName = session.user?.name || "A new member";
-            const memberEmail = session.user?.email || "";
-            ports
-              .notifyMemberJoined({
-                workspaceId: targetOrg.id,
-                workspaceName: targetOrg.name,
-                memberName,
-                memberEmail,
-                ownerId: owner.userId,
-              })
-              .catch((err) =>
-                log.error("Failed to send join notification", {
-                  error: err,
-                })
-              );
-          }
-        }
-      } catch (notifError) {
-        log.error("Notification lookup failed", {
-          error: notifError,
-        });
-        // Acceptance still succeeds.
-      }
+      await noticeMemberJoined(ports.notifyMemberJoined, targetOrg, hdrs);
     }
   }
 
@@ -388,7 +369,7 @@ export function createTeamService(ports: TeamServicePorts = {}) {
 
   /** Cancel a pending invitation. Owner/admin only. */
   async function cancelInvitation(invitationId: string): Promise<void> {
-    await callRequireRole(["owner", "admin"]);
+    const caller = await callRequireRole(["owner", "admin"]);
     const hdrs = await getRequestHeaders();
 
     await callOrgApi("cancel-invitation", () =>
@@ -397,6 +378,10 @@ export function createTeamService(ports: TeamServicePorts = {}) {
         body: { invitationId },
       })
     );
+    await said(SECURITY_EVENT.invitationCancelled, caller, {
+      kind: "invitation",
+      id: invitationId,
+    });
   }
 
   /**
@@ -405,10 +390,8 @@ export function createTeamService(ports: TeamServicePorts = {}) {
    * owner and the last workspace in place.
    */
   async function removeMember(memberId: string): Promise<void> {
-    const { workspace, user, membership } = await callOwnDecision([
-      "owner",
-      "admin",
-    ]);
+    const caller = await callOwnDecision(["owner", "admin"]);
+    const { workspace, user, membership } = caller;
     const target = memberId.trim().toLowerCase();
     if (
       target === membership.id.toLowerCase() ||
@@ -428,6 +411,11 @@ export function createTeamService(ports: TeamServicePorts = {}) {
         body: { memberIdOrEmail: memberId, organizationId: workspace.id },
       })
     );
+    // A member named by email is recorded without it.
+    await said(SECURITY_EVENT.memberRemoved, caller, {
+      kind: "member",
+      ...(memberId.includes("@") ? {} : { id: memberId }),
+    });
   }
 
   /** Change a member's role. Owner/admin only. */
@@ -435,7 +423,8 @@ export function createTeamService(ports: TeamServicePorts = {}) {
     memberId: string;
     role: "admin" | "member";
   }): Promise<void> {
-    const { workspace } = await callOwnDecision(["owner", "admin"]);
+    const caller = await callOwnDecision(["owner", "admin"]);
+    const { workspace } = caller;
     const validated = parseInput(updateRoleSchema, input);
     const hdrs = await getRequestHeaders();
 
@@ -449,6 +438,12 @@ export function createTeamService(ports: TeamServicePorts = {}) {
         },
       })
     );
+    await said(
+      SECURITY_EVENT.memberRoleChanged,
+      caller,
+      { kind: "member", id: validated.memberId },
+      { role: validated.role }
+    );
   }
 
   /**
@@ -457,7 +452,8 @@ export function createTeamService(ports: TeamServicePorts = {}) {
    * page would create a new personal one in its place.
    */
   async function leaveWorkspace(): Promise<void> {
-    const { workspace, membership } = await callRequireWorkspace();
+    const caller = await callRequireWorkspace();
+    const { workspace, membership } = caller;
     const hdrs = await getRequestHeaders();
 
     const workspaces = await callOrgApi("list", () =>
@@ -493,6 +489,10 @@ export function createTeamService(ports: TeamServicePorts = {}) {
         body: { organizationId: workspace.id },
       })
     );
+    await said(SECURITY_EVENT.memberLeft, caller, {
+      kind: "member",
+      id: membership.id,
+    });
 
     // Switch to another workspace, if one exists.
     const orgs = await callOrgApi("list", () =>
@@ -510,7 +510,8 @@ export function createTeamService(ports: TeamServicePorts = {}) {
 
   /** Transfer workspace ownership to another member. Owner only. */
   async function transferOwnership(targetMemberId: string): Promise<void> {
-    const { workspace } = await callOwnDecision(["owner"]);
+    const caller = await callOwnDecision(["owner"]);
+    const { workspace } = caller;
     const hdrs = await getRequestHeaders();
 
     // Promotes the target to owner. If Better-Auth does not demote the
@@ -525,6 +526,10 @@ export function createTeamService(ports: TeamServicePorts = {}) {
         },
       })
     );
+    await said(SECURITY_EVENT.ownershipTransferred, caller, {
+      kind: "member",
+      id: targetMemberId,
+    });
   }
 
   /**

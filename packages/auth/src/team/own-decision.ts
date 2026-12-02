@@ -6,7 +6,17 @@
 import type { ZodType } from "zod";
 
 import { isImpersonating } from "../impersonating";
-import { TeamServiceError } from "./errors";
+import { TeamServiceError, isTeamServiceError } from "./errors";
+
+/** Maps requireAuth/requireWorkspace/requireRole failures to `forbidden`. */
+export function toForbidden(error: unknown): TeamServiceError {
+  if (isTeamServiceError(error)) return error;
+  return new TeamServiceError(
+    "forbidden",
+    error instanceof Error ? error.message : String(error),
+    { cause: error }
+  );
+}
 
 /** @throws {TeamServiceError} `invalid_input`, naming what the schema refused. */
 export function parseInput<T>(schema: ZodType<T>, input: unknown): T {

@@ -20,6 +20,7 @@ import {
   type CreateWorkspaceInput,
   type UpdateWorkspaceInput,
 } from "./schemas";
+import { emitSecurityEvent, SECURITY_EVENT } from "../security-events";
 import { WorkspaceServiceError, isWorkspaceServiceError } from "./errors";
 import {
   deleteWorkspaceWithPort,
@@ -229,7 +230,8 @@ export function createWorkspaceService(ports: WorkspaceServicePorts = {}) {
   async function updateWorkspace(
     input: UpdateWorkspaceInput
   ): Promise<WorkspaceRecord> {
-    const { workspace } = await callRequireRole(["owner", "admin"]);
+    const caller = await callRequireRole(["owner", "admin"]);
+    const { workspace } = caller;
     const validated = parseInput(updateWorkspaceSchema, input);
     const hdrs = await getRequestHeaders();
 
@@ -252,6 +254,18 @@ export function createWorkspaceService(ports: WorkspaceServicePorts = {}) {
       );
     }
 
+    await emitSecurityEvent(
+      {
+        action: SECURITY_EVENT.workspaceUpdated,
+        workspaceId: workspace.id,
+        actorId: caller.user.id,
+        resource: { kind: "workspace", id: workspace.id },
+        // Which fields, not their values.
+        metadata: { changed: Object.keys(updateData) },
+      },
+      caller.session
+    );
+
     return result;
   }
 
@@ -262,7 +276,7 @@ export function createWorkspaceService(ports: WorkspaceServicePorts = {}) {
    * one. Switches the caller to another workspace afterward.
    */
   async function deleteWorkspace(): Promise<void> {
-    const { workspace, session } = await callRequireRole(["owner"]);
+    const { workspace, session, user } = await callRequireRole(["owner"]);
     // Deleting a workspace is its owner's decision alone: a platform
     // admin acting as the owner may look and act, not end it.
     if (isImpersonating(session ?? {})) {
@@ -307,6 +321,18 @@ export function createWorkspaceService(ports: WorkspaceServicePorts = {}) {
         { cause: error }
       );
     }
+
+    // The workspace is gone: a handler that stores rows keyed to it
+    // records this one without that key, by `resource.id`.
+    await emitSecurityEvent(
+      {
+        action: SECURITY_EVENT.workspaceDeleted,
+        workspaceId: workspace.id,
+        actorId: user.id,
+        resource: { kind: "workspace", id: workspace.id },
+      },
+      session
+    );
 
     const orgs = await callOrgApi("list", () =>
       orgApi["/organization/list"]({ headers: hdrs })
