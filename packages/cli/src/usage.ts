@@ -13,6 +13,7 @@ export function usage(): string {
     "                    with DATABASE_URL, the database's (--offline skips it;",
     "                    --json for CI)",
     "  migrate           Apply the framework's migration chain to DATABASE_URL",
+    "                    (--json: one object, `action` apply | noop | refuse)",
     "  migrate --check   Compare the framework's and the app's migrations to a database",
     "                    (--json: one object whose `state` is up_to_date | pending |",
     "                    fresh | ahead | unmanaged | legacy)",

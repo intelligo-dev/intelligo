@@ -45,6 +45,7 @@ import {
 import {
   SCHEMA_PROBE_SQL,
   applyExitCode,
+  formatApplyJson,
   formatApplyResult,
   migrateDatabase,
 } from "./commands/migrate.js";
@@ -156,7 +157,7 @@ async function runMigrate(
     // chosen by content hash — what `migrate --check` compares — and
     // recorded in drizzle's own table.
     const result = await migrateDatabase(client, migrationsDir);
-    console.log(formatApplyResult(result));
+    console.log(json ? formatApplyJson(result) : formatApplyResult(result));
     return applyExitCode(result);
   } finally {
     await client.end();
@@ -456,7 +457,7 @@ async function main(): Promise<number> {
         console.error(
           `intelligo migrate: unknown argument ${unknown.join(" ")}. ` +
             "Use `intelligo migrate` to apply, `--check` to only report, " +
-            "and `--json` with `--check` for a machine-readable answer."
+            "and `--json` with either for a machine-readable answer."
         );
         return 2;
       }
