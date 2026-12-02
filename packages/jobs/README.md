@@ -54,6 +54,29 @@ const result = await drain(
 // { claimed, succeeded, failed, unhandled, deferred }
 ```
 
+The options:
+
+| Option             | What it sets                                                                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `limit`            | The most jobs one drain claims. Default 10                                                                                                             |
+| `deadlineMs`       | Stop claiming this long after the drain began, so a run fits its route's time limit                                                                    |
+| `untilEmpty`       | Keep claiming past `limit` until nothing is due. Bound it with `deadlineMs`                                                                            |
+| `concurrency`      | How many jobs run at once. Default 1; each is still claimed alone, as its worker becomes free                                                          |
+| `abandonedAfterMs` | How long a `running` job is left to its worker before another may claim it. Default thirty minutes; every worker draining one queue should agree on it |
+
+A handler's second argument is an `AbortSignal` that aborts once the job has
+run for `abandonedAfterMs`: from then on another worker may claim it, so a
+handler that can stop should.
+
+```ts
+"export.build": async (job, signal) => {
+  for (const chunk of chunksOf(job.payload)) {
+    if (signal.aborted) throw new Error("out of time; the next attempt resumes");
+    await writeChunk(chunk);
+  }
+},
+```
+
 ### Drain on a schedule
 
 The framework runs no worker. The maintenance route that
@@ -84,7 +107,7 @@ export async function GET(request: Request) {
   if (!authorized(request)) return new Response(null, { status: 403 });
   composeIntelligo();
   return Response.json(
-    await drain(handlers, { limit: 25, deadlineMs: 45_000 })
+    await drain(handlers, { untilEmpty: true, deadlineMs: 45_000 })
   );
 }
 ```

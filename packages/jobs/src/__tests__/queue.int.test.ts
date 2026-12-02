@@ -146,6 +146,35 @@ d("job queue (integration)", () => {
     await client.query(`DELETE FROM jobs WHERE id = ANY($1)`, [ids]);
   });
 
+  it("runs each job once when several workers and two drains take from the queue together", async () => {
+    const ids: string[] = [];
+    for (let index = 0; index < 12; index++) {
+      ids.push(await enqueue({ kind: `${kind}.together` }));
+    }
+    const ran: string[] = [];
+    const handlers = {
+      [`${kind}.together`]: async (job: Job) => {
+        ran.push(job.id);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      },
+    };
+
+    const results = await Promise.all([
+      drain(handlers, { concurrency: 3, untilEmpty: true }),
+      drain(handlers, { concurrency: 3, untilEmpty: true }),
+    ]);
+
+    expect([...ran].sort()).toEqual([...ids].sort());
+    expect(results[0]!.succeeded + results[1]!.succeeded).toBe(12);
+    const { rows } = await client.query<{ status: string; attempts: number }>(
+      `SELECT status, attempts FROM jobs WHERE id = ANY($1)`,
+      [ids]
+    );
+    expect(
+      rows.every((row) => row.status === "succeeded" && row.attempts === 1)
+    ).toBe(true);
+  });
+
   it("runs every due job up to its limit, each claimed as the one before it ends", async () => {
     const ids: string[] = [];
     for (let index = 0; index < 4; index++) {

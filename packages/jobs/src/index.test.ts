@@ -140,6 +140,8 @@ function updateResult(cond: Cond) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // A test that stops before the queue is empty leaves claims queued.
+  mocks.claimed.mockReset();
   mocks.insert.mockReturnValue({ values: mocks.insertValues });
   mocks.insertValues.mockResolvedValue(undefined);
   mocks.update.mockReturnValue({ set: mocks.updateSet });
@@ -305,6 +307,102 @@ describe("drain", () => {
     expect(mocks.claimed).not.toHaveBeenCalled();
     expect(handler).not.toHaveBeenCalled();
     expect(result).toMatchObject({ claimed: 0, deferred: 0 });
+  });
+
+  it("runs past its limit until the queue is empty when asked to", async () => {
+    claimable(
+      ...Array.from({ length: 14 }, (_, index) => job({ id: `j-${index}` }))
+    );
+    const handler = vi.fn().mockResolvedValue(undefined);
+
+    const result = await drain(
+      { "credits.cleanup": handler },
+      { untilEmpty: true }
+    );
+
+    expect(handler).toHaveBeenCalledTimes(14);
+    expect(result).toMatchObject({ claimed: 14, succeeded: 14 });
+  });
+
+  it("runs as many jobs at once as its concurrency, each still claimed alone", async () => {
+    claimable(
+      ...Array.from({ length: 6 }, (_, index) => job({ id: `j-${index}` }))
+    );
+    let running = 0;
+    let most = 0;
+    const handler = vi.fn(async () => {
+      running += 1;
+      most = Math.max(most, running);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      running -= 1;
+    });
+
+    const result = await drain(
+      { "credits.cleanup": handler },
+      { concurrency: 3 }
+    );
+
+    expect(most).toBe(3);
+    expect(handler).toHaveBeenCalledTimes(6);
+    expect(result).toMatchObject({ claimed: 6, succeeded: 6, failed: 0 });
+  });
+
+  it("holds concurrent workers to one limit between them", async () => {
+    claimable(
+      ...Array.from({ length: 9 }, (_, index) => job({ id: `j-${index}` }))
+    );
+    const handler = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2));
+    });
+
+    const result = await drain(
+      { "credits.cleanup": handler },
+      { concurrency: 4, limit: 5 }
+    );
+
+    expect(handler).toHaveBeenCalledTimes(5);
+    expect(result.claimed).toBe(5);
+  });
+
+  it("hands the handler a signal, and aborts it when the job is taken for abandoned", async () => {
+    claimable(job());
+    const seen: boolean[] = [];
+
+    const result = await drain(
+      {
+        "credits.cleanup": async (_job, signal) => {
+          seen.push(signal.aborted);
+          // A handler that would run on: it stops when told the job is
+          // no longer its worker's.
+          await new Promise<void>((resolve) =>
+            signal.addEventListener("abort", () => resolve())
+          );
+          seen.push(signal.aborted);
+          throw new Error("stopped: out of time");
+        },
+      },
+      { abandonedAfterMs: 20 }
+    );
+
+    expect(seen).toEqual([false, true]);
+    expect(result.failed).toBe(1);
+  });
+
+  it("leaves the signal alone for a handler that ends in time", async () => {
+    claimable(job());
+    let kept: AbortSignal | undefined;
+
+    await drain(
+      {
+        "credits.cleanup": async (_job, signal) => {
+          kept = signal;
+        },
+      },
+      { abandonedAfterMs: 20 }
+    );
+    await new Promise((resolve) => setTimeout(resolve, 40));
+
+    expect(kept?.aborted).toBe(false);
   });
 
   it("writes the outcome only over the start its own claim stamped", async () => {

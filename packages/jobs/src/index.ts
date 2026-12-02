@@ -31,7 +31,35 @@ export type EnqueueInput = {
   maxAttempts?: number;
 };
 
-export type JobHandler = (job: Job) => Promise<void>;
+/**
+ * Runs one job. `signal` aborts when the job has run for as long as the
+ * queue waits before taking a `running` job for abandoned: from then on
+ * another worker may claim it, so a handler that can stop should.
+ */
+export type JobHandler = (job: Job, signal: AbortSignal) => Promise<void>;
+
+export type DrainOptions = {
+  /** The most jobs one drain claims. Default 10. */
+  limit?: number;
+  /** Stop claiming this long after the drain began, to fit a route's time limit. */
+  deadlineMs?: number;
+  /**
+   * Keep claiming past `limit` until nothing is due. Bound it with
+   * `deadlineMs`: a queue that fills as fast as it drains never empties.
+   */
+  untilEmpty?: boolean;
+  /**
+   * How many jobs run at once. Default 1. Each is still claimed alone,
+   * as its worker becomes free.
+   */
+  concurrency?: number;
+  /**
+   * How long a `running` job is left to its worker before another may
+   * claim it, and when a handler's `signal` aborts. Default thirty
+   * minutes; every worker draining one queue should agree on it.
+   */
+  abandonedAfterMs?: number;
+};
 
 export type JobQueue = {
   enqueue(input: EnqueueInput): Promise<string>;
@@ -80,10 +108,10 @@ export async function enqueue(input: EnqueueInput): Promise<string> {
  * claims the row again writes a different one.
  */
 /** A `running` row whose worker stopped: started too long ago to still be held. */
-function abandonedAt(now: Date) {
+function abandonedAt(now: Date, afterMs: number) {
   return and(
     eq(jobs.status, "running"),
-    lt(jobs.startedAt, new Date(now.getTime() - ABANDONED_AFTER_MS))
+    lt(jobs.startedAt, new Date(now.getTime() - afterMs))
   );
 }
 
@@ -92,7 +120,7 @@ function abandonedAt(now: Date) {
  * killing the worker — fails here instead of being run again. Once per
  * drain, before it claims anything.
  */
-async function failExhausted(): Promise<void> {
+async function failExhausted(abandonedAfterMs: number): Promise<void> {
   const now = new Date();
   await db
     .update(jobs)
@@ -101,12 +129,20 @@ async function failExhausted(): Promise<void> {
       finishedAt: now,
       lastError: "The worker stopped while the handler ran.",
     })
-    .where(and(abandonedAt(now), gte(jobs.attempts, jobs.maxAttempts)));
+    .where(
+      and(
+        abandonedAt(now, abandonedAfterMs),
+        gte(jobs.attempts, jobs.maxAttempts)
+      )
+    );
 }
 
-async function claim(limit: number): Promise<{ claimed: Job[]; at: Date }> {
+async function claim(
+  limit: number,
+  abandonedAfterMs: number
+): Promise<{ claimed: Job[]; at: Date }> {
   const now = new Date();
-  const abandoned = abandonedAt(now);
+  const abandoned = abandonedAt(now, abandonedAfterMs);
   const due = db
     .select({ id: jobs.id })
     .from(jobs)
@@ -127,7 +163,12 @@ async function claim(limit: number): Promise<{ claimed: Job[]; at: Date }> {
       attempts: sql`${jobs.attempts} + 1`,
       startedAt: now,
     })
-    .where(inArray(jobs.id, due))
+    // `= ANY(ARRAY(…))`, not `IN (…)`: an array from a subquery is
+    // worked out once, before the update runs. Under `IN` the planner
+    // may run the subquery again for each row it tests, and a subquery
+    // that skips locked rows then hands back a different row each time:
+    // a claim of one took every due job.
+    .where(sql`${jobs.id} = ANY(ARRAY(${due}))`)
     .returning();
   return { claimed, at: now };
 }
@@ -183,13 +224,17 @@ async function writeOutcome(
  */
 export async function drain(
   handlers: Record<string, JobHandler>,
-  options: { limit?: number; deadlineMs?: number } = {}
+  options: DrainOptions = {}
 ): Promise<DrainResult> {
   const deadline =
     options.deadlineMs === undefined
       ? Number.POSITIVE_INFINITY
       : Date.now() + options.deadlineMs;
-  const limit = options.limit ?? 10;
+  const limit = options.untilEmpty
+    ? Number.POSITIVE_INFINITY
+    : (options.limit ?? 10);
+  const abandonedAfterMs = options.abandonedAfterMs ?? ABANDONED_AFTER_MS;
+  const workers = Math.max(1, Math.floor(options.concurrency ?? 1));
   const result: DrainResult = {
     claimed: 0,
     succeeded: 0,
@@ -198,24 +243,35 @@ export async function drain(
     deferred: 0,
   };
 
-  await failExhausted();
-  while (result.claimed < limit && Date.now() < deadline) {
-    const { claimed, at } = await claim(1);
-    const job = claimed[0];
-    if (!job) break;
-    result.claimed += 1;
-    try {
-      await runClaimed(job, at, handlers, result);
-    } catch (error) {
-      // A bookkeeping write failed; the job stays `running` and is
-      // claimed again once abandoned. The next job still runs.
-      log.error("Job bookkeeping failed", {
-        jobId: job.id,
-        kind: job.kind,
-        error,
-      });
+  await failExhausted(abandonedAfterMs);
+
+  // Claims the workers have taken or are taking, so that together they
+  // stay within the one limit.
+  let taken = 0;
+  const work = async (): Promise<void> => {
+    while (taken < limit && Date.now() < deadline) {
+      taken += 1;
+      const { claimed, at } = await claim(1, abandonedAfterMs);
+      const job = claimed[0];
+      if (!job) {
+        taken -= 1;
+        return;
+      }
+      result.claimed += 1;
+      try {
+        await runClaimed(job, at, handlers, result, abandonedAfterMs);
+      } catch (error) {
+        // A bookkeeping write failed; the job stays `running` and is
+        // claimed again once abandoned. The next job still runs.
+        log.error("Job bookkeeping failed", {
+          jobId: job.id,
+          kind: job.kind,
+          error,
+        });
+      }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: workers }, work));
 
   return result;
 }
@@ -224,7 +280,8 @@ async function runClaimed(
   job: Job,
   claimedAt: Date,
   handlers: Record<string, JobHandler>,
-  result: DrainResult
+  result: DrainResult,
+  abandonedAfterMs: number
 ): Promise<void> {
   const handler = handlers[job.kind];
 
@@ -250,11 +307,17 @@ async function runClaimed(
   // at once: the clock that decides a job was abandoned starts with it.
   const startedAt = claimedAt;
 
+  // Past this the job may be claimed by another worker; the handler is
+  // told, and what it does then is its own to decide.
+  const abandoned = new AbortController();
+  const timer = setTimeout(() => abandoned.abort(), abandonedAfterMs);
   let failure: string | undefined;
   try {
-    await handler(job);
+    await handler(job, abandoned.signal);
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error);
+  } finally {
+    clearTimeout(timer);
   }
 
   if (failure === undefined) {
