@@ -22,7 +22,9 @@ describe("isLockTimeout", () => {
   it("knows Postgres' lock_not_available, bare or wrapped by the driver", () => {
     expect(isLockTimeout(lockTimeout())).toBe(true);
     expect(
-      isLockTimeout(new Error("Failed query", { cause: lockTimeout() }))
+      isLockTimeout(
+        Object.assign(new Error("Failed query"), { cause: lockTimeout() })
+      )
     ).toBe(true);
   });
 
