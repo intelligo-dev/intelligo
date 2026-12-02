@@ -64,13 +64,14 @@ import { personalWorkspaceName, workspaceCreated } from "./workspace-bootstrap";
 import { workspaceCeilingReached } from "./workspace-ceiling";
 import { countOwnedWorkspaces } from "./workspace/ownership";
 import { runInBackground } from "@intelligo-dev/core/request-context";
+import { appUrl } from "@intelligo-dev/core/env";
 
 /**
  * The origin this app is served from. `NEXT_PUBLIC_APP_URL` is required, but
  * auth is configured at module load, before any composition root asserts it,
  * and the absolute links in email still need a concrete host.
  */
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:4000";
+const APP_URL = appUrl();
 
 /**
  * Origins the CSRF check accepts. The fallback above must NOT apply here:

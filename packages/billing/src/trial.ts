@@ -13,6 +13,7 @@ import {
 import { eq, and, gt, gte, isNotNull, lt, notExists } from "drizzle-orm";
 import type { TrialCredit } from "@intelligo-dev/core/db/schema";
 import { sendTrialExpiryEmail } from "@intelligo-dev/core/email";
+import { appUrl } from "@intelligo-dev/core/env";
 import { getBillingSettings } from "./billing-settings";
 import {
   getWorkspaceSubscription,
@@ -367,7 +368,7 @@ async function sendTrialReminders(
             day: "numeric",
           });
 
-          const upgradeUrl = `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/settings/billing`;
+          const upgradeUrl = appUrl("/settings/billing");
 
           const email = await sendTrialExpiryEmail({
             to: owner.email,
@@ -485,7 +486,7 @@ export async function processTrialExpirations(
           day: "numeric",
         });
 
-        const upgradeUrl = `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/settings/billing`;
+        const upgradeUrl = appUrl("/settings/billing");
 
         await sendTrialExpiryEmail({
           to: owner.email,

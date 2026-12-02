@@ -243,6 +243,25 @@ const ENV_VARS: EnvVar[] = [
   },
 ];
 
+/** Where an app is served when `NEXT_PUBLIC_APP_URL` is unset: `next dev`. */
+const LOCAL_APP_URL = "http://localhost:3000";
+
+/**
+ * The origin this app is served from, with `path` after it when given:
+ * what every absolute link the framework writes is built from (an
+ * email's button, a notification's action, auth's own base URL).
+ *
+ * `NEXT_PUBLIC_APP_URL` without its trailing slash. The variable is
+ * required and `assertEnv` says so, but a link is sometimes written
+ * before any composition root has asserted anything; then it is the one
+ * address a new app is served from in development. Read on each call.
+ */
+export function appUrl(path = ""): string {
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  const origin = (configured || LOCAL_APP_URL).replace(/\/+$/, "");
+  return `${origin}${path}`;
+}
+
 export function validateEnv(options: { extra?: readonly EnvVar[] } = {}): {
   valid: boolean;
   errors: string[];
@@ -312,12 +331,28 @@ export function validateEnv(options: { extra?: readonly EnvVar[] } = {}): {
     );
   }
 
+  // The database client reads both of these by itself: a pool size it
+  // cannot use is ignored without a word, and a driver it does not know
+  // throws at the first query, long after startup.
+  const poolMax = process.env.DATABASE_POOL_MAX?.trim();
+  if (poolMax && !(Number.isInteger(Number(poolMax)) && Number(poolMax) > 0)) {
+    warnings.push(
+      `DATABASE_POOL_MAX is "${poolMax}", not a whole number above zero — it is ignored and the pool holds 10 connections`
+    );
+  }
+  const driver = process.env.INTELLIGO_DB_DRIVER?.trim();
+  if (driver && driver !== "pg" && driver !== "neon-serverless") {
+    errors.push(
+      `INTELLIGO_DB_DRIVER must be "pg" or "neon-serverless", got "${driver}" — unset it to choose by the database's host`
+    );
+  }
+
   // Production safety checks
   if (process.env.NODE_ENV === "production") {
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
-    if (appUrl && !appUrl.startsWith("https://")) {
+    const configuredUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+    if (configuredUrl && !configuredUrl.startsWith("https://")) {
       warnings.push(
-        `NEXT_PUBLIC_APP_URL is ${appUrl}, not an https URL — auth callbacks, email links and secure cookies are built from it`
+        `NEXT_PUBLIC_APP_URL is ${configuredUrl}, not an https URL — auth callbacks, email links and secure cookies are built from it`
       );
     }
     // Without a provider, sign-up skips email verification and an

@@ -34,7 +34,7 @@ d("auth rate limits over HTTP (integration)", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.resetModules();
     const { auth } = await import("./server");
-    const origin = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:4000";
+    const origin = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
     const ip = freshAddress();
     const signIn = () =>
       auth.handler(

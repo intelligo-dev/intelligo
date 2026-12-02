@@ -6,6 +6,7 @@
  */
 
 import { sendSubscriptionConfirmedEmail } from "@intelligo-dev/core/email";
+import { appUrl } from "@intelligo-dev/core/env";
 import { triggerPaymentFailedNotification } from "@intelligo-dev/core/notifications";
 
 /**
@@ -20,9 +21,7 @@ export async function handleSubscriptionConfirmedEmail(params: {
   amount: string;
   dashboardUrl?: string;
 }): Promise<void> {
-  const dashboardUrl =
-    params.dashboardUrl ||
-    `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/dashboard`;
+  const dashboardUrl = params.dashboardUrl || appUrl("/dashboard");
 
   await sendSubscriptionConfirmedEmail({
     to: params.userEmail,

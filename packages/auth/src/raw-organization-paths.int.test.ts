@@ -18,7 +18,7 @@ const d = process.env.TEST_PG_URL ? describe : describe.skip;
 d("organization endpoints over HTTP (integration)", () => {
   const post = async (path: string) => {
     const { auth } = await import("./server");
-    const origin = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:4000";
+    const origin = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
     return auth.handler(
       new Request(`${origin}/api/auth${path}`, {
         method: "POST",
