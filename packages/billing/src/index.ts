@@ -75,6 +75,7 @@ export type { GrantPlanInput, GrantPlanResult } from "./plan-grant";
 export {
   checkQuota,
   estimateQuota,
+  estimateQuotaForModels,
   reserveQuota,
   extendReservation,
   recordTokenUsage,

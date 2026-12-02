@@ -9,6 +9,7 @@ import { getChatQuotaState, getChatQuotaStates } from "./quota";
 const mocks = vi.hoisted(() => ({
   requireWorkspace: vi.fn(),
   estimateQuota: vi.fn(),
+  estimateQuotaForModels: vi.fn(),
   logError: vi.fn(),
   logWarn: vi.fn(),
 }));
@@ -18,6 +19,7 @@ vi.mock("@intelligo-dev/auth", () => ({
 }));
 vi.mock("@intelligo-dev/billing", () => ({
   estimateQuota: mocks.estimateQuota,
+  estimateQuotaForModels: mocks.estimateQuotaForModels,
 }));
 vi.mock("@intelligo-dev/core/logger", () => ({
   createLogger: () => ({
@@ -96,19 +98,55 @@ describe("getChatQuotaState", () => {
 });
 
 describe("getChatQuotaStates", () => {
-  it("reads one estimate per distinct model, keyed by id", async () => {
-    mocks.estimateQuota.mockImplementation(
-      async (_workspaceId: string, { modelId }: { modelId: string }) =>
-        allowed(modelId === "dear" ? 672_000 : 100_000)
-    );
+  it("asks once for every distinct model, and keys the answers by id", async () => {
+    mocks.estimateQuotaForModels.mockResolvedValue({
+      cheap: allowed(100_000),
+      dear: allowed(672_000),
+    });
     const states = await getChatQuotaStates({
       modelIds: ["cheap", "dear", "cheap"],
       upgradeHref: "/pricing",
     });
     expect(mocks.requireWorkspace).toHaveBeenCalledTimes(1);
-    expect(mocks.estimateQuota).toHaveBeenCalledTimes(2);
+    // One read of the balances for the whole picker, not one per model.
+    expect(mocks.estimateQuotaForModels).toHaveBeenCalledTimes(1);
+    expect(mocks.estimateQuotaForModels).toHaveBeenCalledWith("ws-1", [
+      "cheap",
+      "dear",
+    ]);
+    expect(mocks.estimateQuota).not.toHaveBeenCalled();
     expect(states.cheap?.estimated).toBe(100_000);
     expect(states.dear?.estimated).toBe(672_000);
+    expect(states.dear?.upgradeHref).toBe("/pricing");
+  });
+
+  it("does not look for the workspace when it is handed one", async () => {
+    mocks.estimateQuotaForModels.mockResolvedValue({ m: allowed(1) });
+    await getChatQuotaStates({
+      modelIds: ["m"],
+      upgradeHref: "/pricing",
+      workspaceId: "ws-9",
+    });
+    expect(mocks.requireWorkspace).not.toHaveBeenCalled();
+    expect(mocks.estimateQuotaForModels).toHaveBeenCalledWith("ws-9", ["m"]);
+  });
+
+  it("logs a model with no registered price, once, for the operator", async () => {
+    mocks.estimateQuotaForModels.mockResolvedValue({
+      ok: allowed(1),
+      unpriced: {
+        ...allowed(0),
+        allowed: false,
+        code: "unknown_model",
+        reason: "No price is registered for unpriced.",
+      },
+    });
+    const states = await getChatQuotaStates({
+      modelIds: ["ok", "unpriced"],
+      upgradeHref: "/pricing",
+    });
+    expect(states.unpriced?.code).toBe("unknown_model");
+    expect(mocks.logError).toHaveBeenCalledTimes(1);
   });
 
   it("reads nothing for an empty list", async () => {
@@ -116,21 +154,17 @@ describe("getChatQuotaStates", () => {
       await getChatQuotaStates({ modelIds: [], upgradeHref: "/pricing" })
     ).toEqual({});
     expect(mocks.requireWorkspace).not.toHaveBeenCalled();
-    expect(mocks.estimateQuota).not.toHaveBeenCalled();
+    expect(mocks.estimateQuotaForModels).not.toHaveBeenCalled();
   });
 
-  it("leaves out a model whose read failed and keeps the rest", async () => {
-    mocks.estimateQuota.mockImplementation(
-      async (_workspaceId: string, { modelId }: { modelId: string }) => {
-        if (modelId === "broken") throw new Error("db down");
-        return allowed(100_000);
-      }
-    );
+  it("answers empty, and says so in the log, when the read fails", async () => {
+    mocks.estimateQuotaForModels.mockRejectedValue(new Error("db down"));
     const states = await getChatQuotaStates({
-      modelIds: ["ok", "broken"],
+      modelIds: ["ok", "other"],
       upgradeHref: "/pricing",
     });
-    expect(Object.keys(states)).toEqual(["ok"]);
+    expect(states).toEqual({});
+    expect(mocks.logWarn).toHaveBeenCalled();
   });
 
   it("answers empty when there is no workspace to read", async () => {

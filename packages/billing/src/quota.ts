@@ -30,6 +30,7 @@ import {
   admitUnderSpendCap,
   estimateUnderSpendCap,
   recordDeploymentSpend,
+  spendCapEstimator,
   type SpendCapDecision,
 } from "./spend-cap";
 import {
@@ -263,6 +264,44 @@ export async function estimateQuota(
     return cap.allowed ? decision : spendCapRefusal(decision, cap);
   } catch (error) {
     if (error instanceof BillingNotConfiguredError) return notConfigured();
+    throw error;
+  }
+}
+
+/**
+ * `estimateQuota` for each of several models, keyed by model id, from
+ * one read of the workspace's balances and one of the deployment's
+ * spend: what a page asks when its picker offers a list. A model with
+ * no registered price is refused in its own entry (`unknown_model`) and
+ * fails no other. As much an estimate as `estimateQuota` is.
+ */
+export async function estimateQuotaForModels(
+  workspaceId: string,
+  modelIds: readonly string[]
+): Promise<Record<string, QuotaEstimate>> {
+  const ids = [...new Set(modelIds)];
+  if (ids.length === 0) return {};
+  try {
+    const [pools, underCap] = await Promise.all([
+      readPools(workspaceId),
+      spendCapEstimator(),
+    ]);
+    return Object.fromEntries(
+      ids.map((modelId) => {
+        const price = priceOf({ modelId });
+        const decision = decideQuota(pools, price, 0);
+        if (!decision.allowed) return [modelId, decision];
+        const cap = underCap(providerHoldOf(price));
+        return [
+          modelId,
+          cap.allowed ? decision : spendCapRefusal(decision, cap),
+        ];
+      })
+    );
+  } catch (error) {
+    if (error instanceof BillingNotConfiguredError) {
+      return Object.fromEntries(ids.map((id) => [id, notConfigured()]));
+    }
     throw error;
   }
 }

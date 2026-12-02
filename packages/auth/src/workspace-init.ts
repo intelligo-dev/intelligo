@@ -39,13 +39,15 @@ export async function ensureUserWorkspace(
     onWorkspaceCreated?: WorkspaceCreatedHandler;
   }
 ): Promise<string> {
-  log.info("Starting workspace check", { email: user.email });
+  // Runs on every render of the shell: not worth a line each time, and
+  // never one that carries an address.
+  log.debug("Starting workspace check", { userId: user.id });
 
   const orgs = await auth.api.listOrganizations({
     headers,
   });
 
-  log.info("Found organizations", { count: orgs?.length ?? 0 });
+  log.debug("Found organizations", { count: orgs?.length ?? 0 });
 
   if (orgs && orgs.length > 0 && orgs[0]) {
     // Keep a workspace the user switched to while they are still a
