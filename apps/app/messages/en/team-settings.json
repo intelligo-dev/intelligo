@@ -37,6 +37,7 @@
       "trigger": "Remove",
       "title": "Remove member",
       "description": "Are you sure you want to remove {name} from the workspace? They will lose access to everything in it.",
+      "cancel": "Cancel",
       "confirm": "Remove",
       "confirmPending": "Removing…"
     },

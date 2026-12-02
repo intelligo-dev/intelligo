@@ -45,15 +45,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 
 /**
  * `getFullOrganization()` returns a richer member record than the
@@ -97,6 +88,14 @@ export function MemberList({
     name: string;
   } | null>(null);
   const [transferOpen, setTransferOpen] = useState(false);
+  // The same for a removal: who, and whether the question is on screen.
+  const [removeTarget, setRemoveTarget] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const isRemoving =
+    isPending && removeTarget !== null && busyId === removeTarget.id;
   const isTransferring =
     isPending && transferTarget !== null && busyId === transferTarget.id;
 
@@ -116,14 +115,18 @@ export function MemberList({
     });
   }
 
-  function handleRemove(memberId: string, name: string) {
-    setBusyId(memberId);
+  function handleRemove() {
+    if (!removeTarget) return;
+    const { id, name } = removeTarget;
+    setBusyId(id);
     startTransition(async () => {
-      const result = await removeMember(memberId);
+      const result = await removeMember(id);
       if (!result.success) {
+        // Left open: the reason is on screen and the choice still is.
         toast.error(result.error);
       } else {
         toast.success(t("memberList.memberRemoved", { name }));
+        setRemoveOpen(false);
       }
       setBusyId(null);
     });
@@ -253,44 +256,17 @@ export function MemberList({
                           </Button>
                         )}
                         {!isCurrentUser && !isOwner && (
-                          <Dialog>
-                            <DialogTrigger
-                              render={
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  disabled={isBusy}
-                                />
-                              }
-                            >
-                              {t("memberList.removeDialog.trigger")}
-                            </DialogTrigger>
-                            <DialogContent>
-                              <DialogHeader>
-                                <DialogTitle>
-                                  {t("memberList.removeDialog.title")}
-                                </DialogTitle>
-                                <DialogDescription>
-                                  {t("memberList.removeDialog.description", {
-                                    name,
-                                  })}
-                                </DialogDescription>
-                              </DialogHeader>
-                              <DialogFooter>
-                                <Button
-                                  variant="destructive"
-                                  onClick={() => handleRemove(memberId, name)}
-                                  disabled={isBusy}
-                                >
-                                  {isBusy
-                                    ? t(
-                                        "memberList.removeDialog.confirmPending"
-                                      )
-                                    : t("memberList.removeDialog.confirm")}
-                                </Button>
-                              </DialogFooter>
-                            </DialogContent>
-                          </Dialog>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={isBusy}
+                            onClick={() => {
+                              setRemoveTarget({ id: memberId, name });
+                              setRemoveOpen(true);
+                            }}
+                          >
+                            {t("memberList.removeDialog.trigger")}
+                          </Button>
                         )}
                       </TableCell>
                     )}
@@ -301,6 +277,42 @@ export function MemberList({
           </Table>
         </div>
       )}
+
+      {/* Open until the member is gone; a refusal leaves it for another try. */}
+      <AlertDialog
+        open={removeOpen}
+        onOpenChange={(next) => {
+          if (!isRemoving) setRemoveOpen(next);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("memberList.removeDialog.title")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("memberList.removeDialog.description", {
+                name: removeTarget?.name ?? "",
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isRemoving}>
+              {t("memberList.removeDialog.cancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={handleRemove}
+              disabled={isRemoving}
+              aria-busy={isRemoving}
+            >
+              {isRemoving
+                ? t("memberList.removeDialog.confirmPending")
+                : t("memberList.removeDialog.confirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* A request in flight keeps the dialog open until it settles. */}
       <AlertDialog
