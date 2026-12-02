@@ -26,12 +26,14 @@ import {
   getAuthSession,
   getPendingDeletion,
   getWorkspaceContextById,
+  isImpersonating,
 } from "@intelligo-dev/auth";
 import { requestedPath, withNext } from "@intelligo-dev/auth/edge";
 import { db } from "@intelligo-dev/core/db";
 import { users } from "@intelligo-dev/core/db/schema";
 
 import { AppSidebar } from "@/components/shell/app-sidebar";
+import { ImpersonationBanner } from "@/components/shell/impersonation-banner";
 import { PageTransition } from "@/components/shell/page-transition";
 import { ShellHeader } from "@/components/shell/shell-header";
 import { TimeZoneCookie } from "@/components/shell/time-zone-cookie";
@@ -143,6 +145,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             </div>
           )}
         </ShellHeader>
+        {/* A platform admin acting as this user: said on every page. */}
+        {isImpersonating(session.session) ? (
+          <ImpersonationBanner name={session.user.name || session.user.email} />
+        ) : null}
         {shellConfig.bannerTop && <shellConfig.bannerTop />}
         <PageTransition className="min-h-0 flex-1 overflow-y-auto">
           {children}

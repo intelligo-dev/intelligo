@@ -12,6 +12,10 @@
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 
+import { createLogger } from "@intelligo-dev/core/logger";
+
+const log = createLogger("privacy-settings");
+
 import { requireWorkspace } from "@intelligo-dev/auth";
 import {
   deleteFact as deleteFactService,
@@ -46,7 +50,7 @@ function friendlyError(error: unknown, t: Translator): string {
     return friendlyMessage(t)[error.code] ?? error.message;
   }
   // `Error#message` can carry internals (SQL, hostnames) to the UI.
-  console.error("[privacy-settings]", error);
+  log.error("A privacy action failed", { error });
   return t("errors.somethingWentWrong");
 }
 

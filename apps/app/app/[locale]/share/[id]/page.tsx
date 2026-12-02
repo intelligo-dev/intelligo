@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -13,6 +14,9 @@ import { loadSharedConversation } from "@/actions/chat-share";
  */
 export const dynamic = "force-dynamic";
 
+/** One read per request: the title and the page ask for the same link. */
+const load = cache(loadSharedConversation);
+
 interface SharePageProps {
   params: Promise<{ id: string; locale: string }>;
 }
@@ -22,7 +26,7 @@ export async function generateMetadata({
 }: SharePageProps): Promise<Metadata> {
   const { id } = await params;
   const t = await getTranslations("chat-share");
-  const shared = await loadSharedConversation(id);
+  const shared = await load(id);
   return {
     title: shared?.title ?? t("title"),
     robots: { index: false, follow: false },
@@ -31,7 +35,7 @@ export async function generateMetadata({
 
 export default async function SharePage({ params }: SharePageProps) {
   const { id } = await params;
-  const shared = await loadSharedConversation(id);
+  const shared = await load(id);
   if (!shared) notFound();
 
   return (

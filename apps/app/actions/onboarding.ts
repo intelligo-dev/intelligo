@@ -9,6 +9,10 @@
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 
+import { createLogger } from "@intelligo-dev/core/logger";
+
+const log = createLogger("onboarding");
+
 import { isOnboardingServiceError } from "@intelligo-dev/auth";
 import type { ActionResult } from "@intelligo-dev/next";
 
@@ -29,7 +33,7 @@ async function friendlyError(error: unknown): Promise<string> {
     return t("errors.unexpected");
   }
   // `Error#message` can carry internals (SQL, hostnames) to the UI.
-  console.error("[onboarding]", error);
+  log.error("An onboarding action failed", { error });
   const t = await getTranslations("onboarding");
   return t("errors.generic");
 }

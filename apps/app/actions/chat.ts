@@ -19,6 +19,8 @@
  */
 
 import { getTranslations } from "next-intl/server";
+
+import { createLogger } from "@intelligo-dev/core/logger";
 import { revalidatePath } from "next/cache";
 
 import { requireWorkspace } from "@intelligo-dev/auth";
@@ -51,6 +53,8 @@ export type ChatActionResult<T> = ActionResult<T>;
 
 type Translator = Awaited<ReturnType<typeof getTranslations>>;
 
+const log = createLogger("chat-actions");
+
 function friendlyMessageKey(code: string): string | undefined {
   switch (code) {
     case "not_found":
@@ -80,6 +84,8 @@ function friendlyError(t: Translator, error: unknown): string {
     const key = friendlyMessageKey(error.code);
     return key ? t(key) : t("actions.genericError");
   }
+  // Not one of the services' own refusals: a bug, or something down.
+  log.error("A chat action failed", { error });
   return t("actions.genericError");
 }
 

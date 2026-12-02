@@ -15,6 +15,8 @@
 
 import { getTranslations } from "next-intl/server";
 
+import { createLogger } from "@intelligo-dev/core/logger";
+
 import { requireWorkspace } from "@intelligo-dev/auth";
 import {
   deleteDocumentVersions,
@@ -51,6 +53,8 @@ function friendlyMessageKey(code: string): string | undefined {
   }
 }
 
+const log = createLogger("artifacts");
+
 function friendlyError(t: Translator, error: unknown): string {
   // Unknown errors deliberately map to the generic key — a raw
   // `Error#message` can carry internals (SQL, hostnames) to the UI.
@@ -58,6 +62,8 @@ function friendlyError(t: Translator, error: unknown): string {
     const key = friendlyMessageKey(error.code);
     return key ? t(key) : t("actions.genericError");
   }
+  // Not one of the service's own refusals: a bug, or something down.
+  log.error("An artifacts action failed", { error });
   return t("actions.genericError");
 }
 

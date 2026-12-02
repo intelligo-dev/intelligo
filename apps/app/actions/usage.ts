@@ -15,6 +15,10 @@
 
 import { getTranslations } from "next-intl/server";
 
+import { createLogger } from "@intelligo-dev/core/logger";
+
+const log = createLogger("usage");
+
 import { requireWorkspace } from "@intelligo-dev/auth";
 import {
   getRequestHeaders,
@@ -354,7 +358,8 @@ export async function getUsageOverview(): Promise<ActionResult<UsageOverview>> {
         })),
       },
     };
-  } catch {
+  } catch (error) {
+    log.error("Could not load the usage overview", { error });
     return {
       success: false,
       // Always the translated key — a raw Error#message can carry
