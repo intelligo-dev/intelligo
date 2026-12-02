@@ -633,8 +633,19 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     actor: ChatActor,
     body: { id: string; messages: UIMessage[] }
   ): Promise<UIMessage[]> {
-    const earlier = body.messages.slice(0, -1);
     const last = body.messages[body.messages.length - 1]!;
+    // No further back than the window will keep: on a long thread the
+    // rest would be read and parsed on every turn to be dropped by
+    // `prepare`. An application that prepares the messages itself, or
+    // turned the window off, is handed all of it. (A client cannot send
+    // a system message, which the window would keep however old.)
+    const windowing =
+      config.windowing === undefined ? DEFAULT_WINDOW : config.windowing;
+    const sent = body.messages.slice(0, -1);
+    const earlier =
+      config.prepareMessages || windowing === false
+        ? sent
+        : sent.slice(-Math.max(1, windowing.maxMessages));
     const rows = await getMessagesByIds(
       actor,
       body.id,
