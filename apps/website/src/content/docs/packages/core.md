@@ -178,6 +178,29 @@ composer. How often a person hears from the product, and which reminder
 wins, is the product's policy: keep it in a table of your own, keyed by
 workspace, user and kind, beside the `createNotification` call.
 
+## Email through a provider of your own
+
+Resend and Loops are chosen from their keys. Anything else with a `send`
+(SES, Postmark, an SMTP relay) is bound from the composition root, before
+`assertEnv()`, with `EMAIL_PROVIDER=custom` in the environment:
+
+```ts
+import { setEmailProvider } from "@intelligo-dev/core/email";
+
+setEmailProvider({
+  async send({ to, subject, html, from, replyTo }) {
+    const { messageId } = await ses.send({ to, subject, html, from, replyTo });
+    return { id: messageId };
+  },
+});
+```
+
+Both halves are needed. The variable is read when the auth module loads and
+is what holds sign-ups for email verification; the binding sends. Startup
+refuses the variable with nothing bound, and warns about a binding without the
+variable. A send that throws is tried again unless the error carries a
+`statusCode` of 4xx other than 429.
+
 ## Environment
 
 `assertEnv()` from `/env` fails at boot rather than at the first query when

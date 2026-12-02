@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { bindEmailProvider } from "./email/bound";
 import { appUrl, validateEnv, assertEnv } from "./env";
 
 describe("validateEnv", () => {
@@ -205,6 +206,34 @@ describe("validateEnv", () => {
     vi.stubEnv("EMAIL_PROVIDER", "");
     vi.stubEnv("RESEND_API_KEY", "re_123");
     expect(refused()).toBe(false);
+  });
+
+  it("starts in production with EMAIL_PROVIDER=custom and a bound provider, and with neither half alone", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("RESEND_API_KEY", "");
+    vi.stubEnv("LOOPS_API_KEY", "");
+    vi.stubEnv("EMAIL_PROVIDER", "");
+    const own = { send: async () => ({ id: "own-1" }) };
+    const errors = () => validateEnv().errors.join("\n");
+    const warnings = () => validateEnv().warnings.join("\n");
+
+    try {
+      // Bound, but the variable does not say so: sign-up would not
+      // hold accounts for verification.
+      bindEmailProvider(own);
+      expect(errors()).toContain("No email provider");
+      expect(warnings()).toContain("EMAIL_PROVIDER is not custom");
+
+      vi.stubEnv("EMAIL_PROVIDER", "custom");
+      expect(errors()).not.toContain("email provider");
+      expect(warnings()).not.toContain("EMAIL_PROVIDER is not custom");
+
+      // The variable, and nothing to send through.
+      bindEmailProvider(null);
+      expect(errors()).toContain("EMAIL_PROVIDER=custom but no provider");
+    } finally {
+      bindEmailProvider(null);
+    }
   });
 
   it("warns about test Stripe key in production", () => {

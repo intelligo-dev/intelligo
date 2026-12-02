@@ -98,7 +98,7 @@ Every variable is listed in [Environment](/docs/getting-started/environment).
 
 ## Email
 
-Sign-ups are held for email verification only when a provider is configured. Without one, verification, invitation and reset links are printed to the server log in development; in production startup refuses this unless `EMAIL_PROVIDER=console`, which also leaves sign-ups unverified. Set a provider key, and set `EMAIL_FROM` to an address on a domain your provider lets you send from — there is no built-in sender, so with Resend and no `EMAIL_FROM` every send fails and startup warns about it. Loops takes the sender from each template.
+Sign-ups are held for email verification only when a provider is configured. Without one, verification, invitation and reset links are printed to the server log in development; in production startup refuses this unless `EMAIL_PROVIDER=console`, which also leaves sign-ups unverified. Set a provider key, and set `EMAIL_FROM` to an address on a domain your provider lets you send from — there is no built-in sender, so with Resend and no `EMAIL_FROM` every send fails and startup warns about it. Loops takes the sender from each template. For any other provider (SES, Postmark, an SMTP relay), set `EMAIL_PROVIDER=custom` and bind it from `lib/intelligo.ts` with `setEmailProvider` from `@intelligo-dev/core/email`, before `assertEnv()`: startup refuses the variable with nothing bound.
 
 ## The Stripe webhook
 

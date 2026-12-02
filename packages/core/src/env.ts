@@ -12,6 +12,8 @@ export type EnvVar = {
   minLength?: number;
 };
 
+import { boundEmailProvider } from "./email/bound";
+
 /**
  * Variables that only work together: one set without the others is a
  * feature half-configured, which fails later and less clearly.
@@ -231,7 +233,8 @@ const ENV_VARS: EnvVar[] = [
   {
     name: "EMAIL_PROVIDER",
     required: false,
-    description: "Explicit email provider selection (resend | loops | console)",
+    description:
+      "Explicit email provider selection (resend | loops | console | custom, the one bound with setEmailProvider)",
   },
   // Cron endpoints gate on a Bearer header equal to CRON_SECRET. Optional
   // in development; production should set at least 32 characters.
@@ -324,10 +327,26 @@ export function validateEnv(options: { extra?: readonly EnvVar[] } = {}): {
   const sendsThroughResend =
     Boolean(process.env.RESEND_API_KEY?.trim()) &&
     emailProvider !== "loops" &&
-    emailProvider !== "console";
+    emailProvider !== "console" &&
+    emailProvider !== "custom";
   if (sendsThroughResend && !process.env.EMAIL_FROM?.trim()) {
     warnings.push(
       'RESEND_API_KEY is set but EMAIL_FROM is not — every email fails until EMAIL_FROM names a sender on a domain verified with Resend, e.g. "Acme <noreply@acme.com>"'
+    );
+  }
+
+  // A provider of the app's own is two halves: the variable, read when
+  // the auth module loads to decide that sign-ups are held for
+  // verification, and the binding, which sends. Either without the
+  // other is a mistake that shows only when the first email matters.
+  if (emailProvider === "custom" && boundEmailProvider() === null) {
+    errors.push(
+      "EMAIL_PROVIDER=custom but no provider is bound — call setEmailProvider(provider) from the composition root before assertEnv()"
+    );
+  }
+  if (emailProvider !== "custom" && boundEmailProvider() !== null) {
+    warnings.push(
+      "An email provider is bound with setEmailProvider but EMAIL_PROVIDER is not custom — it sends every email, but sign-ups are held for verification only when EMAIL_PROVIDER=custom (or a provider key) is set"
     );
   }
 
@@ -361,10 +380,11 @@ export function validateEnv(options: { extra?: readonly EnvVar[] } = {}): {
     if (
       !process.env.RESEND_API_KEY?.trim() &&
       !process.env.LOOPS_API_KEY?.trim() &&
-      emailProvider !== "console"
+      emailProvider !== "console" &&
+      emailProvider !== "custom"
     ) {
       errors.push(
-        "No email provider (RESEND_API_KEY or LOOPS_API_KEY) — sign-ups would not be email-verified. Set one, or EMAIL_PROVIDER=console to run without email on purpose"
+        "No email provider (RESEND_API_KEY or LOOPS_API_KEY) — sign-ups would not be email-verified. Set one, set EMAIL_PROVIDER=custom and bind your own with setEmailProvider, or EMAIL_PROVIDER=console to run without email on purpose"
       );
     }
     if (process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_")) {

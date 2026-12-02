@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   getEmailProvider,
   resetEmailProviderCache,
+  setEmailProvider,
   ResendProvider,
   LoopsProvider,
   ConsoleProvider,
@@ -51,6 +52,33 @@ describe("getEmailProvider factory", () => {
   it("auto-detects Loops when only LOOPS_API_KEY is set", () => {
     vi.stubEnv("LOOPS_API_KEY", "loops-key");
     expect(getEmailProvider()).toBeInstanceOf(LoopsProvider);
+  });
+
+  it("uses the provider the composition root bound, whatever the environment says", () => {
+    const own = { send: async () => ({ id: "own-1" }) };
+    vi.stubEnv("RESEND_API_KEY", "re_key");
+
+    setEmailProvider(own);
+    expect(getEmailProvider()).toBe(own);
+
+    setEmailProvider(null);
+    expect(getEmailProvider()).toBeInstanceOf(ResendProvider);
+  });
+
+  it("EMAIL_PROVIDER=custom is not the console, and sends through what is bound when the email goes", async () => {
+    vi.stubEnv("EMAIL_PROVIDER", "custom");
+    // As the auth module sees it at load, before anything is bound.
+    const atLoad = getEmailProvider();
+    expect(atLoad).not.toBeInstanceOf(ConsoleProvider);
+    const email = { to: "a@example.com", subject: "Hi", html: "<p>Hi</p>" };
+    await expect(atLoad.send(email)).rejects.toThrow(/no provider is bound/);
+
+    setEmailProvider({ send: async () => ({ id: "own-1" }) });
+    try {
+      expect(await atLoad.send(email)).toEqual({ id: "own-1" });
+    } finally {
+      setEmailProvider(null);
+    }
   });
 
   it("uses console provider when nothing is configured", () => {

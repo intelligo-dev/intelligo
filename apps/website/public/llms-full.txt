@@ -140,7 +140,7 @@ Source: https://intelligo.dev/docs/getting-started/environment
 | `EMAIL_FROM` | The sender of every email, on a domain verified with Resend. Required with RESEND_API_KEY: there is no built-in sender, so sends fail without it. Loops ignores it and takes the sender from each template. The scaffold sets `Acme <noreply@example.com>`. |
 | `APP_NAME`<br>`SUPPORT_EMAIL` | The product's name in every email's heading and footer; defaults to the display name in EMAIL_FROM. SUPPORT_EMAIL is the address the footer offers for replies; without it the footer offers none. The scaffold sets `Acme`. |
 | `LOOPS_API_KEY` | Loops sends by template id instead of HTML: map each template with LOOPS_TRANSACTIONAL_ID_&lt;KEY>, e.g. LOOPS_TRANSACTIONAL_ID_VERIFY_EMAIL. |
-| `EMAIL_PROVIDER` | With both keys set Resend wins; force one with resend \| loops \| console. |
+| `EMAIL_PROVIDER` | With both keys set Resend wins; force one with resend \| loops \| console. For a provider of your own (SES, Postmark, SMTP), set custom and bind it in lib/intelligo.ts with setEmailProvider from @intelligo-dev/core/email. |
 | `STRIPE_SECRET_KEY`<br>`STRIPE_WEBHOOK_SECRET` | Stripe. Billing pages say "not configured" until these are set; the webhook at /api/webhooks/stripe verifies with the secret. |
 | `STORAGE_BUCKET`<br>`STORAGE_REGION`<br>`STORAGE_ENDPOINT`<br>`STORAGE_ACCESS_KEY_ID`<br>`STORAGE_SECRET_ACCESS_KEY` | File storage for chat attachments in stored mode, on any S3-compatible bucket. Read by s3StorageFromEnv() once lib/intelligo.ts binds it with setStorageAdapter() (see @intelligo-dev/core's README). The bucket and both keys go together; the region defaults to auto. |
 | `PAYMENT_MODE` | Which registered payment provider serves payments outside Stripe (registerPaymentProvider in the composition root). Defaults to the in-memory mock, which production refuses. |
@@ -1925,6 +1925,29 @@ link: a relative path the app's locale-aware navigation resolves, such as
 composer. How often a person hears from the product, and which reminder
 wins, is the product's policy: keep it in a table of your own, keyed by
 workspace, user and kind, beside the `createNotification` call.
+
+## Email through a provider of your own
+
+Resend and Loops are chosen from their keys. Anything else with a `send`
+(SES, Postmark, an SMTP relay) is bound from the composition root, before
+`assertEnv()`, with `EMAIL_PROVIDER=custom` in the environment:
+
+```ts
+import { setEmailProvider } from "@intelligo-dev/core/email";
+
+setEmailProvider({
+  async send({ to, subject, html, from, replyTo }) {
+    const { messageId } = await ses.send({ to, subject, html, from, replyTo });
+    return { id: messageId };
+  },
+});
+```
+
+Both halves are needed. The variable is read when the auth module loads and
+is what holds sign-ups for email verification; the binding sends. Startup
+refuses the variable with nothing bound, and warns about a binding without the
+variable. A send that throws is tried again unless the error carries a
+`statusCode` of 4xx other than 429.
 
 ## Environment
 
@@ -4681,7 +4704,7 @@ Every variable is listed in [Environment](/docs/getting-started/environment).
 
 ## Email
 
-Sign-ups are held for email verification only when a provider is configured. Without one, verification, invitation and reset links are printed to the server log in development; in production startup refuses this unless `EMAIL_PROVIDER=console`, which also leaves sign-ups unverified. Set a provider key, and set `EMAIL_FROM` to an address on a domain your provider lets you send from — there is no built-in sender, so with Resend and no `EMAIL_FROM` every send fails and startup warns about it. Loops takes the sender from each template.
+Sign-ups are held for email verification only when a provider is configured. Without one, verification, invitation and reset links are printed to the server log in development; in production startup refuses this unless `EMAIL_PROVIDER=console`, which also leaves sign-ups unverified. Set a provider key, and set `EMAIL_FROM` to an address on a domain your provider lets you send from — there is no built-in sender, so with Resend and no `EMAIL_FROM` every send fails and startup warns about it. Loops takes the sender from each template. For any other provider (SES, Postmark, an SMTP relay), set `EMAIL_PROVIDER=custom` and bind it from `lib/intelligo.ts` with `setEmailProvider` from `@intelligo-dev/core/email`, before `assertEnv()`: startup refuses the variable with nothing bound.
 
 ## The Stripe webhook
 

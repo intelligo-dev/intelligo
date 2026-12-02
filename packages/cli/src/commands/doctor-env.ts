@@ -78,6 +78,7 @@ export function checkEnvironment(
     env.RESEND_API_KEY?.trim() &&
     provider !== "loops" &&
     provider !== "console" &&
+    provider !== "custom" &&
     !env.EMAIL_FROM?.trim()
   ) {
     results.push({

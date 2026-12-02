@@ -7,6 +7,7 @@ export {
 export {
   getEmailProvider,
   resetEmailProviderCache,
+  setEmailProvider,
   type EmailProvider,
   type EmailProviderName,
   type EmailSendParams,

@@ -86,6 +86,8 @@ INTELLIGO_BILLING_PRODUCT=__APP_SLUG__
 # LOOPS_TRANSACTIONAL_ID_<KEY>, e.g. LOOPS_TRANSACTIONAL_ID_VERIFY_EMAIL.
 # LOOPS_API_KEY=
 # With both keys set Resend wins; force one with resend | loops | console.
+# For a provider of your own (SES, Postmark, SMTP), set custom and bind it
+# in lib/intelligo.ts with setEmailProvider from @intelligo-dev/core/email.
 # EMAIL_PROVIDER=
 
 # Stripe. Billing pages say "not configured" until these are set; the

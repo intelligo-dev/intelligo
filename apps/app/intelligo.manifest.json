@@ -19,7 +19,7 @@
         },
         {
           "path": ".env.example",
-          "hash": "f51ace0f9248987c66442d07ef8f8a72d90cb9b78e09706e271a6073220fb468"
+          "hash": "797e3e7397aa019292a544e35164c9a62cc2bd76439bacbd57eb636455a2b77d"
         },
         {
           "path": "lib/intelligo.ts",
