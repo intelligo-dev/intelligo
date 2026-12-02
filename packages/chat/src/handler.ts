@@ -61,7 +61,10 @@ import {
 } from "@intelligo-dev/core/conversations";
 import type { Conversation } from "@intelligo-dev/core/conversations";
 import { createLogger } from "@intelligo-dev/core/logger";
-import { runInBackground } from "@intelligo-dev/core/request-context";
+import {
+  checkRequestOrigin,
+  runInBackground,
+} from "@intelligo-dev/core/request-context";
 import { getStorageAdapter } from "@intelligo-dev/core/storage";
 import {
   UnknownModelError,
@@ -402,6 +405,34 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     };
   }
 
+  /**
+   * A write from an origin that is neither the app's nor one the
+   * deployment listed: refused before the session is read, as a
+   * request with no session is. The session cookie reaches this route
+   * from any origin of the same site, so the cookie alone does not say
+   * the reader sent it.
+   */
+  function foreignOrigin(
+    request: Request
+  ): ((t: Awaited<ReturnType<typeof messagesFor>>) => Response) | null {
+    const check = checkRequestOrigin(request, {
+      appOrigin: process.env.NEXT_PUBLIC_APP_URL,
+      allowed: [...allowedOrigins],
+    });
+    if (check.allowed) return null;
+    log.warn("Refused a request from another origin", {
+      origin: check.origin,
+      method: request.method,
+    });
+    return (t) =>
+      refusal(
+        "UNAUTHORIZED",
+        t("unauthorized"),
+        { actor: null, conversationId: null },
+        { reasonCode: "origin_not_allowed" }
+      );
+  }
+
   function refusal(
     code: ChatErrorCode,
     error: string,
@@ -620,6 +651,9 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     const t = await messagesFor(request);
     const cors = corsHeaders(request);
     const nowhere = { actor: null, conversationId: null };
+
+    const foreign = foreignOrigin(request);
+    if (foreign) return foreign(t);
 
     // Who is asking, before the body is read: an anonymous request
     // costs no more than its headers.
@@ -1736,6 +1770,9 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     await config.onRequest?.();
     const t = await messagesFor(request);
     const cors = corsHeaders(request);
+
+    const foreign = foreignOrigin(request);
+    if (foreign) return foreign(t);
 
     let actor: ChatActor;
     try {

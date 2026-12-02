@@ -34,6 +34,7 @@ import {
   unclaimedAttachmentBytes,
 } from "@intelligo-dev/core/attachments";
 import { createLogger } from "@intelligo-dev/core/logger";
+import { checkRequestOrigin } from "@intelligo-dev/core/request-context";
 import {
   attachmentStorageKey,
   getStorageAdapter,
@@ -147,6 +148,21 @@ export function createChatUploadHandler(
 
     if (!policy || policy.mode !== "stored") {
       return refuse("BAD_REQUEST", t("attachmentRejected"));
+    }
+
+    // As the chat route does: the session cookie reaches this route
+    // from any origin of the same site, so the origin is checked first.
+    const origin = checkRequestOrigin(request, {
+      appOrigin: process.env.NEXT_PUBLIC_APP_URL,
+      allowed: config.cors?.origins ?? [],
+    });
+    if (!origin.allowed) {
+      log.warn("Refused an upload from another origin", {
+        origin: origin.origin,
+      });
+      return refuse("UNAUTHORIZED", t("unauthorized"), {
+        reasonCode: "origin_not_allowed",
+      });
     }
 
     let actor: ChatActor;

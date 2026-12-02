@@ -15,6 +15,12 @@
 
 import { createRegistryRef } from "./registry";
 
+export {
+  checkRequestOrigin,
+  type OriginCheck,
+  type OriginPolicy,
+} from "./request-origin";
+
 /**
  * Produces the current request's headers.
  *

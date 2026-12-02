@@ -3314,6 +3314,78 @@ describe("a turn that is charged is a turn that is recorded", () => {
   });
 });
 
+describe("who a write is taken from", () => {
+  const from = (origin: string, method = "POST") =>
+    new Request(
+      `http://app.test/api/chat${method === "DELETE" ? `?id=${CONVERSATION_ID}` : ""}`,
+      {
+        method,
+        headers: { "content-type": "application/json", origin },
+        ...(method === "POST"
+          ? {
+              body: JSON.stringify({
+                id: CONVERSATION_ID,
+                messages: [userMessage("hi")],
+              }),
+            }
+          : {}),
+      }
+    );
+
+  it("refuses a turn another origin sent with the reader's cookie, before anything runs", async () => {
+    const fake = fakeExecutions();
+    const refuse = vi.fn();
+    const { POST } = createChatHandler(
+      baseConfig(fake.executions, { onTurn: { refuse } })
+    );
+
+    // A sibling origin of the same site: SameSite=Lax lets its cookie through.
+    const response = await POST(from("http://www.app.test"));
+
+    expect(response.status).toBe(401);
+    expect(mocks.requireWorkspace).not.toHaveBeenCalled();
+    expect(fake.begin).not.toHaveBeenCalled();
+    expect(store.messages).toEqual([]);
+    expect(refuse).toHaveBeenCalledWith(
+      expect.objectContaining({ reasonCode: "origin_not_allowed" })
+    );
+  });
+
+  it("takes a turn from the app's own origin and from one the deployment listed", async () => {
+    const { POST } = createChatHandler(
+      baseConfig(fakeExecutions().executions, {
+        cors: { origins: ["https://widget.partner.test"] },
+      })
+    );
+
+    expect((await POST(from("http://app.test"))).status).toBe(200);
+    const widget = await POST(from("https://widget.partner.test"));
+    expect(widget.status).toBe(200);
+    expect(widget.headers.get("Access-Control-Allow-Origin")).toBe(
+      "https://widget.partner.test"
+    );
+  });
+
+  it("keeps a conversation another origin asked to delete", async () => {
+    store.rows.set(CONVERSATION_ID, {
+      id: CONVERSATION_ID,
+      workspaceId: "ws-1",
+      userId: "u-1",
+      agentId: "assistant",
+      modelId: null,
+      title: null,
+    });
+    const { DELETE } = createChatHandler(
+      baseConfig(fakeExecutions().executions)
+    );
+
+    const response = await DELETE(from("https://evil.test", "DELETE"));
+
+    expect(response.status).toBe(401);
+    expect(store.rows.has(CONVERSATION_ID)).toBe(true);
+  });
+});
+
 describe("work that outlives the response", () => {
   afterEach(() => clearBackgroundTaskRunner());
 

@@ -51,6 +51,7 @@ previous tag of its series.
 ### Changed
 
 - **The workspace ceiling counts the workspaces a person owns.** The organization plugin's limit counted every workspace a person belonged to, so someone invited into five could not create their own.
+- **The chat route and the upload route take a write only from the app's own origin, or one the deployment listed.** A `POST` or `DELETE` whose `Origin` is neither the app's (`NEXT_PUBLIC_APP_URL`, or the origin the request was addressed to) nor in `cors.origins` is answered 401 before the session is read, with `reasonCode: "origin_not_allowed"` on `onTurn.refuse` and a warning in the log naming the origin. A request with no `Origin` is taken as before unless the browser marked it `Sec-Fetch-Site: cross-site`, so a server, a script or a native client that sends none is unaffected. `checkRequestOrigin(request, { appOrigin, allowed })` in `@intelligo-dev/core/request-context` is the check, for a product's own route handlers.
 - **The auth forms are built against `@hookform/resolvers` 7**, up from 5. `intelligo sync` raises an app on an older major to `^7.0.2` with the items, so a form of the app's own that uses the package moves with it.
 - **`StreamingResponse` renders the sources before the actions**, at the reply's edge. Actions a caller hides until hover left the sources floating mid-row.
 - **The chat column is the composer's width and centred on it.** The message list's text was 32px narrower than the composer and 20px off its centre.
@@ -84,6 +85,8 @@ previous tag of its series.
 ### Upgrading
 
 `docs/migrations/1.3.0.md` is the whole upgrade from 1.2.x, in order.
+
+A page on another origin that calls the chat route with the reader's cookie (an embedded widget, a client app served from its own host) now needs that origin in `cors.origins`, where before it needed it only to read the answer.
 
 Run `intelligo migrate` before deploying: `0010_deployment_spend` adds the `deployment_spend_daily` table, `credit_reservations.provider_estimate_micros` with an index on that table's status and expiry, and `executions.provider_cost_micros`. It only adds.
 
