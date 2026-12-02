@@ -11,7 +11,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Client } from "pg";
 
-import { drain, enqueue, pruneJobs } from "../index";
+import { drain, enqueue, pruneJobs, retryFailedJobs, retryJob } from "../index";
 import type { Job } from "../db/schema";
 
 const PG_URL = process.env.TEST_PG_URL;
@@ -304,6 +304,108 @@ d("job queue (integration)", () => {
       [id]
     );
     expect(rowCount).toBe(1);
+  });
+
+  it("does not queue a second job under a key that is still waiting", async () => {
+    const name = `${kind}.dedupe`;
+    const first = await enqueue({ kind: name, dedupeKey: "ws-1" });
+    const second = await enqueue({ kind: name, dedupeKey: "ws-1" });
+    const other = await enqueue({ kind: name, dedupeKey: "ws-2" });
+
+    expect(second).toBe(first);
+    expect(other).not.toBe(first);
+    const { rowCount } = await client.query(
+      `SELECT 1 FROM jobs WHERE kind = $1`,
+      [name]
+    );
+    expect(rowCount).toBe(2);
+  });
+
+  it("queues under a key again once the job that held it has finished", async () => {
+    const name = `${kind}.dedupe-done`;
+    const first = await enqueue({ kind: name, dedupeKey: "k" });
+    await drain({ [name]: async () => {} });
+
+    const second = await enqueue({ kind: name, dedupeKey: "k" });
+
+    expect(second).not.toBe(first);
+  });
+
+  it("keeps a key to its kind", async () => {
+    const a = await enqueue({ kind: `${kind}.dedupe-a`, dedupeKey: "k" });
+    const b = await enqueue({ kind: `${kind}.dedupe-b`, dedupeKey: "k" });
+    expect(b).not.toBe(a);
+  });
+
+  it("puts a failed job back in the queue with its attempts returned", async () => {
+    const name = `${kind}.retry`;
+    const id = await enqueue({ kind: name, maxAttempts: 1 });
+    await drain({
+      [name]: async () => {
+        throw new Error("down");
+      },
+    });
+
+    expect(await retryJob(id)).toBe(true);
+
+    const { rows } = await client.query<{
+      status: string;
+      attempts: number;
+      finished_at: Date | null;
+    }>(`SELECT status, attempts, finished_at FROM jobs WHERE id = $1`, [id]);
+    expect(rows[0]).toEqual({
+      status: "pending",
+      attempts: 0,
+      finished_at: null,
+    });
+    const result = await drain({ [name]: async () => {} });
+    expect(result.succeeded).toBe(1);
+  });
+
+  it("retries only a job that failed", async () => {
+    const name = `${kind}.retry-pending`;
+    const id = await enqueue({
+      kind: name,
+      runAt: new Date(Date.now() + 3_600_000),
+    });
+
+    expect(await retryJob(id)).toBe(false);
+    expect(await retryJob("no-such-job")).toBe(false);
+  });
+
+  it("leaves a failed job alone while another holds its key", async () => {
+    const name = `${kind}.retry-dedupe`;
+    const failed = await enqueue({
+      kind: name,
+      dedupeKey: "k",
+      maxAttempts: 1,
+    });
+    await drain({
+      [name]: async () => {
+        throw new Error("down");
+      },
+    });
+    await enqueue({
+      kind: name,
+      dedupeKey: "k",
+      runAt: new Date(Date.now() + 3_600_000),
+    });
+
+    expect(await retryJob(failed)).toBe(false);
+  });
+
+  it("retries every failed job of a kind, and says how many", async () => {
+    const name = `${kind}.retry-all`;
+    await enqueue({ kind: name, maxAttempts: 1 });
+    await enqueue({ kind: name, maxAttempts: 1 });
+    await drain({
+      [name]: async () => {
+        throw new Error("down");
+      },
+    });
+
+    expect(await retryFailedJobs({ kind: name })).toBe(2);
+    expect(await retryFailedJobs({ kind: name })).toBe(0);
   });
 
   it("claims nothing once its deadline has passed, so no attempt is spent", async () => {

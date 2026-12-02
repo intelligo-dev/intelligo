@@ -298,7 +298,8 @@
     "jobs": {
       "title": "Failed jobs",
       "empty": "None.",
-      "attempts": "{at} · {attempts}/{max}"
+      "attempts": "{at} · {attempts}/{max}",
+      "retry": "Retry"
     },
     "unsettled": {
       "title": "Unsettled executions",
@@ -342,6 +343,8 @@
     "currencyMismatch": "This workspace's ledger is in another currency, so credit cannot be added in this one.",
     "refused": "Refused: a platform admin must be signed in, and the action must be recorded.",
     "impersonationFailed": "Could not act as this member.",
+    "jobRetried": "The job is back in the queue.",
+    "jobNotRetried": "Not retried: the job is no longer failed, or another one like it is already waiting.",
     "failed": "That did not work. The server log has the details."
   }
 }

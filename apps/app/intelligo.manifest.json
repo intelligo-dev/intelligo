@@ -414,7 +414,7 @@
       "app/[locale]/admin/users/[workspaceId]/page.tsx": "6c522c6ba0aa525a93ced2a77dbc8afe641d8fe5225e03004ba470ce240e359c",
       "app/[locale]/admin/revenue/page.tsx": "3ba5ed6870b2cec8f314a76de327e3415dc6190355f943c3dd00ea6e4057d48e",
       "app/[locale]/admin/operations/page.tsx": "01df26eb2fd9107a4b6fc8f21103ad5772eef58302043ac5482118fc524fe480",
-      "actions/admin-console.ts": "ff91ddba213d753b02e1bcd7aa211af9d07cebd01e26c538068ff2eb26964c67",
+      "actions/admin-console.ts": "b85aa109245db476cf61f202990a87c9490915b718f1beeadb839dac1bb798a8",
       "components/admin/page-title.tsx": "2d26c896d6f493fb5e97049452a6b7d960ef7cba95fa012ad7ef9907ef824037",
       "components/admin/panel.tsx": "a6db19b87407fa02c1607e2c4ee1497c4a52ec140903ca108a7f70407e61699a",
       "components/admin/settled.tsx": "19078a0242566d01036c6dd6a5558542ed92037307a64c37cba55ee60e4851ba",
@@ -428,7 +428,7 @@
       "components/admin/workspace-tables.tsx": "88857e6a33e95dc3d9529f94a01896d0c476066cd1a6a3b35791413ebbfbdbf3",
       "components/admin/revenue.tsx": "e7d1e1798f27004d2aec343f1d6c05e5ecdfa29ec9b9c818eb2b8d56f892ca2c",
       "components/admin/revenue-lists.tsx": "13e15eda2d79ce3880f9cb6f3a008ffef3a03c86e6c28c5afc35ddc9ebfbf5ea",
-      "components/admin/operations.tsx": "04455ffe83efc4ea7ab64875894d8e614a4081c40920061f17d578bd0214061a",
+      "components/admin/operations.tsx": "90f47a7b4286d3d1c324166899e3b1f1f588794c604b495dfab9f7d0207a20c9",
       "components/admin/audit-list.tsx": "188d92958817379ed73fcaa19819c144eeb61d759afad766a3615f1b708ad458",
       "lib/admin-page.ts": "eb00186ad2cc2ceafe26acd84473fe0d934344a2b77eeb4ce4cecc2e74955c60",
       "lib/admin-format.ts": "a83c866a95ee28e2c2bada0f57f255b5f09b5b673391dba4072d1302e7baf887",
@@ -2556,6 +2556,7 @@
         "operations.jobs.title": "feeb2c0c344c",
         "operations.jobs.empty": "45f1160f7272",
         "operations.jobs.attempts": "7127885b9420",
+        "operations.jobs.retry": "1cc2e703cf24",
         "operations.unsettled.title": "e26bfa4053f5",
         "operations.unsettled.empty": "45f1160f7272",
         "operations.unsettled.workspace": "2393f54dc748",
@@ -2590,6 +2591,8 @@
         "actions.currencyMismatch": "176d39ec0d33",
         "actions.refused": "56e9b82f873a",
         "actions.impersonationFailed": "a6722e519abc",
+        "actions.jobRetried": "92b7d88563fd",
+        "actions.jobNotRetried": "44dbba76e791",
         "actions.failed": "1ccc0d8d17c5"
       },
       "messages/mn/admin-console.json": {
@@ -2823,6 +2826,7 @@
         "operations.jobs.title": "1c2534cae7fe",
         "operations.jobs.empty": "0a2618d19350",
         "operations.jobs.attempts": "7127885b9420",
+        "operations.jobs.retry": "5debb0d85414",
         "operations.unsettled.title": "87e17b511429",
         "operations.unsettled.empty": "0a2618d19350",
         "operations.unsettled.workspace": "f5106397bb98",
@@ -2857,6 +2861,8 @@
         "actions.currencyMismatch": "b6cafe1feb03",
         "actions.refused": "0e45e4a7863f",
         "actions.impersonationFailed": "98f906159baf",
+        "actions.jobRetried": "5ad554817d51",
+        "actions.jobNotRetried": "d4b2e2420923",
         "actions.failed": "e04b4aad113d"
       }
     }

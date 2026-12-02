@@ -17,7 +17,10 @@ import {
   countAuditEvents as countEvents,
   queryAuditEvents as readAuditEvents,
 } from "@intelligo-dev/audit";
-import { listFailedJobs as readFailedJobs } from "@intelligo-dev/jobs";
+import {
+  listFailedJobs as readFailedJobs,
+  retryJob,
+} from "@intelligo-dev/jobs";
 import { desc, eq, gte, sql } from "drizzle-orm";
 import { money, type Money } from "@intelligo-dev/core/money";
 
@@ -188,4 +191,13 @@ export async function listFailedJobs(
 ): ReturnType<typeof readFailedJobs> {
   await assertPlatformAdmin();
   return readFailedJobs(...args);
+}
+
+/**
+ * Puts a failed job back in the queue. False when it is no longer
+ * failed, or another job already holds its dedupe key.
+ */
+export async function retryFailedJob(id: string): Promise<boolean> {
+  await assertPlatformAdmin();
+  return retryJob(id);
 }

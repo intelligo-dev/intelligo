@@ -29,6 +29,12 @@ export type EnqueueInput = {
   /** Delay before the job becomes claimable. */
   runAt?: Date;
   maxAttempts?: number;
+  /**
+   * At most one job of this kind waits or runs under a key. While one
+   * does, `enqueue` adds nothing and returns that job's id: the way to
+   * ask for "this workspace's sync" from several places and run it once.
+   */
+  dedupeKey?: string;
 };
 
 /**
@@ -91,17 +97,58 @@ export async function enqueue(
   input: EnqueueInput,
   options: { tx?: DbExecutor } = {}
 ): Promise<string> {
-  const id = crypto.randomUUID();
-  await (options.tx ?? db).insert(jobs).values({
-    id,
+  const executor = options.tx ?? db;
+  const values = {
     workspaceId: input.workspaceId ?? null,
     kind: input.kind,
     payload: input.payload ?? null,
     runAt: input.runAt ?? new Date(),
     maxAttempts: input.maxAttempts ?? 3,
-  });
-  return id;
+  };
+  if (input.dedupeKey === undefined) {
+    const id = crypto.randomUUID();
+    await executor.insert(jobs).values({ id, ...values });
+    return id;
+  }
+
+  // The job holding the key can finish between the refused insert and
+  // the read of its id; the key is then free and the insert is tried
+  // once more.
+  for (let attempt = 1; ; attempt++) {
+    const id = crypto.randomUUID();
+    const inserted = await executor
+      .insert(jobs)
+      .values({ id, ...values, dedupeKey: input.dedupeKey })
+      .onConflictDoNothing({
+        target: [jobs.kind, jobs.dedupeKey],
+        where: LIVE,
+      })
+      .returning({ id: jobs.id });
+    if (inserted[0]) return inserted[0].id;
+
+    const [holder] = await executor
+      .select({ id: jobs.id })
+      .from(jobs)
+      .where(
+        and(
+          eq(jobs.kind, input.kind),
+          eq(jobs.dedupeKey, input.dedupeKey),
+          LIVE
+        )
+      )
+      .limit(1);
+    if (holder) return holder.id;
+    if (attempt >= DEDUPE_ATTEMPTS) {
+      throw new Error(
+        `Could not enqueue ${input.kind}: its dedupe key changed hands ${DEDUPE_ATTEMPTS} times.`
+      );
+    }
+  }
 }
+
+/** A job that waits or runs: the rows the dedupe index covers. */
+const LIVE = sql`${jobs.status} in ('pending', 'running')`;
+const DEDUPE_ATTEMPTS = 3;
 
 /**
  * Claim due jobs atomically. SKIP LOCKED means a concurrent worker
@@ -364,6 +411,67 @@ export async function listFailedJobs(limit = 50) {
     .where(eq(jobs.status, "failed"))
     .orderBy(desc(jobs.finishedAt))
     .limit(limit);
+}
+
+/**
+ * Puts a failed job back in the queue, due now and with its attempts
+ * returned. False when the job is not `failed`, or when another job
+ * already waits or runs under its dedupe key.
+ */
+export async function retryJob(id: string): Promise<boolean> {
+  const { rowCount } = await db
+    .update(jobs)
+    .set({
+      status: "pending",
+      attempts: 0,
+      runAt: new Date(),
+      startedAt: null,
+      finishedAt: null,
+    })
+    .where(
+      and(
+        eq(jobs.id, id),
+        eq(jobs.status, "failed"),
+        sql`not exists (
+          select 1 from jobs as holder
+          where holder.kind = ${jobs.kind}
+            and holder.dedupe_key = ${jobs.dedupeKey}
+            and holder.status in ('pending', 'running')
+        )`
+      )
+    );
+  return (rowCount ?? 0) > 0;
+}
+
+const RETRY_BATCH = 500;
+
+/**
+ * Retries failed jobs, of one kind or of every kind, oldest failure
+ * first and at most `limit` (default 500) a call. Returns how many
+ * went back in the queue.
+ */
+export async function retryFailedJobs(
+  options: { kind?: string; limit?: number } = {}
+): Promise<number> {
+  const failed = await db
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(
+      and(
+        eq(jobs.status, "failed"),
+        options.kind === undefined ? undefined : eq(jobs.kind, options.kind)
+      )
+    )
+    .orderBy(jobs.finishedAt)
+    .limit(options.limit ?? RETRY_BATCH);
+
+  // One at a time: two failed jobs can share a dedupe key, and only the
+  // first of them may take it.
+  let retried = 0;
+  for (const { id } of failed) {
+    if (await retryJob(id)) retried += 1;
+  }
+  return retried;
 }
 
 const PRUNE_BATCH = 1_000;

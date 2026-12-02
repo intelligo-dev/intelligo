@@ -3069,6 +3069,28 @@ await db.transaction(async (tx) => {
 });
 ```
 
+### One job for one thing
+
+Work asked for from several places and wanted once takes a `dedupeKey`.
+While a job of that kind waits or runs under the key, `enqueue` adds
+nothing and returns that job's id; once it has finished, the key is free.
+
+```ts
+await enqueue({
+  kind: "workspace.sync",
+  workspaceId,
+  dedupeKey: workspaceId,
+});
+```
+
+### Retrying a failed job
+
+`retryJob(id)` puts a failed job back in the queue, due now and with its
+attempts returned; `retryFailedJobs({ kind })` does it for every failed
+job of a kind, or of all kinds, up to 500 a call, and returns how many.
+Neither retries a job whose dedupe key another job already holds. The
+admin console's operations page has the button.
+
 ## What the queue guarantees
 
 - **No double-processing.** Claiming is `FOR UPDATE SKIP LOCKED`, so several

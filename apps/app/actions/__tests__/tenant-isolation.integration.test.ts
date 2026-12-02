@@ -200,6 +200,10 @@ const CASES: Record<string, Case> = {
     kind: "platform",
     calls: (v) => [[null, form({ userId: v.owner.userId, reason: REASON })]],
   },
+  "admin-console#retryJobAction": {
+    kind: "platform",
+    calls: () => [[null, form({ jobId: "job-of-another-tenant" })]],
+  },
   "admin-console#updateBillingSettingsAction": {
     kind: "platform",
     calls: () => [

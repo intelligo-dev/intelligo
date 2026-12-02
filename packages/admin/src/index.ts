@@ -37,6 +37,7 @@ export {
   listWorkspaceExecutions,
   queryAuditEvents,
   listFailedJobs,
+  retryFailedJob,
   type PlatformOverview,
   type UserRow,
   type WorkspaceRow,
