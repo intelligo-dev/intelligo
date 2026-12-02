@@ -167,6 +167,57 @@ d("execution lifecycle (integration)", () => {
     ]);
   });
 
+  it("records what a run spent after the sweep settled it at less", async () => {
+    const settled: number[] = [];
+    const executions = createExecutions({
+      settleUsage: async ({ totalTokens }) => {
+        settled.push(totalTokens);
+        return {};
+      },
+    });
+    const run = await executions.begin({
+      workspaceId,
+      userId,
+      capability: "test.long",
+    });
+    // The run is still going: it has recorded two steps' worth.
+    await run.progress!({ usage: { inputTokens: 100, outputTokens: 20 } });
+    // The sweep takes it for dead and settles what the row holds.
+    await executions.reconcile(run.id, { abandonRunningAfterMs: 0 });
+
+    // The run then finishes, having spent more than was settled.
+    await run.complete({ usage: { inputTokens: 400, outputTokens: 90 } });
+
+    expect(settled).toEqual([120]);
+    const actions = await auditActions(run.id);
+    expect(actions[actions.length - 1]).toBe("execution.usage_after_reconcile");
+    const { rows } = await client.query<{ metadata: Record<string, number> }>(
+      `SELECT metadata FROM audit_events
+        WHERE resource_id = $1 AND action = 'execution.usage_after_reconcile'`,
+      [run.id]
+    );
+    expect(rows[0]!.metadata).toMatchObject({
+      settledTokens: 120,
+      reportedTokens: 490,
+      unchargedTokens: 370,
+    });
+  });
+
+  it("says nothing when a second complete reports what was already settled", async () => {
+    const executions = createExecutions({ settleUsage: async () => ({}) });
+    const run = await executions.begin({
+      workspaceId,
+      userId,
+      capability: "test.twice",
+    });
+    await run.complete({ usage: { inputTokens: 10, outputTokens: 2 } });
+    await run.complete({ usage: { inputTokens: 10, outputTokens: 2 } });
+
+    expect(await auditActions(run.id)).not.toContain(
+      "execution.usage_after_reconcile"
+    );
+  });
+
   it("charges exactly once when two completes race — the real CAS, not a mock", async () => {
     let charges = 0;
     const executions = createExecutions({

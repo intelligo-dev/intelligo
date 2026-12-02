@@ -5,7 +5,7 @@
  * optional peer and is never imported — the agent is typed structurally.
  */
 
-import type { Executions } from "@intelligo-dev/executions";
+import type { Executions, Workload } from "@intelligo-dev/executions";
 
 /**
  * The slice of a Mastra result the boundary reads. Deliberately
@@ -19,6 +19,22 @@ export type NativeUsage = {
   /** Older/other providers' spellings. */
   promptTokens?: number;
   completionTokens?: number;
+  /**
+   * The part of `inputTokens` the provider read from, and wrote to, its
+   * prompt cache. A model's cache rates differ from its input rate, so
+   * a run settled without these pays the full input price for tokens
+   * the provider billed at a fraction of it.
+   */
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
+  /** Mastra's spellings of the same two counts. */
+  cachedInputTokens?: number;
+  cacheCreationInputTokens?: number;
+  /** The AI SDK's, nested. */
+  inputTokenDetails?: {
+    cacheReadTokens?: number;
+    cacheWriteTokens?: number;
+  };
 };
 
 export type NativeResult = {
@@ -47,10 +63,22 @@ export function readUsage(result: NativeResult | undefined) {
   const usage = result?.totalUsage ?? result?.usage ?? {};
   const inputTokens = usage.inputTokens ?? usage.promptTokens ?? 0;
   const outputTokens = usage.outputTokens ?? usage.completionTokens ?? 0;
+  const cacheReadTokens =
+    usage.cacheReadTokens ??
+    usage.cachedInputTokens ??
+    usage.inputTokenDetails?.cacheReadTokens;
+  const cacheWriteTokens =
+    usage.cacheWriteTokens ??
+    usage.cacheCreationInputTokens ??
+    usage.inputTokenDetails?.cacheWriteTokens;
   return {
     inputTokens,
     outputTokens,
     totalTokens: usage.totalTokens ?? inputTokens + outputTokens,
+    // Named only when reported: an absent count is "not told", which
+    // settlement prices as uncached, and a zero is "none were cached".
+    ...(cacheReadTokens !== undefined ? { cacheReadTokens } : {}),
+    ...(cacheWriteTokens !== undefined ? { cacheWriteTokens } : {}),
   };
 }
 
@@ -100,6 +128,12 @@ export type RunWithExecutionOptions = {
    * model the run is settled against, whatever id the result reports.
    */
   model?: string;
+  /**
+   * What the run is expected to send: the prompt's size, how many model
+   * calls it may make, the most one call may write. Without it the hold
+   * is one call's worth, which an agent that loops over tools outruns.
+   */
+  workload?: Workload;
   requestId?: string;
   metadata?: Record<string, unknown>;
 };
@@ -142,6 +176,7 @@ export async function runWithExecution<T extends NativeResult>(
     capability: options.capability,
     requestId: options.requestId,
     model: options.model,
+    ...(options.workload ? { workload: options.workload } : {}),
     metadata: options.metadata,
   });
 
@@ -194,6 +229,7 @@ export async function streamWithExecution<T extends NativeResult>(
     capability: options.capability,
     requestId: options.requestId,
     model: options.model,
+    ...(options.workload ? { workload: options.workload } : {}),
     metadata: options.metadata,
   });
 

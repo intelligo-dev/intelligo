@@ -32,6 +32,7 @@ import { and, eq } from "drizzle-orm";
 import { executions } from "./db/schema";
 import { isUniqueViolation, requestIdTaken } from "./errors";
 import { recordExtendedHold } from "./hold";
+import { reportLateUsage } from "./late-usage";
 import type { EntitlementDecision, ExecutionPorts } from "./ports";
 import { PROVIDER_CURRENCY } from "./pricing";
 import {
@@ -204,40 +205,20 @@ export function createExecutions(ports: ExecutionPorts = {}) {
             totalTokens,
           }))
         ) {
-          // Usage that arrives after the run was failed — abandoned by
-          // the stale sweep while it still ran — was spent and is not
-          // charged now. Said so, rather than lost without a trace.
-          if (totalTokens > 0) {
-            const [current] = await db
-              .select({ status: executions.status })
-              .from(executions)
-              .where(eq(executions.id, id))
-              .limit(1);
-            if (current?.status === "failed") {
-              log.warn("Usage reported after the execution failed", {
-                executionId: id,
-                requestId,
-                model: model ?? null,
-                inputTokens,
-                outputTokens,
-              });
-              await recordAuditEvent({
-                workspaceId: input.workspaceId,
-                actorId: input.userId ?? null,
-                action: "execution.usage_after_failure",
-                resourceKind: "execution",
-                resourceId: id,
-                outcome: "failed",
-                metadata: {
-                  capability: input.capability,
-                  requestId,
-                  model: model ?? null,
-                  inputTokens,
-                  outputTokens,
-                },
-              });
-            }
-          }
+          // The run lost the right to settle: failed, or settled by
+          // the stale sweep while it still ran. What it reports now is
+          // not charged, and is recorded rather than dropped.
+          await reportLateUsage({
+            executionId: id,
+            requestId,
+            workspaceId: input.workspaceId,
+            userId: input.userId,
+            capability: input.capability,
+            model: model ?? null,
+            inputTokens,
+            outputTokens,
+            totalTokens,
+          });
           return;
         }
 
