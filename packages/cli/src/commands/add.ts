@@ -64,6 +64,8 @@ export type AddResult = {
   cron?: TemplateCron & { status: "written" | "present" | "manual" };
   /** The catalogue's steps left to the developer, printed after the files. */
   nextSteps?: string[];
+  /** Nothing was written: the rest says what a real run would do. */
+  dryRun?: true;
 };
 
 export type AddOptions = {
@@ -72,6 +74,8 @@ export type AddOptions = {
   frameworkVersion: string;
   /** Re-write files the consumer has customized. Off by default. */
   force?: boolean;
+  /** Work out the result and write nothing: no file, backup, cron or manifest. */
+  dryRun?: boolean;
   /**
    * Placeholder substitutions applied to template contents, e.g.
    * `{ __APP_NAME__: "acme" }`. Applied before hashing, so the
@@ -130,21 +134,25 @@ function readIfPresent(file: string): string | null {
  */
 function scheduleCron(
   appRoot: string,
-  cron: TemplateCron
+  cron: TemplateCron,
+  dryRun = false
 ): "written" | "present" | "manual" {
   const file = path.join(appRoot, VERCEL_CONFIG);
+  if (dryRun && readIfPresent(file) === null) return "written";
   const config = {
     $schema: "https://openapi.vercel.sh/vercel.json",
     crons: [cron],
   };
-  try {
-    // "wx" creates the file or fails on an existing one, in one step.
-    writeFileSync(file, JSON.stringify(config, null, 2) + "\n", {
-      flag: "wx",
-    });
-    return "written";
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+  if (!dryRun) {
+    try {
+      // "wx" creates the file or fails on an existing one, in one step.
+      writeFileSync(file, JSON.stringify(config, null, 2) + "\n", {
+        flag: "wx",
+      });
+      return "written";
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
   }
   try {
     const config = JSON.parse(readFileSync(file, "utf8")) as {
@@ -221,7 +229,9 @@ export function addFeature(feature: string, options: AddOptions): AddResult {
       .map((file) => file.target);
     if (replaced.length > 0) {
       result.backedUp = {
-        dir: backUp(options.appRoot, replaced),
+        dir: options.dryRun
+          ? path.join(".intelligo", "backup")
+          : backUp(options.appRoot, replaced),
         files: replaced,
       };
     }
@@ -254,8 +264,10 @@ export function addFeature(feature: string, options: AddOptions): AddResult {
       }
     }
 
-    mkdirSync(path.dirname(target), { recursive: true });
-    writeFileSync(target, contents);
+    if (!options.dryRun) {
+      mkdirSync(path.dirname(target), { recursive: true });
+      writeFileSync(target, contents);
+    }
     recorded.push({ path: file.target, hash: hashContents(contents) });
     result.written.push(file.target);
   }
@@ -263,8 +275,13 @@ export function addFeature(feature: string, options: AddOptions): AddResult {
   if (spec.cron) {
     result.cron = {
       ...spec.cron,
-      status: scheduleCron(options.appRoot, spec.cron),
+      status: scheduleCron(options.appRoot, spec.cron, options.dryRun),
     };
+  }
+
+  if (options.dryRun) {
+    result.dryRun = true;
+    return result;
   }
 
   writeManifest(
@@ -276,12 +293,16 @@ export function addFeature(feature: string, options: AddOptions): AddResult {
 }
 
 export function formatAddResult(r: AddResult): string {
-  const lines = [`${r.feature}:`];
+  const lines = [
+    r.dryRun ? `${r.feature} (dry run, nothing written):` : `${r.feature}:`,
+  ];
   if (r.deprecated) lines.push(`  ⚠ deprecated: ${r.deprecated}`);
   for (const f of r.written) lines.push(`  + ${f}`);
   if (r.backedUp) {
     lines.push(
-      `  (your copies of ${r.backedUp.files.join(", ")} are in ${r.backedUp.dir})`
+      r.dryRun
+        ? `  (your copies of ${r.backedUp.files.join(", ")} would be kept under ${r.backedUp.dir})`
+        : `  (your copies of ${r.backedUp.files.join(", ")} are in ${r.backedUp.dir})`
     );
   }
   for (const f of r.skippedCustomized)

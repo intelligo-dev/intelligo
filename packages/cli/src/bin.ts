@@ -221,7 +221,7 @@ function flagsOk(
 }
 
 function runAdd(rest: readonly string[]): number {
-  if (!flagsOk("add", rest, ["--force"])) return 2;
+  if (!flagsOk("add", rest, ["--force", "--dry-run"])) return 2;
   const feature = rest.find((a) => !a.startsWith("--"));
   if (!feature) {
     const catalogue = readCatalogue(TEMPLATES_DIR);
@@ -245,6 +245,7 @@ function runAdd(rest: readonly string[]): number {
     templatesDir: TEMPLATES_DIR,
     frameworkVersion: FRAMEWORK_VERSION,
     force: rest.includes("--force"),
+    dryRun: rest.includes("--dry-run"),
     variables:
       feature === "app-scaffold" ? scaffoldVariables(process.cwd()) : undefined,
   });
@@ -397,19 +398,23 @@ async function runSync(rest: readonly string[]): Promise<number> {
 }
 
 async function runRemove(rest: readonly string[]): Promise<number> {
-  if (!flagsOk("remove", rest, [])) return 2;
+  if (!flagsOk("remove", rest, ["--dry-run"])) return 2;
   const [name, ...extra] = itemNames(rest);
   const registryDir = resolveRegistryDir(TEMPLATES_DIR);
   if (!name || extra.length > 0 || !registryDir) {
-    console.error("Usage: intelligo remove <item>");
+    console.error("Usage: intelligo remove <item> [--dry-run]");
     return 2;
   }
-  const result = removeItem(name, {
-    appRoot: process.cwd(),
-    registryDir,
-    requires: readRegistryCatalogue(TEMPLATES_DIR).requires,
-    frameworkVersion: FRAMEWORK_VERSION,
-  });
+  const result = removeItem(
+    name,
+    {
+      appRoot: process.cwd(),
+      registryDir,
+      requires: readRegistryCatalogue(TEMPLATES_DIR).requires,
+      frameworkVersion: FRAMEWORK_VERSION,
+    },
+    { dryRun: rest.includes("--dry-run") }
+  );
   console.log(formatRemoveResult(name, result));
   return result.status === "removed" ? 0 : 1;
 }

@@ -44,6 +44,8 @@ export type RemoveResult =
       keptOwned?: string[];
       /** Where the deleted files edited by hand were copied first. */
       backedUp?: { dir: string; files: string[] };
+      /** Nothing was deleted: the rest says what a real run would do. */
+      dryRun?: true;
     }
   | { status: "not_installed" }
   | { status: "needed"; by: string[] };
@@ -55,7 +57,11 @@ export type RemoveResult =
  * is refused. A file edited since it was
  * installed is copied under `.intelligo/backup/` before it goes.
  */
-export function removeItem(name: string, context: SyncContext): RemoveResult {
+export function removeItem(
+  name: string,
+  context: SyncContext,
+  options: { dryRun?: boolean } = {}
+): RemoveResult {
   const manifest = readManifest(context.appRoot);
   const kept = manifest?.registry?.items ?? [];
   if (!manifest?.registry || !kept.includes(name)) {
@@ -102,6 +108,20 @@ export function removeItem(name: string, context: SyncContext): RemoveResult {
     }
     doomed.push(target);
   }
+  if (options.dryRun) {
+    return {
+      status: "removed",
+      dryRun: true,
+      deleted: doomed,
+      keptSeams,
+      ...(keptOwned.length > 0 ? { keptOwned } : {}),
+      ...(edited.length > 0
+        ? {
+            backedUp: { dir: path.join(".intelligo", "backup"), files: edited },
+          }
+        : {}),
+    };
+  }
   const backedUp =
     edited.length > 0
       ? { dir: backUp(context.appRoot, edited), files: edited }
@@ -134,10 +154,17 @@ export function formatRemoveResult(name: string, result: RemoveResult): string {
     return `✗ ${result.by.join(", ")} need(s) ${name}; remove that first.`;
   }
   return [
-    `✓ Removed ${name}: ${result.deleted.length} file(s) deleted.`,
+    ...(result.dryRun
+      ? [
+          `Dry run, nothing deleted. Removing ${name} would delete ${result.deleted.length} file(s):`,
+          ...result.deleted.map((f) => `  ${f}`),
+        ]
+      : [`✓ Removed ${name}: ${result.deleted.length} file(s) deleted.`]),
     ...(result.backedUp
       ? [
-          `Edited by hand, so copied to ${result.backedUp.dir} first:`,
+          result.dryRun
+            ? `Edited by hand, so they would be copied under ${result.backedUp.dir} first:`
+            : `Edited by hand, so copied to ${result.backedUp.dir} first:`,
           ...result.backedUp.files.map((f) => `  ${f}`),
         ]
       : []),

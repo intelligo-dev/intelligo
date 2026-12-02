@@ -23,7 +23,8 @@ intelligo migrate --check   Compare the framework's and the app's migrations to 
                             fresh | ahead | unmanaged | legacy)
 intelligo admin grant <email>  Make a signed-up user a platform admin (--force in production)
 intelligo admin revoke <email> Take platform admin away and end its sessions (--force in production)
-intelligo add <feature>     Generate consumer-owned source (--force to overwrite)
+intelligo add <feature>     Generate consumer-owned source (--force to overwrite;
+                            --dry-run lists the files and writes nothing)
 intelligo upgrade --check   Show what a template upgrade would change (--json)
 intelligo upgrade --diff <path>    How your copy differs from the current template
 intelligo upgrade --accept <path>  Keep your copy; stop reporting it as a conflict
@@ -33,7 +34,8 @@ intelligo sync [items…]     Install registry pages from this release's registr
                             hand-edited files; --check only reports, exit 1 on drift,
                             --json for CI; --diff <path> compares a file, a seam
                             included, with what the registry ships)
-intelligo remove <item>     Delete an installed page's files and forget it (seams stay)
+intelligo remove <item>     Delete an installed page's files and forget it (seams stay;
+                            --dry-run lists the files and deletes nothing)
 intelligo --version         Print the CLI's version
 Exit codes: 0 done, 1 a check found problems or the command failed,
 2 the command was used wrongly.

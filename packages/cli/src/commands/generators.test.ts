@@ -8,6 +8,7 @@
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import {
+  existsSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
@@ -167,6 +168,59 @@ describe("addFeature", () => {
         frameworkVersion: "0.0.0",
       })
     ).toThrow(/Unknown feature/);
+  });
+});
+
+describe("addFeature, as a dry run", () => {
+  const dryRun = (force = false) =>
+    addFeature("demo", {
+      appRoot,
+      templatesDir,
+      frameworkVersion: "0.0.0",
+      force,
+      dryRun: true,
+    });
+
+  it("says what it would write, and writes neither the file nor the manifest", () => {
+    const result = dryRun();
+
+    expect(result.written).toEqual(["app/demo/page.tsx"]);
+    expect(result.dryRun).toBe(true);
+    expect(existsSync(target())).toBe(false);
+    expect(readManifest(appRoot)).toBeNull();
+    expect(formatAddResult(result)).toContain("dry run");
+  });
+
+  it("says what it would leave alone, as the real run would", () => {
+    add();
+    writeFileSync(target(), "// mine\n");
+
+    expect(dryRun().skippedCustomized).toEqual(["app/demo/page.tsx"]);
+    expect(readFileSync(target(), "utf8")).toBe("// mine\n");
+  });
+
+  it("with --force names the files it would replace, and backs none up", () => {
+    add();
+    writeFileSync(target(), "// mine\n");
+
+    const result = dryRun(true);
+
+    expect(result.written).toEqual(["app/demo/page.tsx"]);
+    expect(result.backedUp?.files).toEqual(["app/demo/page.tsx"]);
+    expect(readFileSync(target(), "utf8")).toBe("// mine\n");
+    expect(existsSync(path.join(appRoot, ".intelligo", "backup"))).toBe(false);
+  });
+
+  it("does not schedule the cron it reports", () => {
+    const file = path.join(templatesDir, "manifest.json");
+    const catalogue = JSON.parse(readFileSync(file, "utf8"));
+    catalogue.demo.cron = { path: "/api/cron/demo", schedule: "0 3 * * *" };
+    writeFileSync(file, JSON.stringify(catalogue));
+
+    const result = dryRun();
+
+    expect(result.cron?.status).toBe("written");
+    expect(existsSync(path.join(appRoot, "vercel.json"))).toBe(false);
   });
 });
 
