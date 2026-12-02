@@ -34,6 +34,9 @@
  * - **Drop old rate-limit buckets.** Same.
  * - **Prune finished jobs** older than a week.
  * - **Prune read notifications** older than 90 days. Unread ones stay.
+ * - **Prune sessions and verification tokens** that expired more than a
+ *   week ago. Better-Auth removes one only when someone presents it;
+ *   the rest would stay for ever.
  * - **Purge deleted accounts** whose grace period
  *   (`ACCOUNT_DELETION_GRACE_DAYS`, 30 by default) has ended: the user
  *   row goes, with their private data; usage and billing rows stay
@@ -56,7 +59,10 @@ import {
   processTrialExpirations,
 } from "@intelligo-dev/billing";
 import { eraseActorFromAuditEvents } from "@intelligo-dev/audit";
-import { purgeDeletedAccounts } from "@intelligo-dev/auth";
+import {
+  pruneExpiredAuthRows,
+  purgeDeletedAccounts,
+} from "@intelligo-dev/auth";
 import { sweepAttachments } from "@intelligo-dev/core/attachments";
 import { pruneNotifications } from "@intelligo-dev/core/notifications";
 import {
@@ -161,6 +167,9 @@ export const GET = withCronSecret(async () => {
     ),
     notificationsPruned: await step("pruneNotifications", () =>
       pruneNotifications(new Date(Date.now() - PRUNE_NOTIFICATIONS_AFTER_MS))
+    ),
+    authRowsPruned: await step("pruneExpiredAuthRows", () =>
+      pruneExpiredAuthRows()
     ),
     deletedAccounts: await step("purgeDeletedAccounts", () =>
       purgeDeletedAccounts({

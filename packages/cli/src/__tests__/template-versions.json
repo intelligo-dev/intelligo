@@ -16,8 +16,8 @@
     "hash": "ea770e199ffd3c8fd1428bd628109738c44b20c756ced64ef55514b2ab9adc34"
   },
   "maintenance": {
-    "templateVersion": "1.6.0",
-    "hash": "6b186eb6088e884176532c2a2f59a5d83fdd82f2b2631f1555bc59aa203a29d4"
+    "templateVersion": "1.7.0",
+    "hash": "99b668061af99e9ecd46e213a917aa7cd98aad2484be8fb88fc751e649c8bbde"
   },
   "vitest": {
     "templateVersion": "1.0.0",

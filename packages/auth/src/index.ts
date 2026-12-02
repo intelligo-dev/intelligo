@@ -114,6 +114,7 @@ export {
   type PendingDeletion,
   type PurgeDeletedAccountsOptions,
 } from "./account-deletion";
+export { pruneExpiredAuthRows } from "./prune";
 
 export {
   createProfileService,
