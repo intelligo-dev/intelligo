@@ -5,7 +5,7 @@
 
 import { db } from "@intelligo-dev/core/db";
 import { money, type Money } from "@intelligo-dev/core/money";
-import { and, desc, eq, gte, inArray, lt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, lte, sql } from "drizzle-orm";
 
 import { executions } from "./db/schema";
 
@@ -227,15 +227,20 @@ export async function summarizeExecutionsByDay(
  * only reports; `createExecutions().reconcile()` repairs a row.
  */
 export async function findStaleExecutions(olderThan: Date, limit = 100) {
-  return db
-    .select()
-    .from(executions)
-    .where(
-      and(
-        inArray(executions.status, ["running", "settling"]),
-        lt(executions.startedAt, olderThan)
+  return (
+    db
+      .select()
+      .from(executions)
+      .where(
+        and(
+          inArray(executions.status, ["running", "settling"]),
+          lt(executions.startedAt, olderThan)
+        )
       )
-    )
-    .orderBy(desc(executions.startedAt))
-    .limit(limit);
+      // Oldest first: the row that has waited longest is settled first,
+      // and a backlog larger than `limit` drains from its far end rather
+      // than leaving the same old rows behind the newest hundred.
+      .orderBy(asc(executions.startedAt))
+      .limit(limit)
+  );
 }

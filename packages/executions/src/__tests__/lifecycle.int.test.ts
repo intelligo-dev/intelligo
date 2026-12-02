@@ -267,4 +267,37 @@ d("execution lifecycle (integration)", () => {
     const stale = await findStaleExecutions(new Date(Date.now() + 60_000));
     expect(stale.map((e) => e.requestId)).toContain(run.requestId);
   });
+
+  it("hands the sweep its oldest stale rows first, so a backlog drains from its far end", async () => {
+    const executions = createExecutions({});
+    const runs = [];
+    for (let index = 0; index < 3; index++) {
+      runs.push(
+        await executions.begin({
+          workspaceId,
+          userId,
+          capability: "test.backlog",
+        })
+      );
+    }
+    // Started an hour, two hours and three hours ago.
+    for (const [index, run] of runs.entries()) {
+      await client.query(
+        `UPDATE executions
+            SET started_at = (now() AT TIME ZONE 'utc') - make_interval(hours => $2)
+          WHERE id = $1`,
+        [run.id, index + 1]
+      );
+    }
+
+    const stale = (await findStaleExecutions(new Date(), 1000)).filter(
+      (row) => row.capability === "test.backlog"
+    );
+
+    expect(stale.map((row) => row.id)).toEqual([
+      runs[2]!.id,
+      runs[1]!.id,
+      runs[0]!.id,
+    ]);
+  });
 });

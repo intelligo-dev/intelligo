@@ -16,22 +16,24 @@
  *   curl -fsS -H "Authorization: Bearer $CRON_SECRET" \
  *     https://your-app.example/api/cron/maintenance
  *
- * What one run does, and why each step exists:
+ * What one run does, in this order, and why each step exists:
  *
- * - **Reconcile stale executions.** A row still `running` or `settling`
- *   past the chat route's `maxDuration` is usage nobody finished
- *   accounting for. `executions.reconcile` confirms a charge the
- *   ledger already holds, re-runs settlement from the recorded usage,
- *   or fails an abandoned run and releases its hold.
- * - **Drop expired reservations.** Admission already ignores them; this
- *   is table hygiene.
- * - **Drop old rate-limit buckets.** Same.
  * - **Expire trials and send reminders.** `hasActiveTrial` checks the
  *   end date inline, so admission is safe without this — feature
  *   access and the reminder emails are what it drives.
  * - **Return lapsed plan grants to free.** A plan granted with an end
  *   (`grantPlan({ days })`, a one-time local payment) stays on until
  *   this step moves it back.
+ * - **Reconcile stale executions**, oldest first, within a time budget.
+ *   A row still `running` or `settling` past the chat route's
+ *   `maxDuration` is usage nobody finished accounting for.
+ *   `executions.reconcile` confirms a charge the ledger already holds,
+ *   re-runs settlement from the recorded usage, or fails an abandoned
+ *   run and releases its hold. What the budget leaves is reported as
+ *   `reconcileDeferred` and taken up by the next run.
+ * - **Drop expired reservations.** Admission already ignores them; this
+ *   is table hygiene.
+ * - **Drop old rate-limit buckets.** Same.
  * - **Prune finished jobs** older than a week.
  * - **Prune read notifications** older than 90 days. Unread ones stay.
  * - **Purge deleted accounts** whose grace period
@@ -74,8 +76,17 @@ const log = createLogger("cron.maintenance");
 
 export const maxDuration = 60;
 
-/** Executions older than this and still non-terminal are reconciled. */
+/**
+ * Executions older than this and still non-terminal are reconciled.
+ * Keep it above the longest run the app allows: a run still going when
+ * it is reconciled is settled at what it had spent by then.
+ */
 const STALE_AFTER_MS = 10 * 60_000;
+/**
+ * How long one run spends reconciling before it moves on, well inside
+ * `maxDuration`: the steps after it are the ones that must not starve.
+ */
+const RECONCILE_BUDGET_MS = 35_000;
 /** Finished jobs older than this are pruned. */
 const PRUNE_JOBS_AFTER_MS = 7 * 24 * 60 * 60_000;
 /** Read notifications older than this are pruned. */
@@ -88,22 +99,36 @@ const UNCLAIMED_UPLOAD_AFTER_MS = 24 * 60 * 60_000;
 export const GET = withCronSecret(async () => {
   composeIntelligo();
   const errors: string[] = [];
+  const startedAt = Date.now();
   const step = async <T>(name: string, run: () => Promise<T>): Promise<T | null> => {
     try {
       return await run();
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      log.error(`${name} failed`, { error: message });
-      errors.push(`${name}: ${message}`);
+      log.error(`${name} failed`, { error });
+      errors.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
       return null;
     }
   };
 
+  // What has a date on it comes first: a trial that ended, a plan grant
+  // that lapsed. Both are quick, and neither may wait behind a backlog.
+  const trials = await step("processTrialExpirations", processTrialExpirations);
+  const planGrants = await step("processExpiredPlanGrants", processExpiredPlanGrants);
+
+  // Then the stale executions, oldest first, for as long as the budget
+  // lasts. After an incident there can be more than one run settles;
+  // what is left is counted and taken up by the next run, instead of
+  // this one being killed at `maxDuration` with every later step unrun.
   const stale = await step("findStaleExecutions", () =>
     findStaleExecutions(new Date(Date.now() - STALE_AFTER_MS))
   );
   const reconciled: Record<string, number> = {};
-  for (const row of stale ?? []) {
+  let reconcileDeferred = 0;
+  for (const [index, row] of (stale ?? []).entries()) {
+    if (Date.now() - startedAt > RECONCILE_BUDGET_MS) {
+      reconcileDeferred = (stale ?? []).length - index;
+      break;
+    }
     const result = await step(`reconcile ${row.id}`, () =>
       executions.reconcile(row.id, { abandonRunningAfterMs: STALE_AFTER_MS })
     );
@@ -113,10 +138,11 @@ export const GET = withCronSecret(async () => {
   const summary = {
     staleExecutions: stale?.length ?? 0,
     reconciled,
+    reconcileDeferred,
     expiredReservationsDeleted: await step("cleanupExpiredReservations", cleanupExpiredReservations),
     rateLimitEntriesDeleted: await step("cleanupRateLimitEntries", cleanupRateLimitEntries),
-    trials: await step("processTrialExpirations", processTrialExpirations),
-    planGrants: await step("processExpiredPlanGrants", processExpiredPlanGrants),
+    trials,
+    planGrants,
     jobsPruned: await step("pruneJobs", () =>
       pruneJobs(new Date(Date.now() - PRUNE_JOBS_AFTER_MS))
     ),

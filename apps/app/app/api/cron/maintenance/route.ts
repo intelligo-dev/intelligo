@@ -2,41 +2,52 @@
  * Maintenance route: the periodic work the framework relies on.
  *
  * Mount a scheduler at GET /api/cron/maintenance with
- * `Authorization: Bearer $CRON_SECRET` every few minutes. On Vercel,
- * add an entry to `crons` in vercel.json with this path and a
- * five-minute schedule (`0-59/5 * * * *`); Vercel sends the header
- * itself.
+ * `Authorization: Bearer $CRON_SECRET` every five minutes. A stale
+ * execution is reconciled once it is ten minutes old, so the cadence
+ * decides how long an abandoned run keeps its credit hold.
  *
- * What one run does, and why each step exists:
+ * This reference deployment is on a plan that runs a cron once a day,
+ * and its vercel.json says so. That is a limit of where it is hosted,
+ * not a schedule to copy: an app with users runs this every five
+ * minutes, from vercel.json or from a scheduler of its own —
  *
- * - **Reconcile stale executions.** A row still `running` or `settling`
- *   past the chat route's `maxDuration` is usage nobody finished
- *   accounting for. `executions.reconcile` confirms a charge the
- *   ledger already holds, re-runs settlement from the recorded usage,
- *   or fails an abandoned run and releases its hold.
- * - **Drop expired reservations.** Admission already ignores them; this
- *   is table hygiene.
- * - **Drop old rate-limit buckets.** Same.
+ *   curl -fsS -H "Authorization: Bearer $CRON_SECRET" \
+ *     https://your-app.example/api/cron/maintenance
+ *
+ * What one run does, in this order, and why each step exists:
+ *
  * - **Expire trials and send reminders.** `hasActiveTrial` checks the
  *   end date inline, so admission is safe without this — feature
  *   access and the reminder emails are what it drives.
  * - **Return lapsed plan grants to free.** A plan granted with an end
  *   (`grantPlan({ days })`, a one-time local payment) stays on until
  *   this step moves it back.
+ * - **Reconcile stale executions**, oldest first, within a time budget.
+ *   A row still `running` or `settling` past the chat route's
+ *   `maxDuration` is usage nobody finished accounting for.
+ *   `executions.reconcile` confirms a charge the ledger already holds,
+ *   re-runs settlement from the recorded usage, or fails an abandoned
+ *   run and releases its hold. What the budget leaves is reported as
+ *   `reconcileDeferred` and taken up by the next run.
+ * - **Drop expired reservations.** Admission already ignores them; this
+ *   is table hygiene.
+ * - **Drop old rate-limit buckets.** Same.
  * - **Prune finished jobs** older than a week.
  * - **Prune read notifications** older than 90 days. Unread ones stay.
  * - **Purge deleted accounts** whose grace period
  *   (`ACCOUNT_DELETION_GRACE_DAYS`, 30 by default) has ended: the user
  *   row goes, with their private data; usage and billing rows stay
  *   unattributed, and both audit trails forget who they were.
+ * - **Delete what uploads leave behind**, when a storage adapter is
+ *   bound: uploads no conversation claimed within a day, and the
+ *   objects of attachment rows deleted since — by a deleted chat, or a
+ *   workspace or user deletion cascading — which the database queues.
  *
  * Draining the job queue is NOT done here: `drain` needs your handlers,
  * so give it its own route (or call it below once you have some).
  *
  * This file is yours. Add product maintenance to it freely.
  */
-
-import { timingSafeEqual } from "node:crypto";
 
 import {
   cleanupExpiredReservations,
@@ -46,10 +57,16 @@ import {
 } from "@intelligo-dev/billing";
 import { eraseActorFromAuditEvents } from "@intelligo-dev/audit";
 import { purgeDeletedAccounts } from "@intelligo-dev/auth";
+import { sweepAttachments } from "@intelligo-dev/core/attachments";
+import { pruneNotifications } from "@intelligo-dev/core/notifications";
+import {
+  getStorageAdapter,
+  hasStorageAdapter,
+} from "@intelligo-dev/core/storage";
 import { findStaleExecutions } from "@intelligo-dev/executions";
 import { pruneJobs } from "@intelligo-dev/jobs";
 import { createLogger } from "@intelligo-dev/core/logger";
-import { pruneNotifications } from "@intelligo-dev/core/notifications";
+import { withCronSecret } from "@intelligo-dev/next/route";
 
 import { composeIntelligo, executions } from "@/lib/intelligo";
 
@@ -57,34 +74,30 @@ const log = createLogger("cron.maintenance");
 
 export const maxDuration = 60;
 
-/** Executions older than this and still non-terminal are reconciled. */
+/**
+ * Executions older than this and still non-terminal are reconciled.
+ * Keep it above the longest run the app allows: a run still going when
+ * it is reconciled is settled at what it had spent by then.
+ */
 const STALE_AFTER_MS = 10 * 60_000;
+/**
+ * How long one run spends reconciling before it moves on, well inside
+ * `maxDuration`: the steps after it are the ones that must not starve.
+ */
+const RECONCILE_BUDGET_MS = 35_000;
 /** Finished jobs older than this are pruned. */
 const PRUNE_JOBS_AFTER_MS = 7 * 24 * 60 * 60_000;
 /** Read notifications older than this are pruned. */
 const PRUNE_NOTIFICATIONS_AFTER_MS = 90 * 24 * 60 * 60_000;
+/** An upload no conversation claimed within this long is deleted. */
+const UNCLAIMED_UPLOAD_AFTER_MS = 24 * 60 * 60_000;
 
-/** Constant-time bearer comparison; length is compared too. */
-function bearerMatches(header: string | null, secret: string): boolean {
-  if (!header?.startsWith("Bearer ")) return false;
-  const token = Buffer.from(header.slice("Bearer ".length));
-  const expected = Buffer.from(secret);
-  if (token.length !== expected.length) return false;
-  return timingSafeEqual(token, expected);
-}
-
-export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || secret.length < 32) {
-    log.error("CRON_SECRET missing or shorter than 32 chars — refusing");
-    return new Response("Forbidden", { status: 403 });
-  }
-  if (!bearerMatches(request.headers.get("authorization"), secret)) {
-    return new Response("Unauthorized", { status: 401 });
-  }
-
+// `withCronSecret` answers 401 to a caller without the bearer secret,
+// and 403 to everyone while CRON_SECRET is unset or under 32 characters.
+export const GET = withCronSecret(async () => {
   composeIntelligo();
   const errors: string[] = [];
+  const startedAt = Date.now();
   const step = async <T>(
     name: string,
     run: () => Promise<T>
@@ -92,18 +105,36 @@ export async function GET(request: Request) {
     try {
       return await run();
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      log.error(`${name} failed`, { error: message });
-      errors.push(`${name}: ${message}`);
+      log.error(`${name} failed`, { error });
+      errors.push(
+        `${name}: ${error instanceof Error ? error.message : String(error)}`
+      );
       return null;
     }
   };
 
+  // What has a date on it comes first: a trial that ended, a plan grant
+  // that lapsed. Both are quick, and neither may wait behind a backlog.
+  const trials = await step("processTrialExpirations", processTrialExpirations);
+  const planGrants = await step(
+    "processExpiredPlanGrants",
+    processExpiredPlanGrants
+  );
+
+  // Then the stale executions, oldest first, for as long as the budget
+  // lasts. After an incident there can be more than one run settles;
+  // what is left is counted and taken up by the next run, instead of
+  // this one being killed at `maxDuration` with every later step unrun.
   const stale = await step("findStaleExecutions", () =>
     findStaleExecutions(new Date(Date.now() - STALE_AFTER_MS))
   );
   const reconciled: Record<string, number> = {};
-  for (const row of stale ?? []) {
+  let reconcileDeferred = 0;
+  for (const [index, row] of (stale ?? []).entries()) {
+    if (Date.now() - startedAt > RECONCILE_BUDGET_MS) {
+      reconcileDeferred = (stale ?? []).length - index;
+      break;
+    }
     const result = await step(`reconcile ${row.id}`, () =>
       executions.reconcile(row.id, { abandonRunningAfterMs: STALE_AFTER_MS })
     );
@@ -114,6 +145,7 @@ export async function GET(request: Request) {
   const summary = {
     staleExecutions: stale?.length ?? 0,
     reconciled,
+    reconcileDeferred,
     expiredReservationsDeleted: await step(
       "cleanupExpiredReservations",
       cleanupExpiredReservations
@@ -122,11 +154,8 @@ export async function GET(request: Request) {
       "cleanupRateLimitEntries",
       cleanupRateLimitEntries
     ),
-    trials: await step("processTrialExpirations", processTrialExpirations),
-    planGrants: await step(
-      "processExpiredPlanGrants",
-      processExpiredPlanGrants
-    ),
+    trials,
+    planGrants,
     jobsPruned: await step("pruneJobs", () =>
       pruneJobs(new Date(Date.now() - PRUNE_JOBS_AFTER_MS))
     ),
@@ -140,9 +169,17 @@ export async function GET(request: Request) {
         },
       })
     ),
+    attachments: hasStorageAdapter()
+      ? await step("sweepAttachments", () =>
+          sweepAttachments({
+            storage: getStorageAdapter(),
+            olderThan: new Date(Date.now() - UNCLAIMED_UPLOAD_AFTER_MS),
+          })
+        )
+      : null,
     errors,
   };
 
   log.info("Maintenance run", summary);
   return Response.json(summary, { status: errors.length ? 207 : 200 });
-}
+});
