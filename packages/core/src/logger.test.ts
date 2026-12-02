@@ -85,6 +85,60 @@ describe("Logger", () => {
       expect(String(error.stack)).toContain("bad row");
     });
 
+    it("takes the secrets out of an Error's own text, in its cause too", async () => {
+      // A driver or a provider writes what it was given into its error:
+      // the connection string, the key. Redaction by key name never
+      // sees those, since the key is `message`.
+      const { _createLoggerWithStream } = await import("./logger");
+      const { stream, getOutput, getLines } = createTestStream();
+      const log = _createLoggerWithStream("TestModule", stream);
+      const cause = new Error(
+        "connect ECONNREFUSED postgres://app_user:s3cr3t-pw@db.internal:5432/app"
+      );
+      log.error("Settlement failed", {
+        error: Object.assign(
+          new Error(
+            "401 from provider: Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig was rejected (key sk_live_51Nabcdefghijklmnop, signing whsec_abcdefghijklmnop123)"
+          ),
+          { cause }
+        ),
+      });
+
+      const output = getOutput();
+      for (const secret of [
+        "s3cr3t-pw",
+        "app_user:",
+        "eyJhbGciOiJIUzI1NiJ9",
+        "sk_live_51Nabcdefghijklmnop",
+        "whsec_abcdefghijklmnop123",
+      ]) {
+        expect(output).not.toContain(secret);
+      }
+      const { error } = JSON.parse(getLines()[0]!) as {
+        error: { message: string; stack: string; cause: { message: string } };
+      };
+      // What is left still says what happened and where.
+      expect(error.message).toContain("401 from provider");
+      expect(error.message).toContain("Bearer [REDACTED]");
+      expect(error.cause.message).toBe(
+        "connect ECONNREFUSED postgres://[REDACTED]@db.internal:5432/app"
+      );
+      expect(error.stack).toContain("logger.test.ts");
+    });
+
+    it("leaves an Error's text alone when it holds nothing shaped like a secret", async () => {
+      const { _createLoggerWithStream } = await import("./logger");
+      const { stream, getLines } = createTestStream();
+      const log = _createLoggerWithStream("TestModule", stream);
+      const message =
+        "Cannot read properties of undefined (reading 'id') at https://app.example.com/chat?step=2, task risk_review, skill sk-1";
+      log.error("Turn failed", { error: new Error(message) });
+      const { error } = JSON.parse(getLines()[0]!) as {
+        error: { message: string };
+      };
+      expect(error.message).toBe(message);
+    });
+
     it("logs warn level messages", async () => {
       const { _createLoggerWithStream } = await import("./logger");
       const { stream, getOutput } = createTestStream();

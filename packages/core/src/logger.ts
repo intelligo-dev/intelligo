@@ -91,6 +91,35 @@ function isIdKey(key: string): boolean {
 const MAX_REDACT_DEPTH = 6;
 
 /**
+ * What a secret looks like inside free text. Redaction by key name
+ * cannot see these: a driver puts the connection string into its
+ * error's message, a provider its key, and the key there is `message`.
+ */
+const SECRETS_IN_TEXT: ReadonlyArray<[RegExp, string]> = [
+  // `scheme://user:password@host`: the credentials go, the host stays.
+  [/([a-z][a-z0-9+.-]*:\/\/)[^\s/@:]+(?::[^\s/@]*)?@/gi, "$1[REDACTED]@"],
+  [/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/g, "Bearer [REDACTED]"],
+  // Provider key shapes: `sk_live_…`, `rk_test_…`, `whsec_…`, `sk-…`.
+  [
+    /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{8,}|\bwhsec_[A-Za-z0-9]{8,}|\bsk-[A-Za-z0-9_-]{16,}/g,
+    "[REDACTED]",
+  ],
+];
+
+/**
+ * An error's message or stack with anything shaped like a secret
+ * replaced. In every environment: an error's text is read by whoever
+ * reads the log, and a development log is pasted into an issue.
+ */
+function scrubSecrets(text: string): string {
+  let scrubbed = text;
+  for (const [pattern, replacement] of SECRETS_IN_TEXT) {
+    scrubbed = scrubbed.replace(pattern, replacement);
+  }
+  return scrubbed;
+}
+
+/**
  * An `Error` as data. Its fields are not own enumerable properties, so
  * logged as-is it prints `{}`: the name, message, stack, a `code` and the
  * `cause` chain are copied out.
@@ -98,9 +127,9 @@ const MAX_REDACT_DEPTH = 6;
 function serializeError(error: Error, depth: number): Record<string, unknown> {
   const out: Record<string, unknown> = {
     type: error.name,
-    message: error.message,
+    message: scrubSecrets(error.message),
   };
-  if (error.stack) out.stack = error.stack;
+  if (error.stack) out.stack = scrubSecrets(error.stack);
   const code = (error as { code?: unknown }).code;
   if (code !== undefined) out.code = code;
   const cause = (error as { cause?: unknown }).cause;
