@@ -228,7 +228,7 @@
       "components/ui/popover.tsx": "b1720dbd03883d23815bac75134644e0c361f2877da6596d910a446b4247e650",
       "components/ui/tooltip.tsx": "484b94bf7e6e4aa2ef7fb6b17fd10a0b3263aac2d68624c58d69ee689f204c8f",
       "components/ui/ai-sidebar.tsx": "cd1593eaa385b4816a8f0bb9601d10a706b7b09e18a0b6d09f0777faf864c711",
-      "app/[locale]/(app)/layout.tsx": "53bdf5904a7aa347856a00f75df6e975aac9ec625faee5bcba2979eec7fea9eb",
+      "app/[locale]/(app)/layout.tsx": "efad7ec35aa6a43e6cc7052a27c09d3bbaaaa82b773be9abbc8d07c258994d24",
       "components/shell/app-sidebar.tsx": "24244aeab134f2af0344e422b3702983e7bf6d1aa0bed44917654e51cc35d884",
       "components/shell/workspace-switcher.tsx": "3f928f3c9b123a71839bd1226c5a0a8bb257a9fdc08a6d89b3f05a65b3f28c37",
       "components/shell/user-menu.tsx": "34f0c6f36357876678d221adc98fbc0a4717af9f4658a25a1a6f82b82633f29d",
