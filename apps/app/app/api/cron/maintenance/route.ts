@@ -45,6 +45,10 @@
  *   bound: uploads no conversation claimed within a day, and the
  *   objects of attachment rows deleted since — by a deleted chat, or a
  *   workspace or user deletion cascading — which the database queues.
+ * - **Record the run.** The `maintenance` health check reads it and
+ *   reports `down` once three expected runs are missed. This
+ *   deployment's daily schedule is what lib/intelligo.ts tells it to
+ *   expect, with `setMaintenanceCadence`.
  *
  * Draining the job queue is NOT done here: `drain` needs your handlers,
  * so give it its own route (or call it below once you have some).
@@ -58,6 +62,7 @@ import {
   processExpiredPlanGrants,
   processTrialExpirations,
 } from "@intelligo-dev/billing";
+import { MAINTENANCE_RUN, recordMaintenanceRun } from "@intelligo-dev/admin";
 import { eraseActorFromAuditEvents } from "@intelligo-dev/audit";
 import {
   pruneExpiredAuthRows,
@@ -188,6 +193,15 @@ export const GET = withCronSecret(async () => {
       : null,
     errors,
   };
+
+  // Last: that this run happened. The health check reads it, and says
+  // so when the scheduler stops calling this route.
+  await step("recordMaintenanceRun", () =>
+    recordMaintenanceRun(MAINTENANCE_RUN, {
+      ok: errors.length === 0,
+      summary,
+    })
+  );
 
   log.info("Maintenance run", summary);
   return Response.json(summary, { status: errors.length ? 207 : 200 });

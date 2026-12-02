@@ -39,6 +39,10 @@
  * - **Prune sessions and verification tokens** that expired more than a
  *   week ago. Better-Auth removes one only when someone presents it;
  *   the rest would stay for ever.
+ * - **Record the run.** The `maintenance` health check reads it and
+ *   reports `down` once three expected runs are missed. It expects one
+ *   every five minutes; a deployment on another schedule says so with
+ *   `setMaintenanceCadence` in lib/intelligo.ts.
  * - **Purge deleted accounts** whose grace period
  *   (`ACCOUNT_DELETION_GRACE_DAYS`, 30 by default) has ended: the user
  *   row goes, with their private data; usage and billing rows stay
@@ -61,6 +65,7 @@ import {
   processTrialExpirations,
 } from "@intelligo-dev/billing";
 import { eraseActorFromAuditEvents } from "@intelligo-dev/audit";
+import { MAINTENANCE_RUN, recordMaintenanceRun } from "@intelligo-dev/admin";
 import {
   pruneExpiredAuthRows,
   purgeDeletedAccounts,
@@ -175,6 +180,15 @@ export const GET = withCronSecret(async () => {
       : null,
     errors,
   };
+
+  // Last: that this run happened. The health check reads it, and says
+  // so when the scheduler stops calling this route.
+  await step("recordMaintenanceRun", () =>
+    recordMaintenanceRun(MAINTENANCE_RUN, {
+      ok: errors.length === 0,
+      summary,
+    })
+  );
 
   log.info("Maintenance run", summary);
   return Response.json(summary, { status: errors.length ? 207 : 200 });

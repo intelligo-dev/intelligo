@@ -14,6 +14,7 @@ import { jobs } from "@intelligo-dev/jobs";
 import { and, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 
 import { assertPlatformAdmin } from "./gate";
+import { checkMaintenance } from "./maintenance";
 
 export type HealthStatus = "ok" | "degraded" | "down" | "unconfigured";
 
@@ -187,6 +188,8 @@ const BUILT_IN: IntegrationProbe[] = [
   { key: "database", label: "Database", check: checkDatabase },
   { key: "jobs", label: "Job queue", check: checkJobs },
   { key: "settlement", label: "Execution settlement", check: checkSettlement },
+  // Last, and one query: whether the scheduled route still runs.
+  { key: "maintenance", label: "Maintenance", check: () => checkMaintenance() },
 ];
 
 /**

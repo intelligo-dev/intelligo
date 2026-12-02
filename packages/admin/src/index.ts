@@ -72,3 +72,9 @@ export {
   type IntegrationHealth,
   type IntegrationProbe,
 } from "./health";
+export {
+  MAINTENANCE_RUN,
+  checkMaintenance,
+  recordMaintenanceRun,
+  setMaintenanceCadence,
+} from "./maintenance";

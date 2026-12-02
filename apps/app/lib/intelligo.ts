@@ -23,6 +23,7 @@ import {
   registerTeamMemberLimits,
   setDefaultProductSlug,
 } from "@intelligo-dev/billing/plans";
+import { setMaintenanceCadence } from "@intelligo-dev/admin";
 import { setWorkspaceCreatedHandler } from "@intelligo-dev/auth";
 import { assertEnv } from "@intelligo-dev/core/env";
 import {
@@ -112,6 +113,11 @@ function bind(): void {
   // asks `@intelligo-dev/core/request-context` and stays usable from a
   // worker or a test.
   setRequestContextSource(nextRequestContext);
+
+  // This deployment's host runs a cron once a day (vercel.json), so the
+  // maintenance health check is told to expect that, not the five
+  // minutes it expects of an app with users.
+  setMaintenanceCadence(24 * 60 * 60_000);
 
   // Work the framework starts without awaiting — an auth email, a new
   // workspace's bootstrap — keeps running after the response, which a

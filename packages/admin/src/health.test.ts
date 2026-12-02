@@ -112,8 +112,16 @@ describe("getIntegrationHealth", () => {
     expect(rows.map((r) => r.key).sort()).toEqual([
       "database",
       "jobs",
+      "maintenance",
       "settlement",
     ]);
+  });
+
+  it("does not raise an alarm over a maintenance route that has never recorded a run", async () => {
+    // An app whose route predates the heartbeat is not broken by upgrading.
+    const row = find(await getIntegrationHealth(), "maintenance");
+
+    expect(row.status).toBe("unconfigured");
   });
 
   it("reads a healthy database round-trip as ok", async () => {
@@ -169,6 +177,7 @@ describe("getIntegrationHealth", () => {
     expect(rows.map((row) => row.key).sort()).toEqual([
       "database",
       "jobs",
+      "maintenance",
       "settlement",
       "stripe",
     ]);
