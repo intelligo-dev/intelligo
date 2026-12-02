@@ -315,6 +315,7 @@ jobs:
             packages/executions/src/__tests__ \
             packages/jobs/src/__tests__ \
             packages/billing/src/__tests__ \
+            packages/chat/src/__tests__ \
             packages/admin/src/__tests__ \
             packages/auth/src/raw-organization-paths.int.test.ts \
             packages/auth/src/rate-limit.int.test.ts \
