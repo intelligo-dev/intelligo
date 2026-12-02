@@ -62,6 +62,12 @@ export const conversations = pgTable(
       table.workspaceId,
       table.userId
     ),
+    // A reader's own list, newest change first: the history sidebar.
+    index("conversations_workspace_user_updated_idx").on(
+      table.workspaceId,
+      table.userId,
+      table.updatedAt.desc()
+    ),
     uniqueIndex("conversations_share_token_idx").on(table.shareToken),
   ]
 );

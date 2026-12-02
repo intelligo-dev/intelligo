@@ -78,6 +78,13 @@
       "when": 1794750222486,
       "tag": "0010_deployment_spend",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796222300186,
+      "tag": "0011_list_indexes",
+      "breakpoints": true
     }
   ]
 }

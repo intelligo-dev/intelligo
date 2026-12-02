@@ -83,6 +83,12 @@ export const usageRecords = pgTable(
       table.requestId
     ),
     index("usage_records_user_id_idx").on(table.userId),
+    // The whole ledger, newest first: the platform console's list and
+    // its windowed totals, which name no workspace.
+    index("usage_records_recorded_at_id_idx").on(
+      table.recordedAt.desc(),
+      table.id.desc()
+    ),
   ]
 );
 

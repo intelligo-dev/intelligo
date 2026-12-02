@@ -517,6 +517,52 @@ d("conversations service — real DB integration", () => {
     expect(stillThere.id).toBe(untouched.id);
   });
 
+  it("a conversation someone continues moves to the top of their list", async () => {
+    const older = await service.createConversation(actor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const newer = await service.createConversation(actor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+    });
+
+    const before = await service.listConversations(actor, { limit: 100 });
+    expect(before[0]!.id).toBe(newer.id);
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await service.upsertMessages(older.id, [
+      {
+        id: `m-continue-${suffix}`,
+        role: "user",
+        parts: [{ type: "text", text: "back to this one" }],
+      },
+    ]);
+
+    const after = await service.listConversations(actor, { limit: 100 });
+    expect(after[0]!.id).toBe(older.id);
+    expect(after[1]!.id).toBe(newer.id);
+
+    const history = await service.getConversationHistory(actor, { limit: 1 });
+    expect(history.chats[0]!.id).toBe(older.id);
+    expect(after[0]!.updatedAt.getTime()).toBeGreaterThan(
+      older.updatedAt.getTime()
+    );
+  });
+
+  it("storing a message again does not reorder the list a second time for nothing", async () => {
+    const conversation = await service.createConversation(actor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+    });
+    await service.upsertMessages(conversation.id, []);
+    const [row] = (
+      await service.listConversations(actor, { limit: 100 })
+    ).filter((c) => c.id === conversation.id);
+    expect(row!.updatedAt.getTime()).toBe(conversation.updatedAt.getTime());
+  });
+
   it("getConversationHistory paginates with a cursor scoped to the actor", async () => {
     for (let i = 0; i < 3; i++) {
       await service.createConversation(actor, {

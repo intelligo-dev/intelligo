@@ -381,18 +381,28 @@ export async function upsertMessages(
     createdAt: new Date(baseMs + i),
   }));
 
-  await db
-    .insert(messages)
-    .values(rows)
-    .onConflictDoUpdate({
-      target: messages.id,
-      set: {
-        parts: sql`excluded.parts`,
-      },
-      // A message keeps its role: a user message sent under an
-      // assistant message's id must not rewrite what the model said.
-      setWhere: sql`${messages.conversationId} = excluded.conversation_id and ${messages.role} = excluded.role`,
-    });
+  // One transaction: the list a reader sees is ordered by when a
+  // conversation last changed, so a turn that stores a message and
+  // leaves the conversation's time behind would file it under the day
+  // it was started.
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(messages)
+      .values(rows)
+      .onConflictDoUpdate({
+        target: messages.id,
+        set: {
+          parts: sql`excluded.parts`,
+        },
+        // A message keeps its role: a user message sent under an
+        // assistant message's id must not rewrite what the model said.
+        setWhere: sql`${messages.conversationId} = excluded.conversation_id and ${messages.role} = excluded.role`,
+      });
+    await tx
+      .update(conversations)
+      .set({ updatedAt: new Date(baseMs) })
+      .where(eq(conversations.id, conversationId));
+  });
 }
 
 /** Update a message's parts (e.g. for a tool-approval flow). */
