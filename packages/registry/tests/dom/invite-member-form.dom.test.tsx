@@ -72,6 +72,49 @@ describe("InviteMemberForm", () => {
     expect(toastSuccess).not.toHaveBeenCalled();
   });
 
+  it("announces a refusal, and ties it to the field it is about", async () => {
+    inviteMember.mockResolvedValue({
+      success: false,
+      error: "That address already has an invitation.",
+    });
+    const user = userEvent.setup();
+    show();
+    expect(email().getAttribute("aria-invalid")).toBeNull();
+    expect(email().getAttribute("aria-describedby")).toBeNull();
+
+    await user.type(email(), "again@example.com");
+    await user.click(submit());
+
+    // An alert is read out when it appears; a plain paragraph is not.
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("That address already has an invitation.");
+    expect(email().getAttribute("aria-invalid")).toBe("true");
+    expect(email().getAttribute("aria-describedby")).toBe(alert.id);
+    expect(alert.id).not.toBe("");
+  });
+
+  it("keeps the field focusable while the action runs", async () => {
+    let finish: (value: { success: true }) => void = () => {};
+    inviteMember.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    const user = userEvent.setup();
+    show();
+
+    await user.type(email(), "slow@example.com{Enter}");
+
+    // A disabled field drops the focus a keyboard user sent the form
+    // from; a read-only one keeps it and still cannot be changed.
+    await waitFor(() => expect(email().readOnly).toBe(true));
+    expect(email().disabled).toBe(false);
+    expect(document.activeElement).toBe(email());
+
+    finish({ success: true });
+    await waitFor(() => expect(email().readOnly).toBe(false));
+  });
+
   it("says it is sending while the action runs, and cannot be sent twice", async () => {
     let finish: (value: { success: true }) => void = () => {};
     inviteMember.mockReturnValue(

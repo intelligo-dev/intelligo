@@ -108,7 +108,15 @@ export function WorkspaceSettingsForm({
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && (
+              <p
+                id="workspace-form-error"
+                role="alert"
+                className="text-sm text-destructive"
+              >
+                {error}
+              </p>
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="name">{t("form.nameLabel")}</Label>
@@ -116,7 +124,12 @@ export function WorkspaceSettingsForm({
                 id="name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                disabled={!canEdit || isPending}
+                // A member who may not edit sees a disabled field; while
+                // saving it is read-only, so the focus stays put.
+                disabled={!canEdit}
+                readOnly={isPending}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "workspace-form-error" : undefined}
                 required
                 minLength={2}
                 maxLength={50}
@@ -129,7 +142,10 @@ export function WorkspaceSettingsForm({
                 id="slug"
                 value={slug}
                 onChange={(event) => setSlug(event.target.value)}
-                disabled={!canEdit || isPending}
+                disabled={!canEdit}
+                readOnly={isPending}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "workspace-form-error" : undefined}
                 required
                 minLength={2}
                 maxLength={50}
