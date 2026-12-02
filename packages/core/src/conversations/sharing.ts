@@ -6,6 +6,7 @@
 import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
 import { db } from "../db";
 import { conversations, member, messages, users } from "../db/schema";
+import { createRegistryRef } from "../registry";
 import { ConversationServiceError } from "./errors";
 import { getConversation } from "./service";
 import type { Conversation, ConversationActor, Message } from "./types";
@@ -21,16 +22,22 @@ export type ConversationVisibility = "private" | "public";
  */
 export type ConversationSharing = "public" | "workspace" | "off";
 
-let sharing: ConversationSharing = "public";
+// In the shared registry, not a module-scope `let`: a bundler that
+// loads this module twice would leave the copy a share page reads at
+// `public` whatever the composition root set in the other.
+const sharing = createRegistryRef<ConversationSharing>(
+  "core/conversation-sharing",
+  "public"
+);
 
 /** Sets who share links open for; bound once from the composition root. */
 export function setConversationSharing(mode: ConversationSharing): void {
-  sharing = mode;
+  sharing.set(mode);
 }
 
 /** Who share links open for (`setConversationSharing`). */
 export function conversationSharing(): ConversationSharing {
-  return sharing;
+  return sharing.get();
 }
 
 /**
@@ -45,7 +52,7 @@ export async function setConversationVisibility(
   visibility: ConversationVisibility
 ): Promise<Conversation> {
   await getConversation(actor, id);
-  if (visibility === "public" && sharing === "off") {
+  if (visibility === "public" && sharing.get() === "off") {
     throw new ConversationServiceError(
       "sharing_off",
       "Conversation sharing is turned off"
@@ -120,7 +127,7 @@ export async function getPublicConversation(
   createdAt: Date;
   updatedAt: Date;
 }> {
-  if (sharing === "off") {
+  if (sharing.get() === "off") {
     throw new ConversationServiceError("not_found", "Conversation not found");
   }
   const [row] = await db
@@ -158,7 +165,7 @@ export async function getPublicConversation(
   if (!row) {
     throw new ConversationServiceError("not_found", "Conversation not found");
   }
-  if (sharing === "workspace") {
+  if (sharing.get() === "workspace") {
     const reader = options.readerUserId;
     const [isMember] = reader
       ? await db

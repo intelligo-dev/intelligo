@@ -31,6 +31,7 @@ import { drizzle as drizzlePostgres } from "drizzle-orm/node-postgres";
 import { Pool as NeonPool, neonConfig } from "@neondatabase/serverless";
 import pkg from "pg";
 const { Pool } = pkg;
+import { createRegistryRef } from "../registry";
 import * as schema from "./schema";
 
 export type DbDriver = "pg" | "neon-serverless";
@@ -39,7 +40,9 @@ type Db = ReturnType<typeof drizzleNeon> | ReturnType<typeof drizzlePostgres>;
 
 const options = { schema, casing: "snake_case" } as const;
 
-let cached: Db | null = null;
+// The one pool, in the shared registry: a second copy of this module
+// would otherwise open a second pool against a database sized for one.
+const cached = createRegistryRef<Db | null>("core/db", null);
 
 /** Connection settings both drivers' pools take. */
 export function poolOptions(
@@ -128,8 +131,11 @@ function initDb(): Db {
 }
 
 function resolveDb(): Db {
-  if (!cached) cached = initDb();
-  return cached;
+  const existing = cached.get();
+  if (existing) return existing;
+  const created = initDb();
+  cached.set(created);
+  return created;
 }
 
 // Proxy keeps the ergonomic `db.select()...` shape for all call

@@ -17,6 +17,7 @@
  */
 
 import { readOAuthProviders } from "@intelligo-dev/core/env";
+import { createRegistry } from "@intelligo-dev/core/registry";
 import type {
   GenericOAuthConfig,
   GenericOAuthUserInfo,
@@ -34,7 +35,11 @@ export type OAuthProfileMapper = (
   profile: OAuthProfile
 ) => OAuthMappedUser | Promise<OAuthMappedUser>;
 
-const mappers = new Map<string, OAuthProfileMapper>();
+// The shared registry, not a module-scope `Map`: a second copy of this
+// module would otherwise sign users in with the mapper skipped.
+const mappers = createRegistry<OAuthProfileMapper>(
+  "auth/oauth-profile-mappers"
+);
 
 /**
  * Maps a provider's profile to the user it signs in. Without one, the
