@@ -323,6 +323,40 @@ jobs:
             packages/core/src/attachments/sweep.integration.test.ts \
             packages/cli/src/commands/migrate.int.test.ts
 
+      # The S3 adapter signs its own requests, so only a server that
+      # checks the signature proves it: a put, a read, a signed URL and
+      # a delete against an S3 gateway over a local directory, where a
+      # bucket is a folder. The release is fetched by version and held
+      # to its published checksum.
+      - name: Start an S3-compatible store
+        env:
+          VGW_VERSION: v1.11.0
+          VGW_SHA256: 1f075c9dc92fef232f5b3c7465711ddc5e1b062b2b6df4a3bd246a4be5b35b52
+        run: |
+          archive="versitygw_${VGW_VERSION}_Linux_x86_64"
+          curl -fsSL -o /tmp/vgw.tar.gz \
+            "https://github.com/versity/versitygw/releases/download/${VGW_VERSION}/${archive}.tar.gz"
+          echo "${VGW_SHA256}  /tmp/vgw.tar.gz" | sha256sum --check
+          tar -xzf /tmp/vgw.tar.gz -C /tmp
+          mkdir -p /tmp/vgw-data/intelligo-test
+          nohup "/tmp/${archive}/versitygw" --port 127.0.0.1:9010 \
+            --access ci-access-key --secret ci-secret-key \
+            posix /tmp/vgw-data > /tmp/vgw.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -s -o /dev/null http://127.0.0.1:9010/; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/vgw.log
+          exit 1
+
+      - name: Object storage round trip
+        env:
+          TEST_S3_ENDPOINT: http://127.0.0.1:9010
+          TEST_S3_BUCKET: intelligo-test
+          TEST_S3_ACCESS_KEY_ID: ci-access-key
+          TEST_S3_SECRET_ACCESS_KEY: ci-secret-key
+        run: pnpm vitest run packages/core/src/storage/s3.test.ts
+
       # The replay applied the files directly with psql, so drizzle has
       # no record of them — exactly the "unmanaged" state a
       # push-provisioned database is in. `migrate --check` must say so.
