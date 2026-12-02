@@ -147,8 +147,27 @@ A fact the person wrote (`explicit_user_input`) is not replaced by an
   the person agreed to, and `explicit_user_input` is what they wrote.
 
 How facts reach a model is the product's: `listFacts(actor)` in
-`prepareMessages`, through `sanitizeForSystemPrompt` into the system prompt,
-or a tool the agent calls when it needs them.
+`prepareMessages`, or a tool the agent calls when it needs them. Into a
+system prompt they go through `renderFactsForPrompt`:
+
+```ts
+import { listFacts, renderFactsForPrompt } from "@intelligo-dev/core/identity";
+
+const facts = renderFactsForPrompt(await listFacts(actor), {
+  maxChars: 1_500,
+  minConfidence: 0.6,
+});
+const system = facts
+  ? `${basePrompt}\n\nWhat the user has told you about themselves:\n${facts}`
+  : basePrompt;
+```
+
+It writes one `- category: value` line per fact, in `listFacts` order, up
+to `maxChars` and never part of a line. A fact's value is text a model
+wrote down from what someone said, so each one passes
+`sanitizeForSystemPrompt`, and a line that would make the whole read as an
+instruction is left out: what it returns never trips
+`detectPromptInjection`.
 
 ## Notifications
 

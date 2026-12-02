@@ -16,6 +16,12 @@ export {
 } from "./service";
 
 export {
+  renderFactsForPrompt,
+  type PromptFact,
+  type RenderFactsOptions,
+} from "./prompt";
+
+export {
   IdentityServiceError,
   isIdentityServiceError,
   type IdentityServiceErrorCode,
