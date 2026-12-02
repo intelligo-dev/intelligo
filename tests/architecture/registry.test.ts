@@ -27,6 +27,7 @@ import {
   DISSOLVED_PACKAGES,
   PACKAGES_DIR,
   ROOT,
+  importSpecifiers,
   listPublishedWorkspaces,
 } from "./tree";
 
@@ -148,21 +149,6 @@ function walkFiles(dir: string, out: string[] = []): string[] {
     }
   }
   return out;
-}
-
-/** Extract module specifiers from static + dynamic imports and requires. */
-function importSpecifiers(source: string): string[] {
-  const specs: string[] = [];
-  const patterns = [
-    /(?:^|\n)\s*(?:import|export)\s[^"'`]*?from\s*["']([^"']+)["']/g,
-    /(?:^|\n)\s*import\s*["']([^"']+)["']/g,
-    /\bimport\s*\(\s*[`"']([^`"']+)[`"']\s*\)/g,
-    /\brequire\s*\(\s*[`"']([^`"']+)[`"']\s*\)/g,
-  ];
-  for (const re of patterns) {
-    for (const m of source.matchAll(re)) specs.push(m[1]!);
-  }
-  return specs;
 }
 
 describe("registry", () => {
