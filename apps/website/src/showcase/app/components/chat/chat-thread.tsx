@@ -580,6 +580,13 @@ export function ChatThread({
           messages={messages}
           isStreaming={status === "streaming"}
           pending={status === "submitted"}
+          // Not while the strip or the banner below already says why
+          // the turn has no reply and offers the way on.
+          onRetry={
+            readOnly || error || block || versions.viewingOlder
+              ? undefined
+              : () => void regenerate({ body: bodyRef.current })
+          }
           statusLabel={statusLabel}
           readOnly={readOnly}
           votes={votes}

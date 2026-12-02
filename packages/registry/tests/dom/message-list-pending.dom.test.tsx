@@ -7,6 +7,7 @@
  */
 
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { UIMessage } from "ai";
 import { describe, expect, it, vi } from "vitest";
 
@@ -34,7 +35,11 @@ const answered: UIMessage = {
 
 const show = (
   messages: UIMessage[],
-  props: { pending?: boolean; isStreaming?: boolean } = {}
+  props: {
+    pending?: boolean;
+    isStreaming?: boolean;
+    onRetry?: () => void;
+  } = {}
 ) =>
   renderItem(
     <MessageList
@@ -42,10 +47,14 @@ const show = (
       messages={messages}
       isStreaming={props.isStreaming ?? false}
       pending={props.pending}
+      onRetry={props.onRetry}
       readOnly
     />,
     { chat: en }
   );
+
+const unansweredRow = () =>
+  document.querySelector('[data-slot="message-unanswered"]');
 
 const pendingRow = () =>
   document.querySelector('[data-slot="message-pending"]');
@@ -71,5 +80,34 @@ describe("MessageList while a reply is on its way", () => {
     expect(pendingRow()).toBeNull();
     show([asked, answered]);
     expect(pendingRow()).toBeNull();
+  });
+});
+
+describe("MessageList when a message got no reply", () => {
+  it("says so and sends the message again when asked", async () => {
+    const onRetry = vi.fn();
+    const user = userEvent.setup();
+    show([asked], { onRetry });
+
+    const row = unansweredRow();
+    expect(row).not.toBeNull();
+    expect(row!.textContent).toContain(en.message.unanswered);
+
+    await user.click(screen.getByRole("button", { name: en.actions.retry }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["the reply is on its way", [asked], { pending: true }],
+    ["a reply is streaming", [asked], { isStreaming: true }],
+    ["the message was answered", [asked, answered], {}],
+  ] as const)("offers nothing while %s", (_when, messages, props) => {
+    show([...messages], { ...props, onRetry: vi.fn() });
+    expect(unansweredRow()).toBeNull();
+  });
+
+  it("offers nothing where the thread cannot send: a shared page, an older version", () => {
+    show([asked]);
+    expect(unansweredRow()).toBeNull();
   });
 });
