@@ -251,7 +251,7 @@ export function createExecutions(ports: ExecutionPorts = {}) {
               executionId: id,
               requestId,
               workspaceId: input.workspaceId,
-              error: errorMessage(error),
+              error,
             });
             await recordAuditEvent({
               workspaceId: input.workspaceId,

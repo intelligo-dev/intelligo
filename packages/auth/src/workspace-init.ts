@@ -68,7 +68,7 @@ export async function ensureUserWorkspace(
       log.info("Set active organization", { orgId: orgs[0].id });
     } catch (error) {
       log.error("Failed to set active organization", {
-        error: error instanceof Error ? error.message : String(error),
+        error,
       });
       throw error;
     }
@@ -111,7 +111,7 @@ export async function ensureUserWorkspace(
       return orgsAfter[0].id;
     }
     log.error("Failed to create fallback workspace", {
-      error: error instanceof Error ? error.message : String(error),
+      error,
     });
     throw error;
   }
@@ -127,7 +127,7 @@ export async function ensureUserWorkspace(
     log.info("Set new workspace active", { workspaceId });
   } catch (error) {
     log.error("Failed to set the new workspace active", {
-      error: error instanceof Error ? error.message : String(error),
+      error,
     });
   }
 

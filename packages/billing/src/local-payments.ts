@@ -305,7 +305,7 @@ export async function settleLocalInvoice(
       log.error("Cancelling an expired local invoice failed", {
         workspaceId: payment.workspaceId,
         invoiceId: payment.invoiceId,
-        error: error instanceof Error ? error.message : String(error),
+        error,
       });
       return "pending";
     }

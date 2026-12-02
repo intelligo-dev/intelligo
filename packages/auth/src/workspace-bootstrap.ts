@@ -90,7 +90,7 @@ export function workspaceCreated(
     run(created).catch((error) =>
       log.error("Workspace bootstrap failed", {
         workspaceId: created.workspaceId,
-        error: error instanceof Error ? error.message : String(error),
+        error,
       })
     )
   );

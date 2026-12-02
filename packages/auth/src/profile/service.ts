@@ -132,7 +132,7 @@ export function createProfileService(ports: ProfileServicePorts = {}) {
     try {
       await auth.api.updateUser({ headers: hdrs, body: updateData });
     } catch (error) {
-      log.error("updateUser failed", { error: errorMessage(error) });
+      log.error("updateUser failed", { error });
       throw new ProfileServiceError(
         "provider_error",
         "Failed to update profile",
@@ -157,7 +157,7 @@ export function createProfileService(ports: ProfileServicePorts = {}) {
         .set({ preferredLanguage: validated, updatedAt: new Date() })
         .where(eq(users.id, user.id));
     } catch (error) {
-      log.error("setPreferredLanguage failed", { error: errorMessage(error) });
+      log.error("setPreferredLanguage failed", { error });
       throw new ProfileServiceError(
         "provider_error",
         "Failed to update the preferred language",
@@ -201,7 +201,7 @@ export function createProfileService(ports: ProfileServicePorts = {}) {
 
     const owned = await ownedWorkspaces(user.id).catch((error: unknown) => {
       log.error("deleteAccount: reading owned workspaces failed", {
-        error: errorMessage(error),
+        error,
       });
       throw new ProfileServiceError(
         "provider_error",
@@ -229,7 +229,7 @@ export function createProfileService(ports: ProfileServicePorts = {}) {
       } catch (error) {
         log.error("deleteAccount: deleting an owned workspace failed", {
           workspaceId: workspace.id,
-          error: errorMessage(error),
+          error,
         });
         throw new ProfileServiceError(
           "provider_error",
@@ -249,7 +249,7 @@ export function createProfileService(ports: ProfileServicePorts = {}) {
       await db.delete(sessions).where(eq(sessions.userId, user.id));
       log.warn("Account deleted by its user", { userId: user.id });
     } catch (error) {
-      log.error("deleteAccount failed", { error: errorMessage(error) });
+      log.error("deleteAccount failed", { error });
       throw new ProfileServiceError(
         "provider_error",
         "Failed to delete account",
@@ -269,7 +269,7 @@ export function createProfileService(ports: ProfileServicePorts = {}) {
         })
         .catch((err) =>
           log.error("onAccountDeleted port failed", {
-            error: errorMessage(err),
+            error: err,
           })
         );
     }

@@ -306,7 +306,7 @@ export async function requirePlatformAdmin(): Promise<{
     } catch (error) {
       log.error("Failed to promote allowlisted platform admin", {
         userId: user.id,
-        error: error instanceof Error ? error.message : String(error),
+        error,
       });
     }
   }

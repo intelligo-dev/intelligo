@@ -207,8 +207,7 @@ export async function handleCheckoutCompleted(
       await sendSubscriptionConfirmation({ workspaceId, planId, isYearly });
     } catch (emailError) {
       log.error("Failed to send subscription confirmation email", {
-        error:
-          emailError instanceof Error ? emailError.message : String(emailError),
+        error: emailError,
       });
     }
   } else if (session.mode === "payment") {
@@ -551,8 +550,7 @@ export async function handleInvoicePaymentFailed(invoice: Stripe.Invoice) {
       });
     } catch (emailError) {
       log.error("Failed to send payment failed email", {
-        error:
-          emailError instanceof Error ? emailError.message : String(emailError),
+        error: emailError,
       });
     }
   }

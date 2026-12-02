@@ -149,7 +149,7 @@ async function writeOutcome(
           jobId: job.id,
           kind: job.kind,
           status: String(fields.status),
-          error: error instanceof Error ? error.message : String(error),
+          error,
         });
         return;
       }
@@ -196,7 +196,7 @@ export async function drain(
       log.error("Job bookkeeping failed", {
         jobId: job.id,
         kind: job.kind,
-        error: error instanceof Error ? error.message : String(error),
+        error,
       });
     }
   }

@@ -112,10 +112,6 @@ function safeFilename(name: string): string {
   return base.replace(/[\x00-\x1f]/g, "").slice(0, 255) || "file";
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /**
  * `POST multipart/form-data` with one `file` field → an attachment row
  * and the URL the composer puts in the file part. Refuses anything
@@ -271,7 +267,7 @@ export function createChatUploadHandler(
         contentLength: file.size,
       });
     } catch (error) {
-      log.error("Attachment upload failed", { error: errorMessage(error) });
+      log.error("Attachment upload failed", { error });
       return refuse("INTERNAL", t("internalError"));
     }
     try {
@@ -283,12 +279,12 @@ export function createChatUploadHandler(
         sizeBytes: file.size,
       });
     } catch (error) {
-      log.error("Attachment upload failed", { error: errorMessage(error) });
+      log.error("Attachment upload failed", { error });
       // No row means the sweep never learns of the object; delete it now.
       await storage.delete(key).catch((deleteError: unknown) =>
         log.error("Stored object left without its row", {
           storageKey: key,
-          error: errorMessage(deleteError),
+          error: deleteError,
         })
       );
       return refuse("INTERNAL", t("internalError"));
@@ -308,7 +304,7 @@ export function createChatUploadHandler(
       } catch (error) {
         log.warn("Attachment text extraction failed", {
           attachmentId: id,
-          error: errorMessage(error),
+          error,
         });
       }
     }
@@ -377,7 +373,7 @@ export function createChatAttachmentHandler(
       }
       log.error("Attachment read failed", {
         attachmentId: id,
-        error: errorMessage(error),
+        error,
       });
       return refuse("INTERNAL", t("internalError"));
     }

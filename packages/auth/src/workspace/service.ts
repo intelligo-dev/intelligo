@@ -126,7 +126,7 @@ export function createWorkspaceService(ports: WorkspaceServicePorts = {}) {
       return await fn();
     } catch (error) {
       if (isWorkspaceServiceError(error)) throw error;
-      log.error("Org API call failed", { context, error: errorMessage(error) });
+      log.error("Org API call failed", { context, error });
       throw new WorkspaceServiceError(
         "provider_error",
         `Better-Auth organization API call failed (${context})`,
@@ -299,7 +299,7 @@ export function createWorkspaceService(ports: WorkspaceServicePorts = {}) {
       }
       log.error("Org API call failed", {
         context: "delete",
-        error: errorMessage(error),
+        error,
       });
       throw new WorkspaceServiceError(
         "provider_error",

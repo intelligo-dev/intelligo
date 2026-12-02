@@ -280,15 +280,12 @@ export function createStripeWebhookHandler(
       log.error("Error processing event — releasing for retry", {
         eventId: event.id,
         eventType: event.type,
-        error: error instanceof Error ? error.message : String(error),
+        error,
       });
       await releaseClaim(event).catch((releaseError) =>
         log.error("Could not release event claim", {
           eventId: event.id,
-          error:
-            releaseError instanceof Error
-              ? releaseError.message
-              : String(releaseError),
+          error: releaseError,
         })
       );
       return json({ error: "processing failed" }, 500);

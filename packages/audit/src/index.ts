@@ -80,7 +80,7 @@ async function fanOut(event: RecordedAuditEvent): Promise<void> {
         log.error("Audit sink failed", {
           sink: name,
           action: event.action,
-          error: error instanceof Error ? error.message : String(error),
+          error,
         });
       }
     })
@@ -132,7 +132,7 @@ export async function recordAuditEvent(event: AuditEventInput): Promise<void> {
     log.error("Audit write failed", {
       action: event.action,
       resourceKind: event.resourceKind,
-      error: error instanceof Error ? error.message : String(error),
+      error,
     });
   }
 }

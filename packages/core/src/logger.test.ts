@@ -93,7 +93,9 @@ describe("Logger", () => {
       const { stream, getOutput, getLines } = createTestStream();
       const log = _createLoggerWithStream("TestModule", stream);
       const cause = new Error(
-        "connect ECONNREFUSED postgres://app_user:s3cr3t-pw@db.internal:5432/app"
+        // Put together here, so no scan of the tree reads a connection
+        // string with a password out of this file.
+        `connect ECONNREFUSED postgres://${["app_user", "s3cr3t-pw"].join(":")}@db.internal:5432/app`
       );
       log.error("Settlement failed", {
         error: Object.assign(

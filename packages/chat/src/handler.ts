@@ -716,7 +716,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
       }
       log.error("Failed to load conversation", {
         conversationId: body.id,
-        error: errorMessage(loaded.error),
+        error: loaded.error,
       });
       return refusal("INTERNAL", t("internalError"), where, {}, cors);
     }
@@ -738,7 +738,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
       } catch (error) {
         log.error("Failed to restore elided files", {
           conversationId: body.id,
-          error: errorMessage(error),
+          error,
         });
         return refusal("INTERNAL", t("internalError"), where, {}, cors);
       }
@@ -799,7 +799,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     } catch (error) {
       log.error("resolveAgent failed", {
         conversationId: body.id,
-        error: errorMessage(error),
+        error,
       });
       await emit(() =>
         events.fail?.({ turn: context, error, phase: "unhandled" })
@@ -899,7 +899,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         } catch (error) {
           log.error("Failed to read the stored history", {
             conversationId: body.id,
-            error: errorMessage(error),
+            error,
           });
           return refusal("INTERNAL", t("internalError"), where, {}, cors);
         }
@@ -930,7 +930,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     } catch (error) {
       log.error("prepareMessages failed", {
         conversationId: body.id,
-        error: errorMessage(error),
+        error,
       });
       await emit(() => events.fail?.({ turn, error, phase: "unhandled" }));
       return refusal("INTERNAL", t("internalError"), where, {}, cors);
@@ -987,7 +987,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
           log.error("Usage spent before a refused turn was not settled", {
             conversationId: body.id,
             modelId: entry.model,
-            error: errorMessage(error),
+            error,
           });
           await emit(() => events.fail?.({ turn, error, phase: "settlement" }));
         }
@@ -1119,7 +1119,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         }
         log.error("Failed to create conversation", {
           conversationId: body.id,
-          error: errorMessage(error),
+          error,
         });
         return refusal("INTERNAL", t("internalError"), where, {}, cors);
       }
@@ -1143,7 +1143,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         // attempt). The turn still makes sense.
         log.warn("Could not trim messages before the turn", {
           conversationId: body.id,
-          error: errorMessage(error),
+          error,
         });
       }
     }
@@ -1160,7 +1160,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
       } catch (error) {
         log.warn("Could not store the message before the turn", {
           conversationId: body.id,
-          error: errorMessage(error),
+          error,
         });
       }
     }
@@ -1329,7 +1329,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
             conversationId: body.id,
             executionId: run.id,
             modelId: other.model,
-            error: errorMessage(error),
+            error,
           });
           await emit(() => events.fail?.({ turn, error, phase: "settlement" }));
         }
@@ -1361,7 +1361,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
           conversationId: body.id,
           executionId: run.id,
           requestId: run.requestId,
-          error: errorMessage(error),
+          error,
         });
         await emit(() => events.fail?.({ turn, error, phase: "settlement" }));
         await settleOtherModels(others, detail.aborted);
@@ -1400,7 +1400,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
       } catch (error) {
         log.warn("Deferred title failed", {
           conversationId: body.id,
-          error: errorMessage(error),
+          error,
         });
         await emit(() => events.fail?.({ turn, error, phase: "title" }));
         return null;
@@ -1442,7 +1442,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         .catch((error: unknown) =>
           log.warn("Could not record the turn's progress", {
             executionId: run.id,
-            error: errorMessage(error),
+            error,
           })
         );
     };
@@ -1640,7 +1640,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
             log.error("Model stream failed", {
               conversationId: body.id,
               executionId: run.id,
-              error: errorMessage(error),
+              error,
             });
             await reportStreamFailure(error);
           },
@@ -1731,7 +1731,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         } catch (error) {
           log.error("Message persistence failed", {
             conversationId: body.id,
-            error: errorMessage(error),
+            error,
           });
           await emit(() =>
             events.fail?.({ turn, error, phase: "persistence" })
@@ -1823,7 +1823,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
       }
       log.error("Failed to delete conversation", {
         conversationId: id,
-        error: errorMessage(error),
+        error,
       });
       return refusal(
         "INTERNAL",

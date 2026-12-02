@@ -92,7 +92,7 @@ export function createTeamService(ports: TeamServicePorts = {}) {
       if (failure.code === "provider_error") {
         log.error("Org API call failed", {
           context,
-          error: errorMessage(error),
+          error,
         });
       }
       throw failure;
@@ -226,7 +226,7 @@ export function createTeamService(ports: TeamServicePorts = {}) {
         })
         .catch((err) =>
           log.error("Failed to send invitation email", {
-            error: errorMessage(err),
+            error: err,
           })
         );
     }
@@ -339,14 +339,14 @@ export function createTeamService(ports: TeamServicePorts = {}) {
               })
               .catch((err) =>
                 log.error("Failed to send join notification", {
-                  error: errorMessage(err),
+                  error: err,
                 })
               );
           }
         }
       } catch (notifError) {
         log.error("Notification lookup failed", {
-          error: errorMessage(notifError),
+          error: notifError,
         });
         // Acceptance still succeeds.
       }
