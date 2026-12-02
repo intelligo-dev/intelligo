@@ -1,0 +1,1 @@
+ALTER TABLE "executions" ADD COLUMN "last_progress_at" timestamp;

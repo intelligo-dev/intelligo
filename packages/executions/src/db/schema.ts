@@ -80,6 +80,12 @@ export const executions = pgTable(
     /** Populated on status=failed. */
     errorMessage: text("error_message"),
     startedAt: timestamp("started_at").notNull().defaultNow(),
+    /**
+     * When the run last said it was alive: a `progress()` call or an
+     * extended hold. Null until it has. A `running` row is taken for
+     * abandoned by how long ago this was, or `startedAt` without it.
+     */
+    lastProgressAt: timestamp("last_progress_at"),
     finishedAt: timestamp("finished_at"),
     durationMs: integer("duration_ms"),
     metadata: jsonb("metadata").$type<Record<string, unknown>>(),

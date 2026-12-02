@@ -5,7 +5,19 @@
 
 import { db } from "@intelligo-dev/core/db";
 import { money, type Money } from "@intelligo-dev/core/money";
-import { and, asc, desc, eq, gte, inArray, lt, lte, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  or,
+  sql,
+} from "drizzle-orm";
 
 import { executions } from "./db/schema";
 
@@ -215,7 +227,9 @@ export async function summarizeExecutionsByDay(
 }
 
 /**
- * Executions stuck in a non-terminal state past a cutoff.
+ * Executions stuck in a non-terminal state past a cutoff: last heard
+ * from before it (a `progress()` call or an extended hold), or started
+ * before it and never heard from.
  *
  * `running`: the stream died without reaching complete()/fail() —
  * tokens were consumed and nothing was charged. `settling`: the charge
@@ -234,7 +248,15 @@ export async function findStaleExecutions(olderThan: Date, limit = 100) {
       .where(
         and(
           inArray(executions.status, ["running", "settling"]),
-          lt(executions.startedAt, olderThan)
+          // Last heard from, not started: a long run that still reports
+          // its steps is not stale.
+          or(
+            lt(executions.lastProgressAt, olderThan),
+            and(
+              isNull(executions.lastProgressAt),
+              lt(executions.startedAt, olderThan)
+            )
+          )
         )
       )
       // Oldest first: the row that has waited longest is settled first,

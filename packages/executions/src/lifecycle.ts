@@ -312,6 +312,7 @@ export function createExecutions(ports: ExecutionPorts = {}) {
             inputTokens,
             outputTokens,
             totalTokens: usage?.totalTokens ?? inputTokens + outputTokens,
+            lastProgressAt: new Date(),
           })
           .where(and(eq(executions.id, id), eq(executions.status, "running")));
       },
@@ -509,7 +510,9 @@ export function createExecutions(ports: ExecutionPorts = {}) {
       const cutoff = options.abandonRunningAfterMs;
       if (
         cutoff === undefined ||
-        Date.now() - row.startedAt.getTime() < cutoff
+        // A long run that still reports its steps is alive, however
+        // long ago it started.
+        Date.now() - (row.lastProgressAt ?? row.startedAt).getTime() < cutoff
       ) {
         return { action: "noop", status: "running" };
       }

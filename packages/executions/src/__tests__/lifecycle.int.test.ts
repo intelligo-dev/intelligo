@@ -268,6 +268,47 @@ d("execution lifecycle (integration)", () => {
     expect(stale.map((e) => e.requestId)).toContain(run.requestId);
   });
 
+  it("does not take a long run that still reports progress for a dead one", async () => {
+    const executions = createExecutions({
+      settleUsage: async () => ({ charged: money(1, "MNT") }),
+    });
+    const begin = () =>
+      executions.begin({ workspaceId, userId, capability: "test.long-run" });
+    const backdate = (id: string, column: string) =>
+      client.query(
+        `UPDATE executions
+            SET ${column} = (now() AT TIME ZONE 'utc') - interval '1 hour'
+          WHERE id = $1`,
+        [id]
+      );
+    const staleIds = async () =>
+      (await findStaleExecutions(new Date(Date.now() - 600_000), 1000)).map(
+        (row) => row.id
+      );
+
+    // Started an hour ago, heard from just now.
+    const stepping = await begin();
+    await backdate(stepping.id, "started_at");
+    await stepping.progress!({ usage: { inputTokens: 3, outputTokens: 4 } });
+
+    expect(await staleIds()).not.toContain(stepping.id);
+    expect(
+      await executions.reconcile(stepping.id, {
+        abandonRunningAfterMs: 600_000,
+      })
+    ).toEqual({ action: "noop", status: "running" });
+
+    // Last heard from an hour ago: it is dead, and what it used is charged.
+    await backdate(stepping.id, "last_progress_at");
+
+    expect(await staleIds()).toContain(stepping.id);
+    expect(
+      await executions.reconcile(stepping.id, {
+        abandonRunningAfterMs: 600_000,
+      })
+    ).toMatchObject({ action: "settled" });
+  });
+
   it("hands the sweep its oldest stale rows first, so a backlog drains from its far end", async () => {
     const executions = createExecutions({});
     const runs = [];

@@ -526,6 +526,8 @@ describe("progress", () => {
       inputTokens: 30,
       outputTokens: 12,
       totalTokens: 42,
+      // The run said it is alive: the sweep counts from here.
+      lastProgressAt: expect.any(Date),
     });
     // Only a running row: a claimed or finished row keeps its usage.
     expect(mocks.updateWhere).toHaveBeenCalledWith({
@@ -588,6 +590,7 @@ describe("stepwise holds", () => {
         values: ["reserved_micros", 40],
       },
       currency: "MNT",
+      lastProgressAt: expect.any(Date),
     };
     expect(updatedFields(0)).toEqual(grow);
     expect(updatedFields(1)).toEqual(grow);

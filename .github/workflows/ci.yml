@@ -153,7 +153,8 @@ jobs:
       # writes to its table while it builds. 0012 adds one table,
       # maintenance_runs, which nothing before this release reads. 0013
       # adds a nullable column to jobs, dedupe_key, and a partial unique
-      # index no existing row is in.
+      # index no existing row is in. 0014 adds a nullable column to
+      # executions, last_progress_at.
       #
       # Raising it again: confirm `intelligo migrate --check` reports
       # zero pending, then raise FROZEN_AT in the same commit as the
@@ -161,7 +162,7 @@ jobs:
       - name: The migration chain is frozen
         run: |
           set -euo pipefail
-          FROZEN_AT=14
+          FROZEN_AT=15
           entries=$(node -p "require('./packages/core/src/db/migrations/meta/_journal.json').entries.length")
           echo "journal has $entries entries, frozen at $FROZEN_AT"
           if [ "$entries" -gt "$FROZEN_AT" ]; then
