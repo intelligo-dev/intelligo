@@ -31,6 +31,20 @@ vi.mock("next-intl", () => {
 });
 vi.mock("sonner", () => ({ toast: { error: () => {} } }));
 vi.mock("@/components/ui/button", () => ({ Button: () => null }));
+// The delete confirmation, closed in a static render: nothing to draw.
+vi.mock("@/components/ui/alert-dialog", () => {
+  const nothing = () => null;
+  return {
+    AlertDialog: nothing,
+    AlertDialogAction: nothing,
+    AlertDialogCancel: nothing,
+    AlertDialogContent: nothing,
+    AlertDialogDescription: nothing,
+    AlertDialogFooter: nothing,
+    AlertDialogHeader: nothing,
+    AlertDialogTitle: nothing,
+  };
+});
 vi.mock("@/actions/privacy", () => ({ deleteFact: async () => ({}) }));
 
 import { FactList } from "../base/privacy-settings/components/fact-list";

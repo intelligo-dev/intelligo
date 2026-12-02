@@ -46,6 +46,12 @@
     "empty": "Nothing has been recorded about you yet.",
     "metaLine": "confidence {confidence} · importance {importance}",
     "deleteAria": "Delete this fact",
+    "deleteDialog": {
+      "title": "Delete this fact?",
+      "description": "The assistant will no longer know this about you. This cannot be undone; the deletion itself is kept in your audit trail.",
+      "cancel": "Cancel",
+      "confirm": "Delete"
+    },
     "emptyHint": "As you chat, anything the assistant learns about you shows up here — and you can delete any of it.",
     "categories": {
       "interest": "Interests",
