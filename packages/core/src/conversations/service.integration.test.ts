@@ -167,6 +167,37 @@ d("conversations service — real DB integration", () => {
     );
   });
 
+  it("reads the latest messages of a long shared conversation, oldest first, from a link already resolved", async () => {
+    const conv = await service.createConversation(actor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+    });
+    await service.upsertMessages(
+      conv.id,
+      Array.from({ length: 6 }, (_, index) => ({
+        id: `m-share-${suffix}-${index}`,
+        role: index % 2 === 0 ? "user" : "assistant",
+        parts: [{ type: "text", text: `message ${index}` }],
+      }))
+    );
+    const shared = await service.setConversationVisibility(
+      actor,
+      conv.id,
+      "public"
+    );
+    const ref = shared.shareToken!;
+    const conversation = await service.getPublicConversation(ref);
+
+    const latest = await service.getPublicMessages(ref, {
+      conversation,
+      limit: 4,
+    });
+    expect(latest.map((message) => message.id)).toEqual(
+      [2, 3, 4, 5].map((index) => `m-share-${suffix}-${index}`)
+    );
+    expect(await service.getPublicMessages(ref)).toHaveLength(6);
+  });
+
   it("follows the deployment's sharing mode: off refuses and hides, workspace opens to members only", async () => {
     const conv = await service.createConversation(actor, {
       agentId: "assistant",

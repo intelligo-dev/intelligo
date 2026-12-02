@@ -3,7 +3,7 @@
  * link reads it without an account.
  */
 
-import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { db } from "../db";
 import { conversations, member, messages, users } from "../db/schema";
 import { createRegistryRef } from "../registry";
@@ -194,12 +194,33 @@ export async function getPublicConversation(
  */
 export async function getPublicMessages(
   ref: string,
-  options: { readerUserId?: string | null } = {}
+  options: {
+    readerUserId?: string | null;
+    /**
+     * What `getPublicConversation` returned for this link and reader, so
+     * a caller that has it does not resolve the link a second time.
+     * Only ever that value: an id from anywhere else skips the check
+     * that the conversation is published.
+     */
+    conversation?: { id: string };
+    /** The most recent messages only, still oldest first. Default: all. */
+    limit?: number;
+  } = {}
 ): Promise<Message[]> {
-  const { id } = await getPublicConversation(ref, options);
-  return db
+  const { id } =
+    options.conversation ?? (await getPublicConversation(ref, options));
+  if (options.limit === undefined) {
+    return db
+      .select()
+      .from(messages)
+      .where(eq(messages.conversationId, id))
+      .orderBy(asc(messages.createdAt));
+  }
+  const latest = await db
     .select()
     .from(messages)
     .where(eq(messages.conversationId, id))
-    .orderBy(asc(messages.createdAt));
+    .orderBy(desc(messages.createdAt))
+    .limit(Math.max(1, Math.floor(options.limit)));
+  return latest.reverse();
 }
