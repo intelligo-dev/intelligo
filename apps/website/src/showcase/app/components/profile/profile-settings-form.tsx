@@ -113,7 +113,15 @@ export function ProfileSettingsForm({ user }: ProfileSettingsFormProps) {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && (
+              <p
+                id="profile-form-error"
+                role="alert"
+                className="text-sm text-destructive"
+              >
+                {error}
+              </p>
+            )}
 
             <div className="flex items-center gap-4">
               <div className="flex size-14 items-center justify-center rounded-full bg-muted text-lg font-semibold text-foreground">
@@ -130,7 +138,11 @@ export function ProfileSettingsForm({ user }: ProfileSettingsFormProps) {
                 id="name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                disabled={isPending}
+                // Read-only, not disabled: the focus the form was sent
+                // from stays where it is.
+                readOnly={isPending}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "profile-form-error" : undefined}
                 required
                 minLength={2}
                 maxLength={100}

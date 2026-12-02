@@ -1319,7 +1319,6 @@
         "badge",
         "@intelligo/button",
         "card",
-        "@intelligo/dialog",
         "@intelligo/input",
         "label",
         "@intelligo/select",
@@ -2774,6 +2773,7 @@
       "title": "Privacy Settings",
       "description": "GDPR-style data export, a read-only memory-audit trail, and per-category fact listing with delete, backed by the framework's identity service.",
       "registryDependencies": [
+        "@intelligo/alert-dialog",
         "@intelligo/button",
         "card",
         "skeleton",
