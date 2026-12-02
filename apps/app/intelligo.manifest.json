@@ -330,7 +330,7 @@
       "app/[locale]/(app)/artifacts/loading.tsx": "3e31cb6f65f8d8d23466309dbfb35ef3885aed38d6b302ea3cc343209a9085b6",
       "app/[locale]/(app)/artifacts/error.tsx": "d07fa7bf71ed402f1e0ad27074cc1b19a1bcb965eab6da1df812ee37435a9096",
       "actions/documents.ts": "54a23a79de3b8127264bb08a80a0259ac520c8511638d6c8d7168508475348a2",
-      "components/artifacts/document-list.tsx": "80fdd78ea97f71f2dbbdf7a09f73851f0b2c0ea010ff57d1ca4e27fc6af40675",
+      "components/artifacts/document-list.tsx": "ad3e411d1a10fb851da4c128ae6761cb2460b8e45ce4762aa7f990b20ea0739e",
       "components/artifacts/document-actions.tsx": "3a9bb7f39397d787cc7130675de17d40b068cfa8b15112c5df90815899cd7221",
       "app/[locale]/(app)/settings/privacy/page.tsx": "6fe7386e3610bb12261e5fd2d4c1204dc5f69b08ba12fc1363e69040ef7e5f46",
       "app/[locale]/(app)/settings/privacy/loading.tsx": "cfd8ff6d4507d436e16ad687b2d708ebb9ac3bd9d96383bcb54e4d450ba86b9b",

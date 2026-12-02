@@ -426,7 +426,8 @@ function EmptyState() {
   return (
     <div className="flex flex-col items-center justify-center py-16 text-center">
       <File className="mb-4 size-12 text-muted-foreground/40" />
-      <h3 className="mb-1 text-lg font-semibold">{t("emptyState.title")}</h3>
+      {/* The page's title is the h1; nothing sits between it and this. */}
+      <h2 className="mb-1 text-lg font-semibold">{t("emptyState.title")}</h2>
       <p className="max-w-sm text-sm text-muted-foreground">
         {t("emptyState.description")}
       </p>
@@ -450,9 +451,9 @@ function FilteredEmptyState({ filterLabel }: { filterLabel: string }) {
   return (
     <div className="flex flex-col items-center justify-center py-16 text-center">
       <File className="mb-4 size-12 text-muted-foreground/40" />
-      <h3 className="mb-1 text-lg font-semibold">
+      <h2 className="mb-1 text-lg font-semibold">
         {t("filteredEmptyState.title", { filterLabel: lowerFilterLabel })}
-      </h3>
+      </h2>
       <p className="text-sm text-muted-foreground">
         {t("filteredEmptyState.description", { filterLabel })}
       </p>
