@@ -61,6 +61,7 @@ import {
 } from "@intelligo-dev/core/conversations";
 import type { Conversation } from "@intelligo-dev/core/conversations";
 import { createLogger } from "@intelligo-dev/core/logger";
+import { runInBackground } from "@intelligo-dev/core/request-context";
 import { getStorageAdapter } from "@intelligo-dev/core/storage";
 import {
   UnknownModelError,
@@ -114,6 +115,38 @@ const log = createLogger("Chat");
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Work that finishes after the response has: settling a turn whose
+ * stream failed or whose reader left. The SDK awaits none of it, and a
+ * serverless platform may freeze the function once the response ends,
+ * leaving a hold active until it expires. The deployment's background
+ * runner keeps the function alive for it; with none bound it runs as
+ * the ordinary promise it always was.
+ */
+function afterResponse(task: Promise<unknown>): void {
+  runInBackground(task);
+}
+
+/** Pauses before the second and third try of the transcript's last write. */
+const PERSIST_RETRY_MS = [50, 250] as const;
+
+/**
+ * The write that makes a finished reply part of the conversation. The
+ * turn is already charged when it runs, so a database that is away for
+ * a moment gets two more tries before the transcript is reported lost.
+ */
+async function persistWithRetry(write: () => Promise<unknown>): Promise<void> {
+  for (const pause of PERSIST_RETRY_MS) {
+    try {
+      await write();
+      return;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, pause));
+    }
+  }
+  await write();
 }
 
 const DEFAULT_FEATURE_KEY = "chat";
@@ -1081,6 +1114,23 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
       }
     }
 
+    // The turn is admitted and will be charged for what it spends, so
+    // what the reader asked is stored now, not when the stream ends: a
+    // process that dies mid-reply leaves the question on record. The
+    // write is by id, so the one at the end of the stream repeats it
+    // harmlessly; one that fails here is tried again there.
+    const asked = body.messages[body.messages.length - 1]!;
+    if (config.persist === undefined && asked.role === "user") {
+      try {
+        await upsertMessages(body.id, [asked]);
+      } catch (error) {
+        log.warn("Could not store the message before the turn", {
+          conversationId: body.id,
+          error: errorMessage(error),
+        });
+      }
+    }
+
     const tools: ToolSet | undefined = looped ? agent.tools : undefined;
     const agentStops: StopCondition<ToolSet>[] = Array.isArray(agent.stopWhen)
       ? agent.stopWhen
@@ -1561,7 +1611,10 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
             await reportStreamFailure(error);
           },
           onAbort: async ({ steps }) => {
-            await settle(tracker.aborted(steps), { aborted: true });
+            // The reader has gone, and the response with them.
+            const settling = settle(tracker.aborted(steps), { aborted: true });
+            afterResponse(settling);
+            await settling;
           },
         });
 
@@ -1602,8 +1655,10 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         // `onAbort` or the runtime's usage settles it, and `reconcile()`
         // abandons it if neither does.
         if (!captured && !request.signal.aborted) {
-          void run.fail({ error: new Error("stream ended without usage") });
-          void settleOtherModels(takeOtherModelUsage(), false);
+          afterResponse(
+            run.fail({ error: new Error("stream ended without usage") })
+          );
+          afterResponse(settleOtherModels(takeOtherModelUsage(), false));
         }
 
         const userMessage = lastUserMessage(body.messages);
@@ -1619,10 +1674,12 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
               isContinuation,
             });
           } else {
-            await upsertMessages(body.id, [
-              ...(userMessage && !isContinuation ? [userMessage] : []),
-              responseMessage,
-            ]);
+            await persistWithRetry(() =>
+              upsertMessages(body.id, [
+                ...(userMessage && !isContinuation ? [userMessage] : []),
+                responseMessage,
+              ])
+            );
           }
           if (
             userMessage &&
@@ -1656,14 +1713,16 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         // charged, not released. With none, the hold is released.
         const spent = inFlight?.spent();
         if (spent && (spent.totalTokens ?? 0) > 0) {
-          void settle(spent, { aborted: true, error: errorMessage(error) });
+          afterResponse(
+            settle(spent, { aborted: true, error: errorMessage(error) })
+          );
         } else {
-          void run.fail({ error });
+          afterResponse(run.fail({ error }));
         }
         // Another model's tokens were spent whether or not the turn
         // finished; they are that model's execution, not this one's.
-        void settleOtherModels(takeOtherModelUsage(), false);
-        void reportStreamFailure(error);
+        afterResponse(settleOtherModels(takeOtherModelUsage(), false));
+        afterResponse(reportStreamFailure(error));
         return t("streamError");
       },
     });

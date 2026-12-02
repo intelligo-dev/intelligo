@@ -9,6 +9,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UIMessage } from "ai";
 
+import {
+  clearBackgroundTaskRunner,
+  setBackgroundTaskRunner,
+} from "@intelligo-dev/core/request-context";
 import type { Executions } from "@intelligo-dev/executions";
 import {
   DEFAULT_MODELS,
@@ -72,6 +76,9 @@ type MessageRow = {
 const store = vi.hoisted(() => ({
   rows: new Map<string, Row>(),
   messages: [] as MessageRow[],
+  /** How many of the next `upsertMessages` calls reject. */
+  failUpserts: 0,
+  upserts: 0,
 }));
 
 class FakeConversationServiceError extends Error {
@@ -116,6 +123,11 @@ vi.mock("@intelligo-dev/core/conversations", () => ({
     id: string,
     finished: Array<{ id: string; role: string; parts: unknown[] }>
   ) => {
+    store.upserts += 1;
+    if (store.failUpserts > 0) {
+      store.failUpserts -= 1;
+      throw new Error("the database is away");
+    }
     for (const m of finished) {
       store.messages = store.messages.filter((row) => row.id !== m.id);
       store.messages.push({
@@ -281,6 +293,8 @@ function turn(text = "hi", extra: Record<string, unknown> = {}) {
 beforeEach(() => {
   store.rows.clear();
   store.messages = [];
+  store.failUpserts = 0;
+  store.upserts = 0;
   attachmentRows.rows = [];
   mocks.requireWorkspace.mockResolvedValue({
     workspace: { id: "ws-1" },
@@ -3168,5 +3182,185 @@ describe("numberCheck", () => {
     );
     const text = await (await POST(turn("what is the fee?"))).text();
     expect(text).not.toContain("Unsourced");
+  });
+});
+
+describe("a turn that is charged is a turn that is recorded", () => {
+  /** A model that notes what the store held when it was asked. */
+  function witness(seen: { roles: string[] | null }) {
+    return createStubLanguageModel({
+      modelId: MODEL_ID,
+      reply: () => {
+        seen.roles = store.messages.map((message) => message.role);
+        return "noted";
+      },
+      chunkDelayInMs: 0,
+    });
+  }
+
+  it("stores the reader's message once the turn is admitted, before the model is asked", async () => {
+    const seen = { roles: null as string[] | null };
+    const { POST } = createChatHandler(
+      baseConfig(fakeExecutions().executions, {
+        model: { defaultId: MODEL_ID, resolve: () => witness(seen) },
+      })
+    );
+    await (await POST(turn("is this kept?"))).text();
+
+    expect(seen.roles).toEqual(["user"]);
+    expect(store.messages.map((message) => message.role)).toEqual([
+      "user",
+      "assistant",
+    ]);
+    expect(store.messages.filter((m) => m.id === "m-user-1")).toHaveLength(1);
+  });
+
+  it("stores nothing for a turn admission refuses", async () => {
+    const refused = fakeExecutions({
+      allowed: false,
+      code: "insufficient_credits",
+    });
+    const { POST } = createChatHandler(baseConfig(refused.executions));
+    expect((await POST(turn("not this one"))).status).toBe(402);
+    expect(store.messages).toEqual([]);
+    expect(store.upserts).toBe(0);
+  });
+
+  it("leaves the store alone when the transcript is kept elsewhere", async () => {
+    const seen = { roles: null as string[] | null };
+    const persist = vi.fn(async () => undefined);
+    for (const choice of [false, persist] as const) {
+      store.upserts = 0;
+      const { POST } = createChatHandler(
+        baseConfig(fakeExecutions().executions, {
+          model: { defaultId: MODEL_ID, resolve: () => witness(seen) },
+          persist: choice,
+        })
+      );
+      await (await POST(turn("mine to keep"))).text();
+      expect(seen.roles).toEqual([]);
+      expect(store.upserts).toBe(0);
+    }
+    expect(persist).toHaveBeenCalledTimes(1);
+  });
+
+  it("still answers when the early write fails, and stores both messages at the end", async () => {
+    store.failUpserts = 1;
+    const { POST } = createChatHandler(baseConfig(fakeExecutions().executions));
+    const response = await POST(turn("the database blinked"));
+    expect(response.status).toBe(200);
+    await response.text();
+
+    expect(store.messages.map((message) => message.role)).toEqual([
+      "user",
+      "assistant",
+    ]);
+  });
+
+  it("tries the final write again before it gives the transcript up", async () => {
+    const fail = vi.fn();
+    const { POST } = createChatHandler(
+      baseConfig(fakeExecutions().executions, {
+        model: {
+          defaultId: MODEL_ID,
+          resolve: () =>
+            createStubLanguageModel({
+              modelId: MODEL_ID,
+              reply: () => {
+                // The early write has landed; the next two fail.
+                store.failUpserts = 2;
+                return "kept in the end";
+              },
+              chunkDelayInMs: 0,
+            }),
+        },
+        onTurn: { fail },
+      })
+    );
+    await (await POST(turn("persist me"))).text();
+
+    expect(store.messages.map((message) => message.role)).toEqual([
+      "user",
+      "assistant",
+    ]);
+    expect(fail).not.toHaveBeenCalled();
+  });
+
+  it("reports the transcript lost only after every try has failed", async () => {
+    const fail = vi.fn();
+    const { POST } = createChatHandler(
+      baseConfig(fakeExecutions().executions, {
+        model: {
+          defaultId: MODEL_ID,
+          resolve: () =>
+            createStubLanguageModel({
+              modelId: MODEL_ID,
+              reply: () => {
+                store.failUpserts = 99;
+                return "never stored";
+              },
+              chunkDelayInMs: 0,
+            }),
+        },
+        onTurn: { fail },
+      })
+    );
+    await (await POST(turn("persist me"))).text();
+
+    expect(store.messages.map((message) => message.role)).toEqual(["user"]);
+    expect(fail).toHaveBeenCalledWith(
+      expect.objectContaining({ phase: "persistence" })
+    );
+  });
+});
+
+describe("work that outlives the response", () => {
+  afterEach(() => clearBackgroundTaskRunner());
+
+  it("hands the release of a failed turn's hold to the deployment's background runner", async () => {
+    const kept: Promise<unknown>[] = [];
+    setBackgroundTaskRunner((task) => kept.push(task));
+    const fake = fakeExecutions();
+    const { POST } = createChatHandler(
+      baseConfig(fake.executions, {
+        model: {
+          defaultId: MODEL_ID,
+          resolve: () =>
+            createStubLanguageModel({
+              modelId: MODEL_ID,
+              reply: () => {
+                throw new Error("provider is down");
+              },
+              chunkDelayInMs: 0,
+            }),
+        },
+      })
+    );
+    await (await POST(turn("will fail"))).text();
+
+    expect(fake.fail).toHaveBeenCalled();
+    expect(kept.length).toBeGreaterThan(0);
+    await Promise.all(kept);
+  });
+
+  it("releases the hold the same way where no runner is bound", async () => {
+    const fake = fakeExecutions();
+    const { POST } = createChatHandler(
+      baseConfig(fake.executions, {
+        model: {
+          defaultId: MODEL_ID,
+          resolve: () =>
+            createStubLanguageModel({
+              modelId: MODEL_ID,
+              reply: () => {
+                throw new Error("provider is down");
+              },
+              chunkDelayInMs: 0,
+            }),
+        },
+      })
+    );
+    await (await POST(turn("will fail"))).text();
+    expect(fake.fail).toHaveBeenCalled();
   });
 });
