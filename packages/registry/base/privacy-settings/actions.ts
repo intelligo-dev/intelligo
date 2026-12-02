@@ -16,7 +16,7 @@ import { createLogger } from "@intelligo-dev/core/logger";
 
 const log = createLogger("privacy-settings");
 
-import { requireWorkspace } from "@intelligo-dev/auth";
+import { isAuthGuardError, requireWorkspace } from "@intelligo-dev/auth";
 import {
   deleteFact as deleteFactService,
   exportIdentity as exportIdentityService,
@@ -50,7 +50,10 @@ function friendlyError(error: unknown, t: Translator): string {
     return friendlyMessage(t)[error.code] ?? error.message;
   }
   // `Error#message` can carry internals (SQL, hostnames) to the UI.
-  log.error("A privacy action failed", { error });
+  // A caller the guard refused is not a fault.
+  if (!isAuthGuardError(error)) {
+    log.error("A privacy action failed", { error });
+  }
   return t("errors.somethingWentWrong");
 }
 

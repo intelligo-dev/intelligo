@@ -194,7 +194,9 @@ export async function renameConversation(
   id: string,
   title: string
 ): Promise<Conversation> {
-  const trimmed = title.trim();
+  // A server action hands on whatever the client sent: a title that is
+  // not text is no title.
+  const trimmed = typeof title === "string" ? title.trim() : "";
   if (trimmed.length === 0) {
     throw new ConversationServiceError(
       "invalid_input",

@@ -19,7 +19,7 @@ import { createLogger } from "@intelligo-dev/core/logger";
 
 const log = createLogger("usage");
 
-import { requireWorkspace } from "@intelligo-dev/auth";
+import { isAuthGuardError, requireWorkspace } from "@intelligo-dev/auth";
 import {
   getRequestHeaders,
   resolveTimeZone,
@@ -359,7 +359,10 @@ export async function getUsageOverview(): Promise<ActionResult<UsageOverview>> {
       },
     };
   } catch (error) {
-    log.error("Could not load the usage overview", { error });
+    // A caller the guard refused is not a fault.
+    if (!isAuthGuardError(error)) {
+      log.error("Could not load the usage overview", { error });
+    }
     return {
       success: false,
       // Always the translated key — a raw Error#message can carry

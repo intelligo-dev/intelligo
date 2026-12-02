@@ -341,6 +341,20 @@ d("conversations service — real DB integration", () => {
     expect(renamed.title).toBe("New Title");
   });
 
+  it("renameConversation refuses a title that is not text as invalid input", async () => {
+    const conv = await service.createConversation(actor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+    });
+    // A server action hands on whatever the client sent.
+    for (const title of [undefined, null, 42, { title: "x" }]) {
+      const err = await service
+        .renameConversation(actor, conv.id, title as unknown as string)
+        .catch((e: unknown) => e);
+      expect(isConversationServiceError(err) && err.code).toBe("invalid_input");
+    }
+  });
+
   it("renameConversation throws not_found for a conversation outside the actor's scope", async () => {
     const conv = await service.createConversation(otherActor, {
       agentId: "assistant",
