@@ -34,7 +34,12 @@ vi.mock("@intelligo-dev/auth", () => ({
   auth: { api: { listOrganizations: async () => [] } },
   ensureUserWorkspace: async () => "ws-1",
   getAuthSession: async () =>
-    state.signedIn ? { user: { id: "user-1", name: "U", email: "u@x" } } : null,
+    state.signedIn
+      ? {
+          session: { activeOrganizationId: "ws-1" },
+          user: { id: "user-1", name: "U", email: "u@x" },
+        }
+      : null,
   getPendingDeletion: async () => null,
   getWorkspaceContextById: async () => ({ workspace: { id: "ws-1" } }),
   isImpersonating: () => false,

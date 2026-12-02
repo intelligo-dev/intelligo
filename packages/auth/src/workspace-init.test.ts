@@ -51,6 +51,40 @@ describe("ensureUserWorkspace", () => {
     expect(api.setActiveOrganization).not.toHaveBeenCalled();
   });
 
+  it("reads neither the session nor the workspaces again when the caller holds both", async () => {
+    const id = await ensureUserWorkspace(user, headers, {
+      activeOrganizationId: "org-b",
+      organizations: orgs,
+    });
+
+    expect(id).toBe("org-b");
+    expect(api.getSession).not.toHaveBeenCalled();
+    expect(api.listOrganizations).not.toHaveBeenCalled();
+    expect(api.setActiveOrganization).not.toHaveBeenCalled();
+  });
+
+  it("takes a session that names no workspace at its word, without asking again", async () => {
+    const id = await ensureUserWorkspace(user, headers, {
+      activeOrganizationId: null,
+    });
+
+    expect(id).toBe("org-a");
+    expect(api.getSession).not.toHaveBeenCalled();
+    expect(api.setActiveOrganization).toHaveBeenCalledTimes(1);
+  });
+
+  it("still creates a workspace when the list it was handed is empty", async () => {
+    api.createOrganization.mockResolvedValue({ id: "org-new" });
+
+    const id = await ensureUserWorkspace(user, headers, {
+      activeOrganizationId: null,
+      organizations: [],
+    });
+
+    expect(id).toBe("org-new");
+    expect(api.listOrganizations).not.toHaveBeenCalled();
+  });
+
   it("falls back to the first workspace when the session has none", async () => {
     api.getSession.mockResolvedValue({ session: {} });
 

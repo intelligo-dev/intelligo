@@ -37,25 +37,41 @@ export async function ensureUserWorkspace(
   headers: Headers,
   options?: {
     onWorkspaceCreated?: WorkspaceCreatedHandler;
+    /**
+     * The session's active organization, when the caller already holds
+     * the session: `null` for a session that names none. Omitted, the
+     * session is read here.
+     */
+    activeOrganizationId?: string | null;
+    /**
+     * The user's workspaces, when the caller already listed them.
+     * Omitted, they are listed here.
+     */
+    organizations?: readonly { id: string }[];
   }
 ): Promise<string> {
   // Runs on every render of the shell: not worth a line each time, and
   // never one that carries an address.
   log.debug("Starting workspace check", { userId: user.id });
 
-  const orgs = await auth.api.listOrganizations({
-    headers,
-  });
+  const orgs =
+    options?.organizations ??
+    (await auth.api.listOrganizations({
+      headers,
+    }));
 
   log.debug("Found organizations", { count: orgs?.length ?? 0 });
 
   if (orgs && orgs.length > 0 && orgs[0]) {
     // Keep a workspace the user switched to while they are still a
     // member; resetting to orgs[0] would undo every switch on re-render.
-    const current = await auth.api.getSession({ headers });
-    const active = (
-      current?.session as { activeOrganizationId?: string | null } | undefined
-    )?.activeOrganizationId;
+    const active =
+      options?.activeOrganizationId !== undefined
+        ? options.activeOrganizationId
+        : (
+            (await auth.api.getSession({ headers }))?.session as
+              { activeOrganizationId?: string | null } | undefined
+          )?.activeOrganizationId;
     if (active && orgs.some((org) => org.id === active)) {
       log.debug("Active workspace still valid, keeping it", { orgId: active });
       return active;

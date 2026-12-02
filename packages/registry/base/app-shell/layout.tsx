@@ -88,10 +88,21 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     }
   }
 
-  const activeWorkspaceId = await ensureUserWorkspace(session.user, hdrs);
+  // The workspaces are listed once, for the check and for the switcher,
+  // and the check is handed the session this layout already read.
+  const listWorkspaces = () =>
+    auth.api.listOrganizations({ headers: hdrs }).then((orgs) => orgs ?? []);
+  const listed = await listWorkspaces();
+  const activeWorkspaceId = await ensureUserWorkspace(session.user, hdrs, {
+    organizations: listed,
+    activeOrganizationId:
+      (session.session as { activeOrganizationId?: string | null })
+        .activeOrganizationId ?? null,
+  });
 
   const [workspaces, workspaceContext] = await Promise.all([
-    auth.api.listOrganizations({ headers: hdrs }).then((orgs) => orgs ?? []),
+    // An empty list means the check has just created the first one.
+    listed.length > 0 ? listed : listWorkspaces(),
     getWorkspaceContextById(activeWorkspaceId),
   ]);
 
