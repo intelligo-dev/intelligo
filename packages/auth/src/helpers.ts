@@ -11,6 +11,7 @@ import { users } from "@intelligo-dev/core/db/schema";
 import { eq } from "drizzle-orm";
 import type { Session, User } from "better-auth/types";
 import { AuthGuardError } from "./guard-error";
+import { findMembership, type Membership } from "./membership";
 import { PLATFORM_ADMIN_ROLE, platformAdminStanding } from "./roles";
 
 /** Better-Auth workspace roles, as accepted by `requireRole()`. */
@@ -80,39 +81,27 @@ export async function getWorkspaceContextById(organizationId: string): Promise<{
     return null;
   }
 
-  log.debug("getWorkspaceContextById: fetching org");
-
-  const org = await auth.api.getFullOrganization({
-    headers: await getRequestHeaders(),
-    query: { organizationId },
+  const found = await findMembership(authResult.user.id, {
+    only: organizationId,
   });
-
-  if (!org) {
-    log.debug("getWorkspaceContextById: org not found");
+  if (!found) {
+    log.debug("getWorkspaceContextById: no such workspace for this user");
     return null;
   }
+  return contextOf(authResult, found);
+}
 
-  const membership = org.members?.find(
-    (m: any) => m.userId === authResult.user.id
-  );
-
-  if (!membership) {
-    log.debug("getWorkspaceContextById: user not a member");
-    return null;
-  }
-
+function contextOf(
+  authResult: { session: Session; user: User },
+  found: Membership
+): WorkspaceContext {
   return {
     session: authResult.session,
     user: authResult.user,
-    workspace: {
-      id: org.id,
-      name: org.name,
-      slug: org.slug,
-      logo: org.logo,
-    },
+    workspace: found.workspace,
     membership: {
-      id: membership.id,
-      role: membership.role,
+      id: found.membership.id,
+      role: found.membership.role as WorkspaceRole,
     },
   };
 }
@@ -136,74 +125,17 @@ async function resolveWorkspaceContext(authResult: {
     authResult.session as { activeOrganizationId?: string | null }
   ).activeOrganizationId;
 
-  // Better-Auth throws FORBIDDEN when the active organization no longer
-  // admits this user (removed member); treat that as "no active workspace"
-  // so the fallback below runs.
-  let activeOrg = activeOrganizationId
-    ? await auth.api
-        .getFullOrganization({
-          headers: await getRequestHeaders(),
-          query: { organizationId: activeOrganizationId },
-        })
-        .catch((error: unknown) => {
-          log.debug("getWorkspaceContext: active org not readable", {
-            error: error instanceof Error ? error.message : String(error),
-          });
-          return null;
-        })
-    : null;
-
-  log.debug("getWorkspaceContext: active org", { hasOrg: !!activeOrg });
-
-  if (!activeOrg) {
-    log.debug("getWorkspaceContext: no active org, checking workspaces");
-    const orgs: any = await auth.api.listOrganizations({
-      headers: await getRequestHeaders(),
-    });
-
-    if (orgs && orgs.length > 0) {
-      log.debug("getWorkspaceContext: found workspaces", {
-        count: String(orgs.length),
-      });
-      activeOrg = await auth.api.getFullOrganization({
-        headers: await getRequestHeaders(),
-        query: { organizationId: orgs[0].id },
-      });
-    }
-  }
-
-  if (!activeOrg) {
+  // One row, by the membership itself: the active organization when it
+  // still admits this user (a removed member's session keeps naming it),
+  // otherwise the workspace they joined first.
+  const found = await findMembership(authResult.user.id, {
+    prefer: activeOrganizationId ?? null,
+  });
+  if (!found) {
     log.debug("getWorkspaceContext: no workspaces found");
     return null;
   }
-
-  const activeMember = activeOrg.members.find(
-    (m: any) => m.userId === authResult.user.id
-  );
-
-  log.debug("getWorkspaceContext: membership check", {
-    hasMembership: !!activeMember,
-  });
-
-  if (!activeMember) {
-    log.debug("getWorkspaceContext: user not a member of active org");
-    return null;
-  }
-
-  return {
-    session: authResult.session,
-    user: authResult.user,
-    workspace: {
-      id: activeOrg.id,
-      name: activeOrg.name,
-      slug: activeOrg.slug,
-      logo: activeOrg.logo,
-    },
-    membership: {
-      id: activeMember.id,
-      role: activeMember.role,
-    },
-  };
+  return contextOf(authResult, found);
 }
 
 /**
