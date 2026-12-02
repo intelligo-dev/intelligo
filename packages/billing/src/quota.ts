@@ -46,7 +46,7 @@ import {
   type ResolvedBillingSettings,
 } from "./billing-settings";
 import { deleteInBatches } from "./batched-delete";
-import { getWorkspaceBilling } from "./queries";
+import { getWorkspaceBilling, getWorkspacePlanSlug } from "./queries";
 import type { BillingReader } from "./reader";
 import type {
   HoldExtensionResult,
@@ -809,9 +809,8 @@ async function settleCharge(
 
     // The plan allowance funds the charge first. Make sure the period
     // row exists, lock it, and take only what is left of the allowance.
-    const billing = await getWorkspaceBilling(params.workspaceId, tx);
     const allowance = getPlanMonthlyAllowance(
-      billing.plan?.slug ?? "free",
+      await getWorkspacePlanSlug(params.workspaceId, tx),
       rate.currency
     );
 

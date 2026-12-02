@@ -208,6 +208,23 @@ export async function getWorkspaceBilling(
 }
 
 /**
+ * The slug of the plan in force, as `getWorkspaceBilling` has it, from
+ * the subscription's own row: for a caller that needs the plan's name
+ * and nothing else, such as a rate limit on every request. `"free"`
+ * for a workspace with no subscription, or one that no longer entitles.
+ */
+export async function getWorkspacePlanSlug(
+  workspaceId: string,
+  reader: BillingReader = db
+): Promise<string> {
+  const found = await getWorkspaceSubscription(workspaceId, reader);
+  if (!found || !subscriptionEntitles(found.subscription.status)) {
+    return "free";
+  }
+  return found.plan?.slug ?? "free";
+}
+
+/**
  * Ensure workspace has a free subscription
  * Creates one if it doesn't exist (idempotent, also under concurrent
  * calls: the loser of the insert reads the winner's row)

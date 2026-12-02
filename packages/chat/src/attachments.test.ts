@@ -39,6 +39,7 @@ const store = vi.hoisted(() => ({
 const billing = vi.hoisted(() => ({
   checkRateLimit: vi.fn(),
   getWorkspaceBilling: vi.fn(),
+  getWorkspacePlanSlug: vi.fn(),
   hasFeature: vi.fn(),
 }));
 
@@ -127,6 +128,7 @@ beforeEach(() => {
   store.rows.clear();
   store.insertFails = false;
   billing.getWorkspaceBilling.mockResolvedValue({ plan: { slug: "pro" } });
+  billing.getWorkspacePlanSlug.mockResolvedValue("pro");
   billing.checkRateLimit.mockResolvedValue({ allowed: true });
   billing.hasFeature.mockResolvedValue(true);
   memory = createMemoryStorage();

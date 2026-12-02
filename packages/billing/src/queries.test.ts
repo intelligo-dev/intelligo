@@ -63,6 +63,7 @@ import {
   PlanLimitsError,
   getOrCreateStripeCustomer,
   getWorkspaceBilling,
+  getWorkspacePlanSlug,
   isPlanLimitsError,
   parsePlanLimits,
   subscriptionEntitles,
@@ -129,6 +130,47 @@ describe("getWorkspaceBilling", () => {
     const billing = await getWorkspaceBilling("ws-1");
     expect(billing.subscription).toBeNull();
     expect(billing.plan).toEqual(freePlan);
+  });
+});
+
+describe("getWorkspacePlanSlug", () => {
+  it.each([
+    ["an entitling subscription", () => subscribed("trialing")],
+    ["one that no longer entitles", () => subscribed("canceled")],
+    ["no subscription row", () => []],
+    [
+      "a subscription whose plan row is gone",
+      () => [{ ...subscribed("active")[0]!, plans: null }],
+    ],
+  ])(
+    "names the plan getWorkspaceBilling has in force, for %s",
+    async (_case, rows) => {
+      mocks.rows.subscriptions = rows();
+
+      const slug = await getWorkspacePlanSlug("ws-1");
+
+      const billing = await getWorkspaceBilling("ws-1");
+      expect(slug).toBe(billing.plan?.slug ?? "free");
+    }
+  );
+
+  it("is one read: neither the balance nor the free plan's row", async () => {
+    const read: string[] = [];
+    const tables = mocks.rows;
+    mocks.rows = new Proxy(tables, {
+      get(target, table: string) {
+        read.push(table);
+        return target[table as keyof typeof tables];
+      },
+    });
+    try {
+      mocks.rows.subscriptions = subscribed("canceled");
+      read.length = 0;
+      await getWorkspacePlanSlug("ws-1");
+      expect(read).toEqual(["subscriptions"]);
+    } finally {
+      mocks.rows = tables;
+    }
   });
 });
 

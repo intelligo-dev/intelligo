@@ -39,7 +39,7 @@ import type {
 import { requireWorkspace } from "@intelligo-dev/auth";
 import {
   checkRateLimit,
-  getWorkspaceBilling,
+  getWorkspacePlanSlug,
   hasFeature,
 } from "@intelligo-dev/billing";
 import {
@@ -190,8 +190,12 @@ async function defaultAuthenticate(): Promise<ChatActor> {
 }
 
 async function defaultRateLimit(actor: ChatActor): Promise<RateLimitDecision> {
-  const billing = await getWorkspaceBilling(actor.workspaceId);
-  return checkRateLimit(actor.workspaceId, billing.plan?.slug ?? "free");
+  // The plan's name is all a rate limit needs: one row, not the
+  // workspace's whole billing state.
+  return checkRateLimit(
+    actor.workspaceId,
+    await getWorkspacePlanSlug(actor.workspaceId)
+  );
 }
 
 function rateLimitHeaders(decision: RateLimitDecision): Record<string, string> {

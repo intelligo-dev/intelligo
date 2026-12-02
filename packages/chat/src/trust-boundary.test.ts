@@ -81,6 +81,7 @@ vi.mock("@intelligo-dev/auth", () => ({
 }));
 vi.mock("@intelligo-dev/billing", () => ({
   getWorkspaceBilling: async () => ({ plan: { slug: "free" } }),
+  getWorkspacePlanSlug: async () => "free",
   checkRateLimit: async () => ({
     allowed: true,
     limit: 10,

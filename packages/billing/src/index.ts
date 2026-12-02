@@ -38,6 +38,7 @@ export {
   getWorkspaceSubscription,
   getWorkspaceCreditBalance,
   getWorkspaceBilling,
+  getWorkspacePlanSlug,
   ensureFreeSubscription,
   getOrCreateStripeCustomer,
   checkPlanLimit,

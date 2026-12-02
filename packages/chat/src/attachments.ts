@@ -23,7 +23,7 @@
 import { requireWorkspace } from "@intelligo-dev/auth";
 import {
   checkRateLimit,
-  getWorkspaceBilling,
+  getWorkspacePlanSlug,
   hasFeature,
 } from "@intelligo-dev/billing";
 import {
@@ -75,10 +75,9 @@ const DEFAULT_UNCLAIMED_FILES = 10;
 async function defaultUploadRateLimit(
   actor: ChatActor
 ): Promise<RateLimitDecision> {
-  const billing = await getWorkspaceBilling(actor.workspaceId);
   return checkRateLimit(
     actor.workspaceId,
-    billing.plan?.slug ?? "free",
+    await getWorkspacePlanSlug(actor.workspaceId),
     UPLOAD_RATE_LIMIT_ENDPOINT
   );
 }

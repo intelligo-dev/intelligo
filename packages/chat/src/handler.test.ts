@@ -44,6 +44,9 @@ vi.mock("@intelligo-dev/auth", () => ({
 }));
 vi.mock("@intelligo-dev/billing", () => ({
   getWorkspaceBilling: mocks.getWorkspaceBilling,
+  // The plan's name, from the same fake a test steers the plan with.
+  getWorkspacePlanSlug: async (...args: unknown[]) =>
+    (await mocks.getWorkspaceBilling(...args))?.plan?.slug ?? "free",
   checkRateLimit: mocks.checkRateLimit,
   hasFeature: mocks.hasFeature,
   estimateQuota: mocks.estimateQuota,
