@@ -450,7 +450,7 @@ export async function deleteTrailingMessages(
   params: { id: string; inclusive?: boolean; conversationId?: string }
 ): Promise<{ deletedCount: number }> {
   const [message] = await db
-    .select()
+    .select({ conversationId: messages.conversationId })
     .from(messages)
     .where(eq(messages.id, params.id))
     .limit(1);
@@ -470,7 +470,8 @@ export async function deleteTrailingMessages(
   // whose real timestamp is 12:00:00.123456 reads back as .123, and
   // `created_at > .123` then matches the message itself — deleting the
   // row a regenerate was supposed to keep.
-  const deleted = await db
+  // The count alone: the rows are whole replies, and nobody reads them.
+  const { rowCount } = await db
     .delete(messages)
     .where(
       and(
@@ -480,10 +481,9 @@ export async function deleteTrailingMessages(
           sql`(select ${messages.createdAt} from ${messages} where ${messages.id} = ${params.id})`
         )
       )
-    )
-    .returning();
+    );
 
-  return { deletedCount: deleted.length };
+  return { deletedCount: rowCount ?? 0 };
 }
 
 /** Vote on a message (upvote or downvote). */
