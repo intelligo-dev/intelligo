@@ -114,16 +114,17 @@ export async function markAllAsRead(userId: string) {
  * number deleted.
  */
 export async function pruneNotifications(olderThan: Date): Promise<number> {
-  const deleted = await db
+  // The count, not the rows: a first run on an old table deletes more
+  // ids than anyone wants sent back.
+  const { rowCount } = await db
     .delete(notifications)
     .where(
       and(
         eq(notifications.isRead, true),
         lt(notifications.createdAt, olderThan)
       )
-    )
-    .returning({ id: notifications.id });
-  return deleted.length;
+    );
+  return rowCount ?? 0;
 }
 
 function parseMetadata<T extends { metadata: string | null }>(
