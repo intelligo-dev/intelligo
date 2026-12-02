@@ -36,7 +36,20 @@ import * as schema from "./schema";
 
 export type DbDriver = "pg" | "neon-serverless";
 
-type Db = ReturnType<typeof drizzleNeon> | ReturnType<typeof drizzlePostgres>;
+/** The database handle, on whichever driver the connection string selects. */
+export type Db =
+  ReturnType<typeof drizzleNeon> | ReturnType<typeof drizzlePostgres>;
+
+/** What `db.transaction(async (tx) => …)` hands its callback. */
+export type DbTransaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/**
+ * The handle or an open transaction. A write that takes one can be made
+ * part of the caller's own transaction: a product's row and the job,
+ * or the notification, that goes with it are then kept or undone
+ * together.
+ */
+export type DbExecutor = Db | DbTransaction;
 
 const options = { schema, casing: "snake_case" } as const;
 

@@ -3035,6 +3035,21 @@ Recurring work is a handler that enqueues its own next run:
 In development, call the route by hand or in a loop:
 `curl -H "Authorization: Bearer $CRON_SECRET" localhost:4002/api/cron/jobs`.
 
+### Enqueue with your own write
+
+A job that must exist exactly when a row of yours does is enqueued in the
+same transaction: kept if it commits, gone if it rolls back.
+
+```ts
+import { db } from "@intelligo-dev/core/db";
+import { enqueue } from "@intelligo-dev/jobs";
+
+await db.transaction(async (tx) => {
+  await tx.insert(orders).values(order);
+  await enqueue({ kind: "order.confirm", payload: { id: order.id } }, { tx });
+});
+```
+
 ## What the queue guarantees
 
 - **No double-processing.** Claiming is `FOR UPDATE SKIP LOCKED`, so several

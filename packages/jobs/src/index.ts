@@ -10,7 +10,7 @@
  * the same queue without double-processing.
  */
 
-import { db } from "@intelligo-dev/core/db";
+import { db, type DbExecutor } from "@intelligo-dev/core/db";
 import { createLogger } from "@intelligo-dev/core/logger";
 import { and, desc, eq, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
 
@@ -83,9 +83,16 @@ export type DrainResult = {
   deferred: number;
 };
 
-export async function enqueue(input: EnqueueInput): Promise<string> {
+/**
+ * Adds a job. With `tx`, the insert is part of the caller's transaction:
+ * the job exists if the write it follows was kept, and not otherwise.
+ */
+export async function enqueue(
+  input: EnqueueInput,
+  options: { tx?: DbExecutor } = {}
+): Promise<string> {
   const id = crypto.randomUUID();
-  await db.insert(jobs).values({
+  await (options.tx ?? db).insert(jobs).values({
     id,
     workspaceId: input.workspaceId ?? null,
     kind: input.kind,

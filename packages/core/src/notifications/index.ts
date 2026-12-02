@@ -3,7 +3,7 @@
  * their notifications from every workspace.
  */
 
-import { db } from "../db";
+import { db, type DbExecutor } from "../db";
 import { notifications } from "../db/schema";
 import { eq, and, desc, count, lt } from "drizzle-orm";
 import type { CreateNotificationParams } from "./types";
@@ -25,8 +25,13 @@ export {
  * Creates a notification. `metadata` is stored as JSON text; the returned
  * row carries it parsed, as the reads do.
  */
-export async function createNotification(params: CreateNotificationParams) {
-  const [notification] = await db
+export async function createNotification(
+  params: CreateNotificationParams,
+  options: { tx?: DbExecutor } = {}
+) {
+  // With `tx`, part of the caller's transaction: the reader is told of
+  // what was kept, and not of what was undone.
+  const [notification] = await (options.tx ?? db)
     .insert(notifications)
     .values({
       userId: params.userId,

@@ -146,6 +146,36 @@ d("job queue (integration)", () => {
     await client.query(`DELETE FROM jobs WHERE id = ANY($1)`, [ids]);
   });
 
+  it("enqueues inside the caller's transaction: kept when it commits, gone when it rolls back", async () => {
+    const { db } = await import("@intelligo-dev/core/db");
+    const count = async (name: string) =>
+      Number(
+        (
+          await client.query<{ n: string }>(
+            `SELECT count(*) AS n FROM jobs WHERE kind = $1`,
+            [name]
+          )
+        ).rows[0]!.n
+      );
+
+    await db.transaction(async (tx) => {
+      await enqueue({ kind: `${kind}.kept` }, { tx });
+      // Not visible outside the transaction until it commits.
+      expect(await count(`${kind}.kept`)).toBe(0);
+    });
+    expect(await count(`${kind}.kept`)).toBe(1);
+
+    await expect(
+      db.transaction(async (tx) => {
+        await enqueue({ kind: `${kind}.undone` }, { tx });
+        throw new Error("the product's own write failed");
+      })
+    ).rejects.toThrow("the product's own write failed");
+    expect(await count(`${kind}.undone`)).toBe(0);
+
+    await client.query(`DELETE FROM jobs WHERE kind = $1`, [`${kind}.kept`]);
+  });
+
   it("runs each job once when several workers and two drains take from the queue together", async () => {
     const ids: string[] = [];
     for (let index = 0; index < 12; index++) {
