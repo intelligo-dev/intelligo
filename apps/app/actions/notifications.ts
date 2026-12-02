@@ -15,7 +15,7 @@ import { createLogger } from "@intelligo-dev/core/logger";
 
 const log = createLogger("notifications");
 
-import { requireAuth } from "@intelligo-dev/auth";
+import { isAuthGuardError, requireAuth } from "@intelligo-dev/auth";
 import {
   getNotifications as coreGetNotifications,
   getUnreadNotifications as coreGetUnreadNotifications,
@@ -79,7 +79,10 @@ function toNotificationData(row: CoreNotification): NotificationData {
  * server log. `Error#message` can carry internals (SQL, hostnames).
  */
 function errorMessage(error: unknown, fallback: string): string {
-  log.error("A notifications action failed", { error });
+  // A caller the guard refused is not a fault.
+  if (!isAuthGuardError(error)) {
+    log.error("A notifications action failed", { error });
+  }
   return fallback;
 }
 

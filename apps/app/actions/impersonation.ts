@@ -28,7 +28,9 @@ export async function stopImpersonationAction(): Promise<void> {
     // Refuses a session that is not an impersonated one.
     await stopImpersonation({ targetUserId: current.user.id });
   } catch (error) {
-    log.error("Could not stop the impersonation", { error });
+    // Most often a session that is not an impersonated one: a refusal,
+    // not a fault.
+    log.warn("Did not stop an impersonation", { error });
     return;
   }
   // Every layout read the session that just ended.

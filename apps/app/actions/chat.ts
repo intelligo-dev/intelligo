@@ -23,7 +23,7 @@ import { getTranslations } from "next-intl/server";
 import { createLogger } from "@intelligo-dev/core/logger";
 import { revalidatePath } from "next/cache";
 
-import { requireWorkspace } from "@intelligo-dev/auth";
+import { isAuthGuardError, requireWorkspace } from "@intelligo-dev/auth";
 import { recordChatFeedback, toUIMessages } from "@intelligo-dev/chat";
 import {
   getDocumentVersions,
@@ -84,8 +84,11 @@ function friendlyError(t: Translator, error: unknown): string {
     const key = friendlyMessageKey(error.code);
     return key ? t(key) : t("actions.genericError");
   }
-  // Not one of the services' own refusals: a bug, or something down.
-  log.error("A chat action failed", { error });
+  // Not one of the services' own refusals, nor the guard's: a bug, or
+  // something down.
+  if (!isAuthGuardError(error)) {
+    log.error("A chat action failed", { error });
+  }
   return t("actions.genericError");
 }
 
