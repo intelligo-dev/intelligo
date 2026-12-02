@@ -101,6 +101,8 @@ function refusalFrom(chatError: Error): ChatBlock | null {
 }
 
 const MODEL_STORAGE_KEY = "chat:model";
+/** How often a streaming reply redraws: twenty times a second. */
+const STREAM_RENDER_INTERVAL_MS = 50;
 
 /** Where another surface leaves a minted conversation's first turn. */
 function handoffKey(conversationId: string) {
@@ -284,6 +286,9 @@ export function ChatThread({
     id: conversationId,
     messages: initialMessages,
     transport,
+    // A reply arrives in more chunks a second than a screen draws
+    // frames. Unthrottled, each one renders the whole thread again.
+    experimental_throttle: STREAM_RENDER_INTERVAL_MS,
     sendAutomaticallyWhen:
       chatConfig.sendAutomaticallyWhen ??
       sendWhenClientAnswered(clientAnswered),
