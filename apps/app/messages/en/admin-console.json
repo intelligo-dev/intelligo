@@ -238,9 +238,18 @@
       "cost": "Provider cost",
       "plans": "Plans in force",
       "planCount": "{plan}: {count, number}",
-      "none": "None"
+      "none": "None",
+      "period": {
+        "30d": "Last 30 days",
+        "all": "All time"
+      }
     },
     "usage": {
+      "period": {
+        "label": "Usage over",
+        "30d": "Last 30 days",
+        "all": "All time"
+      },
       "byModel": "By model",
       "byUser": "By user",
       "empty": "No usage yet.",
