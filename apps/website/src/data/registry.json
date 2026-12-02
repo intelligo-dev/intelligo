@@ -2262,6 +2262,11 @@
           "target": "app/[locale]/(app)/checkout/success/error.tsx"
         },
         {
+          "path": "base/checkout/components/checkout-pending.tsx",
+          "type": "registry:component",
+          "target": "components/billing/checkout-pending.tsx"
+        },
+        {
           "path": "base/checkout/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/checkout.json"
