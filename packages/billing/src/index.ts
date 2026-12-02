@@ -102,6 +102,7 @@ export type {
 
 // The deployment's spend cap, across every workspace
 export { registerSpendCap, clearSpendCap, getSpendSummary } from "./spend-cap";
+export { setWorkspaceLockTimeout } from "./workspace-lock";
 export type { SpendCap, SpendSummary } from "./spend-cap";
 
 // Trial credits

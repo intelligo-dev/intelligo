@@ -73,7 +73,13 @@ export type QuotaRefusalCode =
   | "billing_not_configured"
   | "unknown_model"
   /** The deployment's spend cap (`registerSpendCap`), not the workspace's balance. */
-  | "spend_cap_reached";
+  | "spend_cap_reached"
+  /**
+   * The workspace's lock was not free within `setWorkspaceLockTimeout`:
+   * nothing was decided, and the same request may be sent again. Never
+   * returned while no timeout is set.
+   */
+  | "workspace_busy";
 ```
 
 | Code                     | Meaning                                                                            | From `/api/chat`             |

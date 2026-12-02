@@ -592,6 +592,26 @@ describe("POST refusals", () => {
     });
   });
 
+  it("asks a turn that found its workspace busy to come back in a moment, not to pay", async () => {
+    const refused = fakeExecutions({
+      allowed: false,
+      code: "workspace_busy",
+      reason: "Another request for this workspace is being settled.",
+      retryAt: new Date(Date.now() + 1_000),
+    });
+    const { POST } = createChatHandler(baseConfig(refused.executions));
+    const response = await POST(turn());
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("1");
+    expect(await response.json()).toEqual({
+      error: "The workspace is busy. Try again in a moment.",
+      code: "RATE_LIMITED",
+      reasonCode: "workspace_busy",
+      retryAfterSeconds: 1,
+    });
+  });
+
   it("answers a total spend cap without a time to come back", async () => {
     const refused = fakeExecutions({
       allowed: false,

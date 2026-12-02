@@ -22,6 +22,7 @@ import { compare, money, type Money } from "@intelligo-dev/core/money";
 import { getBillingSettings } from "./billing-settings";
 import { ChargeError } from "./charge-error";
 import { assertChargeable } from "./quota";
+import { lockWorkspace } from "./workspace-lock";
 
 export type CreditResult = {
   credited: Money;
@@ -131,9 +132,7 @@ async function applyCredit(
   // The replay check runs under the workspace lock settlement takes, so
   // two concurrent calls with one key credit once.
   const result = await db.transaction(async (tx): Promise<CreditResult> => {
-    await tx.execute(
-      sql`SELECT pg_advisory_xact_lock(hashtext(${workspaceId}))`
-    );
+    await lockWorkspace(tx, workspaceId);
     const [prior] = await tx
       .select({
         chargedMicros: usageRecords.chargedMicros,

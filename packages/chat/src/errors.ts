@@ -39,6 +39,7 @@ export type ChatMessageKey =
   | "billingNotConfigured"
   | "modelUnavailable"
   | "spendCapReached"
+  | "workspaceBusy"
   | "internalError"
   | "streamError";
 
@@ -63,6 +64,7 @@ const ENGLISH: Readonly<Record<ChatMessageKey, string>> = {
   modelUnavailable: "Chat is temporarily unavailable. Please try again later.",
   spendCapReached:
     "This app has reached its AI spending limit for now. Please try again later.",
+  workspaceBusy: "The workspace is busy. Try again in a moment.",
   internalError: "Something went wrong.",
   streamError: "Something went wrong while generating a response.",
 };

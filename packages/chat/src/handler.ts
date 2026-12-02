@@ -1072,6 +1072,20 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
           limitHeaders
         );
       }
+      if (run.code === "workspace_busy") {
+        // Nothing was decided: the workspace's lock was not free within
+        // the deployment's timeout. The same turn may be sent again.
+        const seconds = run.retryAt
+          ? Math.max(1, Math.ceil((run.retryAt.getTime() - Date.now()) / 1000))
+          : 1;
+        return refusal(
+          "RATE_LIMITED",
+          t("workspaceBusy"),
+          where,
+          { reasonCode: run.code, retryAfterSeconds: seconds },
+          { ...limitHeaders, "Retry-After": String(seconds) }
+        );
+      }
       if (run.code === "spend_cap_reached") {
         // The deployment's own ceiling: paying more does not lift it, so
         // the reader is told to come back — and when, if the cap resets.

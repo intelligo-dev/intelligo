@@ -59,6 +59,13 @@ import type {
 } from "./quota-types";
 import { getPlanMessageLimit, getPlanMonthlyAllowance } from "./quota-plan";
 import { BillingNotConfiguredError } from "./plan-registry";
+import {
+  busyRetryAt,
+  isLockTimeout,
+  lockWorkspace,
+  withLockRetry,
+  WORKSPACE_BUSY_REASON,
+} from "./workspace-lock";
 import { warnDeprecated } from "./deprecation";
 import {
   assertChargeable,
@@ -352,9 +359,7 @@ export async function reserveQuota(
 
   try {
     return await db.transaction(async (tx): Promise<QuotaAdmission> => {
-      await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtext(${workspaceId}))`
-      );
+      await lockWorkspace(tx, workspaceId);
 
       // Only now read the balances: every settlement holds this same
       // lock for the duration of its writes, so what we read here cannot
@@ -404,6 +409,15 @@ export async function reserveQuota(
     if (error instanceof BillingNotConfiguredError) {
       return notConfigured() as QuotaAdmission;
     }
+    // Nothing was read or written: the request may simply come back.
+    if (isLockTimeout(error)) {
+      return {
+        ...notConfigured(),
+        code: "workspace_busy",
+        reason: WORKSPACE_BUSY_REASON,
+        retryAt: busyRetryAt(),
+      } as QuotaAdmission;
+    }
     // An earlier attempt holds this key's reservation.
     if (isUniqueViolation(error)) throw requestIdTaken(requestId);
     throw error;
@@ -439,9 +453,7 @@ export async function extendReservation(
 
   try {
     return await db.transaction(async (tx): Promise<HoldExtensionResult> => {
-      await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtext(${workspaceId}))`
-      );
+      await lockWorkspace(tx, workspaceId);
 
       const now = new Date();
       const own = await tx
@@ -531,6 +543,15 @@ export async function extendReservation(
         allowed: false,
         code: "billing_not_configured",
         reason: refused.reason,
+        usingTrialCredits: false,
+      };
+    }
+    if (isLockTimeout(error)) {
+      return {
+        allowed: false,
+        code: "workspace_busy",
+        reason: WORKSPACE_BUSY_REASON,
+        retryAt: busyRetryAt(),
         usingTrialCredits: false,
       };
     }
@@ -773,131 +794,141 @@ async function settleCharge(
       : undefined) ??
     null;
 
-  const outcome = await db.transaction(async (tx) => {
-    await tx.execute(
-      sql`SELECT pg_advisory_xact_lock(hashtext(${params.workspaceId}))`
-    );
+  const settle = () =>
+    db.transaction(async (tx) => {
+      await lockWorkspace(tx, params.workspaceId);
 
-    const prior = requestId
-      ? await priorSettlement(tx, params.workspaceId, requestId, rate.currency)
-      : null;
-    if (prior) return prior;
+      const prior = requestId
+        ? await priorSettlement(
+            tx,
+            params.workspaceId,
+            requestId,
+            rate.currency
+          )
+        : null;
+      if (prior) return prior;
 
-    await tx.insert(usageRecords).values({
-      id: crypto.randomUUID(),
-      workspaceId: params.workspaceId,
-      userId: params.userId || null,
-      type,
-      model: params.model,
-      agent: params.agent,
-      inputTokens: params.inputTokens,
-      outputTokens: params.outputTokens,
-      totalTokens: params.totalTokens,
-      providerCostMicros: providerCost.amount,
-      marginBp: rate.marginBp,
-      usdRateMicros: rate.usdRateMicros,
-      chargedMicros: charged.amount,
-      currency: charged.currency,
-      requestId,
-      conversationId:
-        typeof params.metadata === "object" && params.metadata !== null
-          ? (((params.metadata as Record<string, unknown>).conversationId as
-              string | undefined) ?? null)
-          : null,
-      metadata: params.metadata ? JSON.stringify(params.metadata) : null,
-    });
-
-    // The plan allowance funds the charge first. Make sure the period
-    // row exists, lock it, and take only what is left of the allowance.
-    const allowance = getPlanMonthlyAllowance(
-      await getWorkspacePlanSlug(params.workspaceId, tx),
-      rate.currency
-    );
-
-    await tx
-      .insert(monthlyUsage)
-      .values({
+      await tx.insert(usageRecords).values({
         id: crypto.randomUUID(),
         workspaceId: params.workspaceId,
-        periodStart,
-        periodEnd,
-        tokensUsed: 0,
-        allowanceUsedMicros: 0,
-        currency: rate.currency,
-        requestCount: 0,
-      })
-      .onConflictDoNothing({
-        target: [monthlyUsage.workspaceId, monthlyUsage.periodStart],
+        userId: params.userId || null,
+        type,
+        model: params.model,
+        agent: params.agent,
+        inputTokens: params.inputTokens,
+        outputTokens: params.outputTokens,
+        totalTokens: params.totalTokens,
+        providerCostMicros: providerCost.amount,
+        marginBp: rate.marginBp,
+        usdRateMicros: rate.usdRateMicros,
+        chargedMicros: charged.amount,
+        currency: charged.currency,
+        requestId,
+        conversationId:
+          typeof params.metadata === "object" && params.metadata !== null
+            ? (((params.metadata as Record<string, unknown>).conversationId as
+                string | undefined) ?? null)
+            : null,
+        metadata: params.metadata ? JSON.stringify(params.metadata) : null,
       });
 
-    const periodRows = await tx
-      .select({
-        allowanceUsedMicros: monthlyUsage.allowanceUsedMicros,
-        currency: monthlyUsage.currency,
-      })
-      .from(monthlyUsage)
-      .where(
-        and(
-          eq(monthlyUsage.workspaceId, params.workspaceId),
-          eq(monthlyUsage.periodStart, periodStart)
-        )
-      )
-      .for("update")
-      .limit(1);
-
-    // A period row in another currency leaves no allowance, as admission
-    // reads it.
-    const periodCurrency = periodRows[0]?.currency ?? rate.currency;
-    const allowanceUsed =
-      periodCurrency === rate.currency
-        ? money(Number(periodRows[0]?.allowanceUsedMicros ?? 0), rate.currency)
-        : allowance;
-    const { plan, remainder } = allowanceShare(
-      charged,
-      allowance,
-      allowanceUsed
-    );
-
-    await tx
-      .update(monthlyUsage)
-      .set({
-        tokensUsed: sql`${monthlyUsage.tokensUsed} + ${params.totalTokens}`,
-        allowanceUsedMicros: sql`${monthlyUsage.allowanceUsedMicros} + ${plan.amount}`,
-        requestCount: sql`${monthlyUsage.requestCount} + 1`,
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(monthlyUsage.workspaceId, params.workspaceId),
-          eq(monthlyUsage.periodStart, periodStart)
-        )
+      // The plan allowance funds the charge first. Make sure the period
+      // row exists, lock it, and take only what is left of the allowance.
+      const allowance = getPlanMonthlyAllowance(
+        await getWorkspacePlanSlug(params.workspaceId, tx),
+        rate.currency
       );
 
-    const { topup, trial } = isZero(remainder)
-      ? { topup: zero(rate.currency), trial: zero(rate.currency) }
-      : await debitRemainder(tx, params, remainder);
-
-    // Settle the admission reservation so it stops counting against
-    // the workspace's available balance.
-    if (requestId) {
       await tx
-        .update(creditReservations)
-        .set({ status: "settled", settledAt: new Date() })
+        .insert(monthlyUsage)
+        .values({
+          id: crypto.randomUUID(),
+          workspaceId: params.workspaceId,
+          periodStart,
+          periodEnd,
+          tokensUsed: 0,
+          allowanceUsedMicros: 0,
+          currency: rate.currency,
+          requestCount: 0,
+        })
+        .onConflictDoNothing({
+          target: [monthlyUsage.workspaceId, monthlyUsage.periodStart],
+        });
+
+      const periodRows = await tx
+        .select({
+          allowanceUsedMicros: monthlyUsage.allowanceUsedMicros,
+          currency: monthlyUsage.currency,
+        })
+        .from(monthlyUsage)
         .where(
           and(
-            eq(creditReservations.requestId, requestId),
-            eq(creditReservations.workspaceId, params.workspaceId)
+            eq(monthlyUsage.workspaceId, params.workspaceId),
+            eq(monthlyUsage.periodStart, periodStart)
+          )
+        )
+        .for("update")
+        .limit(1);
+
+      // A period row in another currency leaves no allowance, as admission
+      // reads it.
+      const periodCurrency = periodRows[0]?.currency ?? rate.currency;
+      const allowanceUsed =
+        periodCurrency === rate.currency
+          ? money(
+              Number(periodRows[0]?.allowanceUsedMicros ?? 0),
+              rate.currency
+            )
+          : allowance;
+      const { plan, remainder } = allowanceShare(
+        charged,
+        allowance,
+        allowanceUsed
+      );
+
+      await tx
+        .update(monthlyUsage)
+        .set({
+          tokensUsed: sql`${monthlyUsage.tokensUsed} + ${params.totalTokens}`,
+          allowanceUsedMicros: sql`${monthlyUsage.allowanceUsedMicros} + ${plan.amount}`,
+          requestCount: sql`${monthlyUsage.requestCount} + 1`,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(monthlyUsage.workspaceId, params.workspaceId),
+            eq(monthlyUsage.periodStart, periodStart)
           )
         );
-    }
 
-    // Last: with a cap registered every settlement in the deployment
-    // writes today's one row, and its lock is held until commit. Here
-    // that is the commit itself, not the rest of this transaction.
-    await recordDeploymentSpend(tx, providerCost);
+      const { topup, trial } = isZero(remainder)
+        ? { topup: zero(rate.currency), trial: zero(rate.currency) }
+        : await debitRemainder(tx, params, remainder);
 
-    return { charged, plan, topup, trial, replayed: false };
-  });
+      // Settle the admission reservation so it stops counting against
+      // the workspace's available balance.
+      if (requestId) {
+        await tx
+          .update(creditReservations)
+          .set({ status: "settled", settledAt: new Date() })
+          .where(
+            and(
+              eq(creditReservations.requestId, requestId),
+              eq(creditReservations.workspaceId, params.workspaceId)
+            )
+          );
+      }
+
+      // Last: with a cap registered every settlement in the deployment
+      // writes today's one row, and its lock is held until commit. Here
+      // that is the commit itself, not the rest of this transaction.
+      await recordDeploymentSpend(tx, providerCost);
+
+      return { charged, plan, topup, trial, replayed: false };
+    });
+  // The run has happened and its charge is owed: a lock that was not
+  // free in time is waited for again, not given up on.
+  const outcome = await withLockRetry(settle);
 
   if (outcome.replayed) return outcome;
 

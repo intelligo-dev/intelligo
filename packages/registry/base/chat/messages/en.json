@@ -178,7 +178,8 @@
     "notFound": "That conversation no longer exists.",
     "billingNotConfigured": "Billing is not configured for this deployment.",
     "modelUnavailable": "Chat is temporarily unavailable. Please try again later.",
-    "spendCapReached": "This app has reached its AI spending limit for now. Please try again later."
+    "spendCapReached": "This app has reached its AI spending limit for now. Please try again later.",
+    "workspaceBusy": "The workspace is busy. Try again in a moment."
   },
   "deleteDialog": {
     "title": "Delete this conversation?",
