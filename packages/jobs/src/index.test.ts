@@ -125,6 +125,12 @@ function outcomeWrites(id: string) {
     .filter((w) => w.id === id && "lastError" in w.set);
 }
 
+/** The due jobs, in order: each claim takes the next, then finds none. */
+function claimable(...due: FakeJob[]) {
+  mocks.claimed.mockResolvedValue([]);
+  for (const next of due) mocks.claimed.mockResolvedValueOnce([next]);
+}
+
 function updateResult(cond: Cond) {
   return Object.assign(Promise.resolve(undefined), {
     returning: (fields?: unknown) =>
@@ -187,7 +193,7 @@ describe("enqueue", () => {
 
 describe("drain", () => {
   it("marks a handled job succeeded", async () => {
-    mocks.claimed.mockResolvedValue([job()]);
+    claimable(job());
     const handler = vi.fn().mockResolvedValue(undefined);
 
     const result = await drain({ "credits.cleanup": handler });
@@ -201,7 +207,7 @@ describe("drain", () => {
   });
 
   it("returns an unknown kind to pending without burning an attempt", async () => {
-    mocks.claimed.mockResolvedValue([job({ kind: "unknown.kind" })]);
+    claimable(job({ kind: "unknown.kind" }));
 
     const result = await drain({ "credits.cleanup": vi.fn() });
 
@@ -214,7 +220,7 @@ describe("drain", () => {
   });
 
   it("reschedules a failing job with backoff while attempts remain", async () => {
-    mocks.claimed.mockResolvedValue([job({ attempts: 1 })]);
+    claimable(job({ attempts: 1 }));
 
     const result = await drain({
       "credits.cleanup": vi.fn().mockRejectedValue(new Error("upstream down")),
@@ -228,7 +234,7 @@ describe("drain", () => {
   });
 
   it("gives up once attempts reach maxAttempts", async () => {
-    mocks.claimed.mockResolvedValue([job({ attempts: 3, maxAttempts: 3 })]);
+    claimable(job({ attempts: 3, maxAttempts: 3 }));
 
     await drain({
       "credits.cleanup": vi.fn().mockRejectedValue(new Error("still down")),
@@ -239,8 +245,8 @@ describe("drain", () => {
     expect(fields.finishedAt).toBeInstanceOf(Date);
   });
 
-  it("keeps processing the batch after one handler throws", async () => {
-    mocks.claimed.mockResolvedValue([job({ id: "j-1" }), job({ id: "j-2" })]);
+  it("goes on to the next job after one handler throws", async () => {
+    claimable(job({ id: "j-1" }), job({ id: "j-2" }));
     const handler = vi
       .fn()
       .mockRejectedValueOnce(new Error("boom"))
@@ -253,7 +259,7 @@ describe("drain", () => {
   });
 
   it("truncates a very long error message", async () => {
-    mocks.claimed.mockResolvedValue([job()]);
+    claimable(job());
 
     await drain({
       "credits.cleanup": vi.fn().mockRejectedValue(new Error("x".repeat(4000))),
@@ -262,40 +268,65 @@ describe("drain", () => {
     expect((setFor("j-1")!.lastError as string).length).toBe(1000);
   });
 
-  it("skips a job another worker claimed while it waited in the batch", async () => {
-    mocks.claimed.mockResolvedValue([job({ id: "j-1" }), job({ id: "j-2" })]);
-    mocks.started.mockImplementation(async (id: unknown) =>
-      id === "j-2" ? [] : [{ id }]
-    );
-    const handler = vi.fn().mockResolvedValue(undefined);
+  it("claims a job only when the one before it has ended", async () => {
+    claimable(job({ id: "j-1" }), job({ id: "j-2" }), job({ id: "j-3" }));
+    const claimsWhenStarted: number[] = [];
+    const handler = vi.fn(async () => {
+      claimsWhenStarted.push(mocks.claimed.mock.calls.length);
+    });
 
     const result = await drain({ "credits.cleanup": handler });
 
-    expect(handler).toHaveBeenCalledTimes(1);
-    expect(handler.mock.calls[0]![0]).toMatchObject({ id: "j-1" });
-    expect(outcomeWrites("j-2")).toEqual([]);
-    expect(result).toMatchObject({ claimed: 2, succeeded: 1, failed: 0 });
+    // One claim before each handler, never the batch ahead of it.
+    expect(claimsWhenStarted).toEqual([1, 2, 3]);
+    expect(result).toMatchObject({ claimed: 3, succeeded: 3, deferred: 0 });
   });
 
-  it("writes the outcome only over the start this worker stamped", async () => {
-    mocks.claimed.mockResolvedValue([job()]);
+  it("stops at its limit, leaving the rest unclaimed", async () => {
+    claimable(job({ id: "j-1" }), job({ id: "j-2" }), job({ id: "j-3" }));
+    const handler = vi.fn().mockResolvedValue(undefined);
+
+    const result = await drain({ "credits.cleanup": handler }, { limit: 2 });
+
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(mocks.claimed).toHaveBeenCalledTimes(2);
+    expect(result.claimed).toBe(2);
+  });
+
+  it("claims nothing once its deadline has passed", async () => {
+    claimable(job());
+    const handler = vi.fn();
+
+    const result = await drain(
+      { "credits.cleanup": handler },
+      { deadlineMs: 0 }
+    );
+
+    expect(mocks.claimed).not.toHaveBeenCalled();
+    expect(handler).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ claimed: 0, deferred: 0 });
+  });
+
+  it("writes the outcome only over the start its own claim stamped", async () => {
+    claimable(job());
 
     await drain({ "credits.cleanup": vi.fn().mockResolvedValue(undefined) });
 
-    const start = mocks.updateSet.mock.calls.findIndex(
-      (c) => Object.keys(c[0] as object).join() === "startedAt"
+    const claim = mocks.updateSet.mock.calls.findIndex(
+      (c) => (c[0] as { status?: string }).status === "running"
     );
     const stamped = (
-      mocks.updateSet.mock.calls[start]![0] as {
+      mocks.updateSet.mock.calls[claim]![0] as {
         startedAt: Date;
       }
     ).startedAt;
+    expect(stamped).toBeInstanceOf(Date);
     const [write] = outcomeWrites("j-1");
-    expect(write!.held).toBe(stamped);
+    expect(write!.held).toEqual(stamped);
   });
 
   it("does not re-queue a job whose handler succeeded when the status write fails", async () => {
-    mocks.claimed.mockResolvedValue([job()]);
+    claimable(job());
     let failures = 1;
     mocks.updateWhere.mockImplementation((cond: Cond) => {
       const fields = mocks.updateSet.mock.lastCall![0] as {
@@ -318,11 +349,17 @@ describe("drain", () => {
     expect(statuses).toEqual(["succeeded", "succeeded"]);
   });
 
-  it("keeps draining the batch when a job's bookkeeping write throws", async () => {
-    mocks.claimed.mockResolvedValue([job({ id: "j-1" }), job({ id: "j-2" })]);
-    mocks.started.mockImplementation(async (id: unknown) => {
-      if (id === "j-1") throw new Error("connection lost");
-      return [{ id }];
+  it("goes on to the next job when a job's bookkeeping write throws", async () => {
+    // The first job is of a kind nobody handles, and putting it back fails.
+    claimable(job({ id: "j-1", kind: "unknown.kind" }), job({ id: "j-2" }));
+    mocks.updateWhere.mockImplementation((cond: Cond) => {
+      const fields = mocks.updateSet.mock.lastCall![0] as { status?: string };
+      if (idOf(cond) === "j-1" && fields.status === "pending") {
+        return Object.assign(Promise.reject(new Error("connection lost")), {
+          returning: vi.fn(),
+        });
+      }
+      return updateResult(cond);
     });
     const handler = vi.fn().mockResolvedValue(undefined);
 

@@ -107,39 +107,68 @@ d("job queue (integration)", () => {
     expect(rows[0]!.status).toBe("failed");
   });
 
-  it("runs a job once when another worker claims it while it waits in a batch", async () => {
-    const ids = [
-      await enqueue({ kind: `${kind}.batch` }),
-      await enqueue({ kind: `${kind}.batch` }),
-    ];
+  it("holds one job at a time, so a handler that takes the worker down strands only its own", async () => {
+    const ids: string[] = [];
+    for (let index = 0; index < 5; index++) {
+      ids.push(await enqueue({ kind: `${kind}.poison` }));
+    }
+
+    // The first handler never returns: the worker is as good as dead.
+    // The drain is left hanging, as a killed function would leave it.
+    let started = 0;
+    void drain(
+      {
+        [`${kind}.poison`]: () => {
+          started += 1;
+          return new Promise<void>(() => {});
+        },
+      },
+      { limit: 5 }
+    );
+    for (let wait = 0; wait < 100 && started === 0; wait++) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(started).toBe(1);
+
+    const { rows } = await client.query<{ status: string; attempts: number }>(
+      `SELECT status, attempts FROM jobs WHERE id = ANY($1)`,
+      [ids]
+    );
+    const running = rows.filter((row) => row.status === "running");
+    const waiting = rows.filter((row) => row.status === "pending");
+    // One job is the dead worker's. The other four were never claimed:
+    // no attempt spent, nothing to wait out before another worker runs them.
+    expect(running).toHaveLength(1);
+    expect(waiting).toHaveLength(4);
+    expect(waiting.every((row) => row.attempts === 0)).toBe(true);
+
+    // Out of the way of the suites after this one, which share the queue.
+    await client.query(`DELETE FROM jobs WHERE id = ANY($1)`, [ids]);
+  });
+
+  it("runs every due job up to its limit, each claimed as the one before it ends", async () => {
+    const ids: string[] = [];
+    for (let index = 0; index < 4; index++) {
+      ids.push(await enqueue({ kind: `${kind}.many` }));
+    }
     const ran: string[] = [];
 
     const result = await drain(
       {
-        [`${kind}.batch`]: async (job) => {
+        [`${kind}.many`]: async (job) => {
           ran.push(job.id);
-          if (ran.length > 1) return;
-          // Another worker claims the job still waiting in this batch as
-          // abandoned and finishes it.
-          await client.query(
-            `UPDATE jobs SET status = 'succeeded', attempts = attempts + 1,
-                    started_at = (now() AT TIME ZONE 'utc') + interval '1 minute',
-                    finished_at = (now() AT TIME ZONE 'utc')
-              WHERE id = $1`,
-            [ids.find((id) => id !== job.id)]
-          );
         },
       },
-      { limit: 2 }
+      { limit: 3 }
     );
 
-    expect(ran).toHaveLength(1);
-    expect(result).toMatchObject({ claimed: 2, succeeded: 1 });
+    expect(ran).toHaveLength(3);
+    expect(result).toMatchObject({ claimed: 3, succeeded: 3, deferred: 0 });
     const { rows } = await client.query<{ status: string }>(
       `SELECT status FROM jobs WHERE id = ANY($1)`,
       [ids]
     );
-    expect(rows.map((r) => r.status)).toEqual(["succeeded", "succeeded"]);
+    expect(rows.filter((row) => row.status === "pending")).toHaveLength(1);
   });
 
   it("leaves the outcome of a worker that reclaimed a running job", async () => {
@@ -218,7 +247,7 @@ d("job queue (integration)", () => {
     expect(rowCount).toBe(1);
   });
 
-  it("puts back what it had no time to start, attempt unspent", async () => {
+  it("claims nothing once its deadline has passed, so no attempt is spent", async () => {
     const id = await enqueue({ kind: `${kind}.late` });
 
     const result = await drain(
@@ -226,7 +255,7 @@ d("job queue (integration)", () => {
       { deadlineMs: 0 }
     );
 
-    expect(result.deferred).toBeGreaterThanOrEqual(1);
+    expect(result).toMatchObject({ claimed: 0, deferred: 0 });
     const { rows } = await client.query<{ status: string; attempts: number }>(
       `SELECT status, attempts FROM jobs WHERE id = $1`,
       [id]

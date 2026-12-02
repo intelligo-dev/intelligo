@@ -3016,9 +3016,12 @@ In development, call the route by hand or in a loop:
 
 - **No double-processing.** Claiming is `FOR UPDATE SKIP LOCKED`, so several
   workers drain the same queue and each takes different rows. A worker writes
-  to a job only while it still holds the claim: a job another worker claimed
-  again while it waited in a batch is skipped, and a late outcome never
-  overwrites the newer one.
+  to a job only while it still holds the claim, so a late outcome never
+  overwrites a newer one.
+- **One job held at a time.** A drain claims a job only to run it at once, and
+  the next only when that one has ended. A handler that takes the worker down
+  with it, by a crash or a function killed at its time limit, strands that one
+  job; the rest stay `pending` with no attempt spent.
 - **A recorded outcome.** A handler runs once per attempt: a failed status
   write is retried rather than counted as a handler failure, and one job's
   failed write does not stop the rest of the batch.
@@ -3029,8 +3032,9 @@ In development, call the route by hand or in a loop:
   after its handler started is claimed again, so a handler must finish well
   inside that — until it has used its attempts: a handler that keeps killing
   its worker ends `failed`.
-- **A drain fits its time limit.** With `deadlineMs`, jobs claimed but not
-  started by then go back without spending an attempt (`deferred`).
+- **A drain fits its time limit.** With `deadlineMs`, no job is claimed after
+  that long, so none spends an attempt it had no time for. `deferred` in the
+  result is always 0 and is kept for callers that read it.
 - **An unknown kind costs nothing.** A job with no handler in this worker goes
   back without spending an attempt, a minute behind the jobs the worker can
   run — another deployment may know it.
