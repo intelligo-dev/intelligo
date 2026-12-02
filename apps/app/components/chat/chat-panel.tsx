@@ -123,6 +123,7 @@ export function ChatPanel({
       </SheetTrigger>
       <SheetContent
         side={side}
+        closeLabel={t("close")}
         className={cn("flex w-full flex-col gap-0 p-0 sm:max-w-md", className)}
       >
         <SheetHeader className="border-b px-4 py-3">

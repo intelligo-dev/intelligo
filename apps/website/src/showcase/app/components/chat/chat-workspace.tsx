@@ -215,7 +215,11 @@ export function ChatWorkspace({
             open={canvas !== null}
             onOpenChange={(open) => !open && closeCanvas()}
           >
-            <SheetContent side="right" className="w-full p-0 sm:max-w-xl">
+            <SheetContent
+              side="right"
+              closeLabel={t("canvas.close")}
+              className="w-full p-0 sm:max-w-xl"
+            >
               <SheetTitle className="sr-only">{t("canvas.title")}</SheetTitle>
               {panel}
             </SheetContent>

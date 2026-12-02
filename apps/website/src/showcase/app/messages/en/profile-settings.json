@@ -1,4 +1,5 @@
 {
+  "dialogClose": "Close",
   "page": {
     "title": "Profile",
     "description": "Manage your name, email, and account."

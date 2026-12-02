@@ -1,4 +1,5 @@
 {
+  "dialogClose": "Close",
   "page": {
     "title": "Workspace settings",
     "description": "Manage your workspace's name and URL."

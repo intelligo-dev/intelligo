@@ -185,7 +185,7 @@ export function WorkspaceSettingsForm({
               <DialogTrigger render={<Button variant="destructive" />}>
                 {t("dangerZone.trigger")}
               </DialogTrigger>
-              <DialogContent>
+              <DialogContent closeLabel={t("dialogClose")}>
                 <DialogHeader>
                   <DialogTitle>{t("dangerZone.dialogTitle")}</DialogTitle>
                   <DialogDescription>

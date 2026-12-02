@@ -240,11 +240,11 @@
       "app/[locale]/(app)/settings/layout.tsx": "e6ad4914ab2b17c4953af163c9e01d0780e0631d5273dfabe596ab2039053a15",
       "app/[locale]/(app)/settings/page.tsx": "a4baf9940ff004558e68772cba41d6c13e3c01f99b639ef696b98ecb815259e3",
       "components/settings/settings-tabs.tsx": "a4f8d789b4aac1c15b9a6b0099ab2e4157a1f62e9ccf5c2a6b8e2a829b978b47",
-      "components/ui/dialog.tsx": "65fe960f62a4f8d051e12971e1fa31a7fea957cfc3d5a8e7541a813c610acec0",
+      "components/ui/dialog.tsx": "9b993374e26de399079abdaea3c8feaf689ef4febe534e417182820bb981b044",
       "components/ui/hold-action-button.tsx": "1e9b414837214d84e110723f203300c8965807e392993d083496e462e53f5912",
       "app/[locale]/(app)/settings/workspace/page.tsx": "49ceaaf112a66e37fa05a0deeaa43bf02368d2b6d2f3bd67d9c63d6389fde7b9",
       "app/[locale]/(app)/settings/workspace/loading.tsx": "ee577327f6e9bc62038bc8628ce2088a6b0ae66ea35353ffbb344f7cbf3c60fb",
-      "components/workspace/workspace-settings-form.tsx": "78748258155f32f808d5d05ad739d14b0455e625ae1f6b9856627665d5a73fed",
+      "components/workspace/workspace-settings-form.tsx": "5afd0ff6c15512bc25c9fbe6853c1374aa57ef2a42a9b77d7dd975aa72c71c41",
       "actions/workspace.ts": "f73d6d70d62373f5dcac7eca0d5358d55775822e18df8a3fa18907effae4124a",
       "lib/workspace.ts": "40a201fdeed8e68c8e624fbfed2b7dd9e55a6798d2b487f4d10a5c4a01d73654",
       "app/[locale]/(app)/settings/workspace/error.tsx": "ef783e42d0d3e8e650984b9982570a1601a02345eb2b0e9e86b50b771b1fa861",
@@ -292,9 +292,9 @@
       "components/billing/upgrade-prompt.tsx": "2632aaaf25dc42a94efc6e230d4455d2e631deb2822bcb41ef5961f68d37bca8",
       "components/billing/inline-upgrade-banner.tsx": "72b633ab28454025641b856148d0c3899b07fd1f83f8f09025b85304c8b9c5c0",
       "components/billing/quota-warning.tsx": "0abdb60b83052f67eecb2d0680ce560a21c7269f8a444aa84f6eb7f1d4ae98f5",
-      "components/billing/quota-limit-dialog.tsx": "897275caea5e8ea80060579fc1de9d44325a71f942534a3495e3f7b3ee3db190",
+      "components/billing/quota-limit-dialog.tsx": "71553164475a68f2c93f24bcf5c9da2ea998cf402cf9d0cadc84a9ade32fdf83",
       "components/billing/paywall-blur.tsx": "faa938d63c4e0073630213e4587abef1885b778d8188591794fc1f24727c9b3a",
-      "components/billing/local-payment-modal.tsx": "dda068baa80d2b68316c6955841a30eaf8b6acadea586617ea247439f31d777d",
+      "components/billing/local-payment-modal.tsx": "bf9f8f0c0ed7b40af2516969e43b6be297f0988f6a6721fa2d48c2cfaf5b5856",
       "components/billing/local-payment-button.tsx": "e00732a0f07670445709d8159c994db9ba569df71c77aaa0c25412e5f5520a76",
       "actions/payment.ts": "26d83c675a58e4f675126c176b2df9855a5ba3d452c700dfe3c32728be1ae181",
       "lib/local-payment-grant.ts": "6090cc55b52982efa520cdfdfde8c37f6dd001ecbe64a3a6ad1147ec8b90176d",
@@ -302,7 +302,7 @@
       "app/api/webhooks/local-payment/route.ts": "05a5f1732786bc6a1d027414f296bad81d2cd6cb9ffe5f3669e6f59672935698",
       "app/[locale]/(app)/settings/profile/page.tsx": "67261ee58f600012703353f4b42f82051ca92d673ba896b374a0e3261ab069e7",
       "app/[locale]/(app)/settings/profile/loading.tsx": "1018257ce41f28c9e84402b2e3d52410c7c2e5c11fe396788aacc09817f80638",
-      "components/profile/profile-settings-form.tsx": "f9cbc5e2b57adce9029373dea2781f2275db7fc0f136e3b6f1ad72f9cbd5b4ca",
+      "components/profile/profile-settings-form.tsx": "12ae30241623c621f4f5e50bcbdda9ef1688e06661ca17698d21fa0dcc3c50b7",
       "actions/profile.ts": "d77c8a008747fdfebd7974867ea7c3eb37d0234f5e3ae709731b48f49c7e5b16",
       "lib/profile.ts": "5364de07e9466c0f290d4a21626273f83dfa8535055b7b35dd205cfcdf34aa0f",
       "app/[locale]/(app)/settings/profile/error.tsx": "451cba86a46145c9be6ddac0a995298dfca60ac0f738b159895263b5dd290f01",
@@ -330,15 +330,15 @@
       "app/[locale]/(app)/artifacts/loading.tsx": "3e31cb6f65f8d8d23466309dbfb35ef3885aed38d6b302ea3cc343209a9085b6",
       "app/[locale]/(app)/artifacts/error.tsx": "d07fa7bf71ed402f1e0ad27074cc1b19a1bcb965eab6da1df812ee37435a9096",
       "actions/documents.ts": "54a23a79de3b8127264bb08a80a0259ac520c8511638d6c8d7168508475348a2",
-      "components/artifacts/document-list.tsx": "df4372f7cfc657a440367685d70241b4255e619e2c4ec0d88a9e4d5f8cf6277f",
-      "components/artifacts/document-actions.tsx": "772f2464ab6b8086dd51ddda3e9742e6bea4886a41b3763ab2218e25f4b2f436",
+      "components/artifacts/document-list.tsx": "80fdd78ea97f71f2dbbdf7a09f73851f0b2c0ea010ff57d1ca4e27fc6af40675",
+      "components/artifacts/document-actions.tsx": "3a9bb7f39397d787cc7130675de17d40b068cfa8b15112c5df90815899cd7221",
       "app/[locale]/(app)/settings/privacy/page.tsx": "6fe7386e3610bb12261e5fd2d4c1204dc5f69b08ba12fc1363e69040ef7e5f46",
       "app/[locale]/(app)/settings/privacy/loading.tsx": "cfd8ff6d4507d436e16ad687b2d708ebb9ac3bd9d96383bcb54e4d450ba86b9b",
       "actions/privacy.ts": "3df9158015ef5c933ccb13d2ffb736071e8fc877c2ce6198abb814228c871f4f",
       "components/privacy/export-data-button.tsx": "cf1df27c77a8785682d7d90b3358afe3df32e61a2e7042f0155332f224ca9f4b",
       "components/privacy/fact-list.tsx": "0cde273cd055a4fc0af1bd7757532c97148ed6715c32293688e86bc4a0d69028",
       "app/[locale]/(app)/settings/privacy/error.tsx": "7c6e628dbc572308da6f1811888039e9a600b5dd8327f1c1ed53dc0306d92f0f",
-      "components/ui/sheet.tsx": "bd11386460a73d05c76e7fef92259073b8f9cb1cff7f1e312183d678436a7019",
+      "components/ui/sheet.tsx": "c555c38b204d8589300c848221859451f4deda670c6692bae4bdde56f09584c8",
       "components/ui/textarea.tsx": "91c851e677fd425f107fefeae7a301e4e055aa1670d21e5c85f956f529d00220",
       "components/ui/ai-shimmer-text.tsx": "178c19bb69619663f7ded0e27d437191a4f7773728311da228137390cae2c80c",
       "components/ui/ai-agent-activity.tsx": "58c331acf2e5e9c0a8e08302f4dfe184d24a2d065a3ae29849b281319f3f1bed",
@@ -377,7 +377,7 @@
       "hooks/use-chat-draft.ts": "4f5b41488b0bf7658d5561d7eb6df9929ca01e0c32089caf47941ee3d0b6818f",
       "hooks/use-chat-shortcuts.ts": "2d1e8c587ab8982ecc3d604a2445e981980028e20d6dca9e73ceb75c1c2c5008",
       "hooks/use-composer-menu.ts": "301a768c314f6e33ec8a7fbe3e25247786e81c274df505fda9499bae5395bcaa",
-      "components/chat/chat-workspace.tsx": "ebd9114d1bc4c2b339af69f847770d35e1da4469ec6238681693303d16a743c0",
+      "components/chat/chat-workspace.tsx": "9135d307b50d857c6c42f0e0cf83a806e9dafb6c4492252aa207e78831a0268a",
       "components/chat/chat-thread.tsx": "7ddbde38696612bdb0299333a63221fd5098c44e8ac077e757d7b2ffd3c87732",
       "components/chat/chat-canvas.tsx": "cb56d30a77092a70c282e8c70de23712e5749b40c83a1fd155dd969f16fbeaec",
       "components/chat/canvas/text-editor.tsx": "e639124bebd5c46389839edfc72baa778b0ba4005d356bfd1195b98d76258e33",
@@ -397,9 +397,9 @@
       "components/chat/conversation-header.tsx": "01f3371cb96e13b4ae91fba835958d70d4fb261fd0dce03698ef690d9b5d0644",
       "components/chat/chat-history.tsx": "08c3ae0dd791a3aa2b5454d84512b7709447aee7a55be9c9a2065cdd4914fc61",
       "components/chat/chat-history-nav.tsx": "bc73e091beb8187f83702ba1061c5222875c8ccc718bf3dd17c842a37c7573d2",
-      "components/chat/share-dialog.tsx": "d7195bed53fda33b130a6c29ccf72c4b3901822595f850873e31024f96114f90",
+      "components/chat/share-dialog.tsx": "2f5933b350cf8a1e71bef8631b33834399bb9dab96d1ddc6061738adf128222a",
       "components/chat/credit-status-banner.tsx": "1d5bd4d9d0987b44babd76e3e8c7f1d5b2eb0e9f80056556d16f1bc8475a7220",
-      "components/chat/chat-panel.tsx": "c68bdac435164e24fed84aacc1605a3da250989fd11174cae6ded718c98fda92",
+      "components/chat/chat-panel.tsx": "49e040b46a59c6805b3fb318bb87a121a999fcaec524e8f05bea11f74cc72af0",
       "components/chat/chat-widget.tsx": "6c7374a8aa98955350c9959095aecc3bb106d5f6db38de8b21fc008c5b9337b7",
       "app/[locale]/share/[id]/page.tsx": "aa71561ad73e0c3bd8e8d8c34969bde80cc5d88d6fdccf726db881b6ebd2ccf8",
       "actions/chat-share.ts": "06fe7f21a72c4215b7b78ffbc3b72db41f6913d96602bdf94dcd7b8ccd8815d2",
@@ -936,6 +936,7 @@
         "tabs.workspace": "f5106397bb98"
       },
       "messages/en/workspace-settings.json": {
+        "dialogClose": "d7cf5045c01b",
         "page.title": "599d576a8c46",
         "page.description": "0948130edb6e",
         "form.generalTitle": "468d61a94d9f",
@@ -966,6 +967,7 @@
         "errors.invalidInput": "775be33b1510"
       },
       "messages/mn/workspace-settings.json": {
+        "dialogClose": "b48f5b969063",
         "page.title": "b9dd195d86f7",
         "page.description": "35c3faf42bc4",
         "form.generalTitle": "e165f540bb18",
@@ -1392,6 +1394,7 @@
         "creditsReturn.cancelled": "28a562b94a50"
       },
       "messages/en/feature-gating.json": {
+        "dialogClose": "d7cf5045c01b",
         "genericFeature": "882e42410fa2",
         "genericPlan": "81b5c97a1909",
         "prompt.title": "4a810001655c",
@@ -1413,6 +1416,7 @@
         "limitDialog.dismiss": "357d49a29677"
       },
       "messages/mn/feature-gating.json": {
+        "dialogClose": "b48f5b969063",
         "genericFeature": "f72f0a3d3b87",
         "genericPlan": "61ce635e596f",
         "prompt.title": "da12136e0e83",
@@ -1488,6 +1492,7 @@
         "errors.impersonating": "2db2aabd0548"
       },
       "messages/en/profile-settings.json": {
+        "dialogClose": "d7cf5045c01b",
         "page.title": "96ad4bd0f7ba",
         "page.description": "73316f7ee5e6",
         "form.generalTitle": "468d61a94d9f",
@@ -1522,6 +1527,7 @@
         "email.warning": "f0a2a9e4cad2"
       },
       "messages/mn/profile-settings.json": {
+        "dialogClose": "b48f5b969063",
         "page.title": "bc932109e0cd",
         "page.description": "4b90da1fba42",
         "form.generalTitle": "e165f540bb18",
@@ -1640,6 +1646,7 @@
         "promptBar.voiceStop": "150977d29d0e"
       },
       "messages/en/artifacts.json": {
+        "dialogClose": "d7cf5045c01b",
         "page.title": "680bf7875d0b",
         "page.heading": "680bf7875d0b",
         "page.description": "ded68743a09a",
@@ -1682,6 +1689,7 @@
         "noContent": "df82f603f1f4"
       },
       "messages/mn/artifacts.json": {
+        "dialogClose": "b48f5b969063",
         "page.title": "a492cf60925a",
         "page.heading": "a492cf60925a",
         "page.description": "da012f25a73f",
@@ -1824,6 +1832,7 @@
         "errors.somethingWentWrong": "3c60a1a0c2cc"
       },
       "messages/en/chat.json": {
+        "dialogClose": "d7cf5045c01b",
         "conversationPage.title": "0adf70d5dd00",
         "conversationPage.unavailableTitle": "90881baa19b3",
         "header.newChatTitle": "4e4336da3509",
@@ -2053,6 +2062,7 @@
         "imageGeneration.error": "c8b5c2cfc64e"
       },
       "messages/mn/chat.json": {
+        "dialogClose": "b48f5b969063",
         "conversationPage.title": "17861e8a0d1d",
         "conversationPage.unavailableTitle": "68bda0869aad",
         "header.newChatTitle": "feb0e0afb642",
@@ -2282,11 +2292,13 @@
         "imageGeneration.error": "82a604f86548"
       },
       "messages/en/chat-panel.json": {
+        "close": "d7cf5045c01b",
         "trigger": "a0f3c4147037",
         "title": "a6a96be90cb7",
         "description": "40ba10c01e58"
       },
       "messages/mn/chat-panel.json": {
+        "close": "b48f5b969063",
         "trigger": "e8ff9ae91c3d",
         "title": "6371bdfbdb56",
         "description": "707493b2f2b5"

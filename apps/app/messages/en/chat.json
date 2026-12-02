@@ -1,4 +1,5 @@
 {
+  "dialogClose": "Close",
   "conversationPage": {
     "title": "Chat",
     "unavailableTitle": "Chat unavailable"

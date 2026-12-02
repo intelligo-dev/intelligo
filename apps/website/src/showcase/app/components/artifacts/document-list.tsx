@@ -316,7 +316,10 @@ export function DocumentList({ documents }: DocumentListProps) {
           /* `sm:` matters: DialogContent's base classes include
              `sm:max-w-sm`, which tailwind-merge does not replace with an
              unprefixed `max-w-*`, so that would win above 640px. */
-          <DialogContent className="flex max-h-[80vh] w-full flex-col sm:max-w-5xl">
+          <DialogContent
+            closeLabel={t("dialogClose")}
+            className="flex max-h-[80vh] w-full flex-col sm:max-w-5xl"
+          >
             <DialogHeader>
               <div className="flex items-start gap-3 pr-8">
                 <KindTile kind={selected.kind} large />
