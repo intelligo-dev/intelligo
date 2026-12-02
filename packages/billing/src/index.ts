@@ -42,6 +42,8 @@ export {
   getOrCreateStripeCustomer,
   checkPlanLimit,
   getWorkspacePlanLimits,
+  PlanLimitsError,
+  isPlanLimitsError,
 } from "./queries";
 export type { QueryPlanLimits } from "./queries";
 

@@ -201,6 +201,47 @@ describe("hasFeature in-process cache", () => {
   });
 });
 
+describe("a feature flag row an operator edited", () => {
+  const flag = (enabledPlans: string, isActive = true) => [
+    { name: "web_search", isActive, enabledPlans },
+  ];
+
+  it("decides by its list of plans when the list is one", async () => {
+    mocks.getWorkspaceSubscription.mockResolvedValue(onPlan("standard"));
+    mocks.selectLimit.mockResolvedValue(flag('["standard"]'));
+    // The registered matrix grants web_search to pro only: the row wins.
+    expect(await hasFeature("ws-1", "web_search")).toBe(true);
+  });
+
+  it.each([
+    ["text that is not JSON", "standard, pro"],
+    ["a plan's name in place of a list", '"standard"'],
+    ["an object", '{"standard":true}'],
+    ["a list holding something that is not a plan", '["standard", 7]'],
+    ["null", "null"],
+  ])(
+    "falls back to the registered plans for %s, never to a substring match",
+    async (_what, enabledPlans) => {
+      mocks.selectLimit.mockResolvedValue(flag(enabledPlans));
+
+      // `"standard"` as a string contains "standard" and "and": a row
+      // read as a string would grant the feature to both.
+      mocks.getWorkspaceSubscription.mockResolvedValue(onPlan("standard"));
+      expect(await hasFeature("ws-1", "web_search")).toBe(false);
+
+      invalidateFeatureCache();
+      mocks.getWorkspaceSubscription.mockResolvedValue(onPlan("pro"));
+      expect(await hasFeature("ws-2", "web_search")).toBe(true);
+    }
+  );
+
+  it("still switches the feature off for everyone, whatever its list says", async () => {
+    mocks.getWorkspaceSubscription.mockResolvedValue(onPlan("pro"));
+    mocks.selectLimit.mockResolvedValue(flag("not json", false));
+    expect(await hasFeature("ws-1", "web_search")).toBe(false);
+  });
+});
+
 describe("getWorkspacePlan", () => {
   it.each(["active", "trialing", "past_due"])(
     "keeps the subscription's plan while its status is %s",

@@ -9,6 +9,7 @@
 
 import { db } from "@intelligo-dev/core/db";
 import { featureFlags } from "@intelligo-dev/core/db/schema";
+import { createLogger } from "@intelligo-dev/core/logger";
 import { eq } from "drizzle-orm";
 import { getWorkspaceSubscription, subscriptionEntitles } from "./queries";
 import { hasActiveTrial } from "./trial";
@@ -135,13 +136,35 @@ export function invalidateFeatureCache(workspaceId?: string): void {
   }
 }
 
+const log = createLogger("Features");
+
+/**
+ * A flag row's plans, or null when the column holds anything but a
+ * list of slugs. The column is text an operator can edit: a plan's name
+ * written without its brackets parses to a string, and a string
+ * "includes" every slug that is a part of it.
+ */
+function enabledPlansOf(raw: string): string[] | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  return Array.isArray(parsed) &&
+    parsed.every((slug) => typeof slug === "string")
+    ? (parsed as string[])
+    : null;
+}
+
 /**
  * Whether the workspace's plan grants a feature.
  *
  * A `feature_flags` row overrides the registered matrix: `isActive=false`
  * blocks the feature globally (kill switch), otherwise its
- * `enabledPlans` JSON array decides. With no row the registered matrix
- * decides; when the flags cannot be read, the feature is refused.
+ * `enabledPlans` JSON array decides. A row whose plans are not a list
+ * of slugs is logged and the registered matrix decides, as it does with
+ * no row; when the flags cannot be read, the feature is refused.
  * Results are cached in-process for 60 seconds (see
  * invalidateFeatureCache); one decided after a failed read is not.
  */
@@ -184,19 +207,14 @@ async function computeHasFeature(
         return answer(false);
       }
 
-      try {
-        const enabledPlans = JSON.parse(dbFlag.enabledPlans) as string[];
-        return answer(enabledPlans.includes(plan));
-      } catch (parseError) {
-        console.error(
-          `[hasFeature] Failed to parse enabledPlans for feature "${feature}":`,
-          parseError
-        );
-        // Fall through to the registered matrix on parse error
-      }
+      const enabledPlans = enabledPlansOf(dbFlag.enabledPlans);
+      if (enabledPlans) return answer(enabledPlans.includes(plan));
+      log.error("A feature flag's plans are not a list of plan slugs", {
+        feature,
+      });
     }
 
-    // No DB record or parse error: fall back to the registered matrix
+    // No row, or one whose plans cannot be read: the registered matrix
     const allowed = featureMatrix()[feature];
     return answer(allowed ? allowed.includes(plan) : false);
   } catch (error) {
