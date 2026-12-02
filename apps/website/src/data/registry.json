@@ -1764,6 +1764,7 @@
       ],
       "dependencies": [
         "@intelligo-dev/auth",
+        "@intelligo-dev/core",
         "@intelligo-dev/next",
         "react-hook-form",
         "@hookform/resolvers",
@@ -2550,6 +2551,7 @@
       ],
       "dependencies": [
         "@intelligo-dev/auth",
+        "@intelligo-dev/core",
         "@intelligo-dev/next",
         "lucide-react",
         "server-only",

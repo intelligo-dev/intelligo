@@ -10,6 +10,10 @@
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 
+import { createLogger } from "@intelligo-dev/core/logger";
+
+const log = createLogger("invitation-accept");
+
 import {
   isTeamServiceError,
   type TeamServiceErrorCode,
@@ -40,6 +44,8 @@ function toMessage(error: unknown, fallback: string, t: Translator): string {
   if (isTeamServiceError(error)) {
     return friendlyMessages(t)[error.code] ?? fallback;
   }
+  // Not one of the service's own refusals: a bug, or something down.
+  log.error("An invitation action failed", { error });
   return fallback;
 }
 

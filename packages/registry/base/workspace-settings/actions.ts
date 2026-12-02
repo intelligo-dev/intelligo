@@ -11,6 +11,8 @@
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 
+import { createLogger } from "@intelligo-dev/core/logger";
+
 import {
   isWorkspaceServiceError,
   updateWorkspaceSchema,
@@ -25,6 +27,8 @@ export type WorkspaceActionResult<T = undefined> = ActionResult<T>;
 type Translator = Awaited<
   ReturnType<typeof getTranslations<"workspace-settings">>
 >;
+
+const log = createLogger("workspace-settings");
 
 function friendlyMessage(t: Translator): Partial<Record<string, string>> {
   return {
@@ -43,6 +47,8 @@ function friendlyError(error: unknown, t: Translator): string {
   if (isWorkspaceServiceError(error)) {
     return friendlyMessage(t)[error.code] ?? t("errors.somethingWentWrong");
   }
+  // Not one of the service's own refusals: a bug, or something down.
+  log.error("A workspace action failed", { error });
   return t("errors.somethingWentWrong");
 }
 

@@ -11,6 +11,10 @@
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 
+import { createLogger } from "@intelligo-dev/core/logger";
+
+const log = createLogger("profile-settings");
+
 import {
   isProfileServiceError,
   updateProfileSchema,
@@ -50,7 +54,7 @@ function friendlyError(error: unknown, t: Translator): string {
     return friendlyMessage(t, workspaces)[error.code] ?? error.message;
   }
   // `Error#message` can carry internals (SQL, hostnames) to the UI.
-  console.error("[profile-settings]", error);
+  log.error("A profile action failed", { error });
   return t("errors.somethingWentWrong");
 }
 

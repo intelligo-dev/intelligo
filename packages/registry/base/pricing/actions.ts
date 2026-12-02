@@ -8,6 +8,10 @@
 
 import { headers } from "next/headers";
 import { getTranslations } from "next-intl/server";
+
+import { createLogger } from "@intelligo-dev/core/logger";
+
+const log = createLogger("pricing");
 import { z } from "zod";
 
 import { isImpersonating, requireRole } from "@intelligo-dev/auth";
@@ -41,7 +45,7 @@ function friendlyError(error: unknown, t: Translator): string {
     return friendlyMessage(t)[error.code] ?? error.message;
   }
   // `Error#message` can carry internals (SQL, hostnames) to the UI.
-  console.error("[pricing]", error);
+  log.error("A billing action failed", { error });
   return t("errors.genericFailure");
 }
 

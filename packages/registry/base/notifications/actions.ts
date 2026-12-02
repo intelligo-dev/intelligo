@@ -11,6 +11,10 @@
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 
+import { createLogger } from "@intelligo-dev/core/logger";
+
+const log = createLogger("notifications");
+
 import { requireAuth } from "@intelligo-dev/auth";
 import {
   getNotifications as coreGetNotifications,
@@ -75,7 +79,7 @@ function toNotificationData(row: CoreNotification): NotificationData {
  * server log. `Error#message` can carry internals (SQL, hostnames).
  */
 function errorMessage(error: unknown, fallback: string): string {
-  console.error("[notifications]", error);
+  log.error("A notifications action failed", { error });
   return fallback;
 }
 
