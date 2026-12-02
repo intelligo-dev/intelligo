@@ -65,6 +65,7 @@ previous tag of its series.
 
 ### Fixed
 
+- **A streaming reply redraws the thread twenty times a second, not once per chunk.** The `chat` item's thread passes `experimental_throttle` to `useChat`; a reply arrives in more chunks a second than a screen draws frames, and each one rendered every message again.
 - **A turn on a long conversation reads back only what the model will be shown.** Every turn read each earlier message of the conversation from the store, then dropped all but the window's forty before the model saw them. The route now reads the most recent `windowing.maxMessages`. An application with `prepareMessages`, or with `windowing: false`, is handed the whole conversation as before.
 - **A turn's rate limit and its settlement read the plan's name from one row.** The chat and upload routes' default rate limit, and every settled charge, called `getWorkspaceBilling` for the plan's slug alone: the subscription, the credit balance and, for a workspace on the free plan, the free plan's row. `getWorkspacePlanSlug(workspaceId)`, new in `@intelligo-dev/billing`, answers the same from the subscription's row.
 - **The app shell lists the user's workspaces once and reads the session once less.** Every render of the `app-shell` layout listed the workspaces twice, for the workspace check and for the switcher, and the check read the session the layout had just read. `ensureUserWorkspace` takes `organizations` and `activeOrganizationId` from a caller that already holds them, and the layout passes both.

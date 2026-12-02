@@ -122,7 +122,8 @@ export function MessageList({
           conversationId={conversationId}
           message={message}
           isLastMessage={index === messages.length - 1}
-          isStreaming={isStreaming}
+          // Only the last row is ever the one streaming.
+          isStreaming={isStreaming && index === messages.length - 1}
           statusLabel={index === messages.length - 1 ? statusLabel : null}
           readOnly={readOnly}
           vote={votes[message.id] ?? null}
