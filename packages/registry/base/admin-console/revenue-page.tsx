@@ -26,6 +26,7 @@ import {
   BillingSettingsForm,
   RevenueStats,
   UsageTables,
+  type UsagePeriodChoice,
 } from "@/components/admin/revenue";
 import { PaymentList, UsageLedger } from "@/components/admin/revenue-lists";
 import { settled } from "@/components/admin/settled";
@@ -60,7 +61,9 @@ export default async function AdminRevenuePage({
           ))}
         </TabsList>
         <TabsContent value={tab} className="space-y-6 pt-4">
-          {tab === "summary" && <Summary />}
+          {tab === "summary" && (
+            <Summary period={params.period === "all" ? "all" : "30d"} />
+          )}
           {tab === "payments" && <Payments params={params} />}
           {tab === "ledger" && <Ledger params={params} />}
         </TabsContent>
@@ -69,16 +72,22 @@ export default async function AdminRevenuePage({
   );
 }
 
-async function Summary() {
+const USAGE_WINDOW_MS = 30 * 24 * 60 * 60_000;
+
+async function Summary({ period }: { period: UsagePeriodChoice }) {
   const t = await getTranslations("admin-console.revenue");
+  // The usage reads cover thirty days unless all of it is asked for:
+  // unbounded, each scans every usage record there has ever been.
+  const usagePeriod =
+    period === "all" ? {} : { since: new Date(Date.now() - USAGE_WINDOW_MS) };
   const [settings, revenue, cost, plans, byModel, byUser] =
     await Promise.allSettled([
       getBillingSettings(),
       getRevenue(),
-      getProviderCostTotal(),
+      getProviderCostTotal(usagePeriod),
       getPlanDistribution(),
-      getUsageByModel(20),
-      getUsageByUser(20),
+      getUsageByModel(20, usagePeriod),
+      getUsageByUser(20, usagePeriod),
     ]);
   return (
     <>
@@ -91,8 +100,13 @@ async function Summary() {
           "admin-console.reads.billingSettings"
         )}
       </Panel>
-      <RevenueStats revenue={revenue} cost={cost} plans={plans} />
-      <UsageTables byModel={byModel} byUser={byUser} />
+      <RevenueStats
+        revenue={revenue}
+        cost={cost}
+        plans={plans}
+        period={period}
+      />
+      <UsageTables byModel={byModel} byUser={byUser} period={period} />
     </>
   );
 }

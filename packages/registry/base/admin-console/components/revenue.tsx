@@ -20,6 +20,7 @@ import { updateBillingSettingsAction } from "@/actions/admin-console";
 import { ActionForm, Field } from "@/components/admin/action-form";
 import { Panel, Stat } from "@/components/admin/panel";
 import { settled } from "@/components/admin/settled";
+import { Link } from "@/i18n/navigation";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import {
@@ -87,14 +88,23 @@ export async function BillingSettingsForm({
   );
 }
 
+/**
+ * What the usage figures cover. The page opens on the last thirty days:
+ * every usage read is then an index range, where "all" is a scan of
+ * every record there has ever been.
+ */
+export type UsagePeriodChoice = "30d" | "all";
+
 export async function RevenueStats({
   revenue,
   cost,
   plans,
+  period,
 }: {
   revenue: PromiseSettledResult<Money[]>;
   cost: PromiseSettledResult<Money>;
   plans: PromiseSettledResult<PlanDistributionRow[]>;
+  period: UsagePeriodChoice;
 }) {
   const t = await getTranslations("admin-console.revenue.stats");
   const f = await adminFormat();
@@ -118,7 +128,11 @@ export async function RevenueStats({
       {settled(
         cost,
         (value) => (
-          <Stat label={t("cost")} value={f.money(value)} />
+          <Stat
+            label={t("cost")}
+            value={f.money(value)}
+            hint={t(`period.${period}`)}
+          />
         ),
         "admin-console.reads.cost"
       )}
@@ -136,16 +150,38 @@ export async function RevenueStats({
   );
 }
 
+const PERIODS: UsagePeriodChoice[] = ["30d", "all"];
+
 export async function UsageTables({
   byModel,
   byUser,
+  period,
 }: {
   byModel: PromiseSettledResult<UsageByModelRow[]>;
   byUser: PromiseSettledResult<UsageByUserRow[]>;
+  period: UsagePeriodChoice;
 }) {
   const t = await getTranslations("admin-console.revenue.usage");
   return (
     <div className="grid gap-4 lg:grid-cols-2">
+      <nav
+        aria-label={t("period.label")}
+        className="flex flex-wrap items-center gap-2 text-sm lg:col-span-2"
+      >
+        <span className="text-muted-foreground">{t("period.label")}</span>
+        {PERIODS.map((choice) => (
+          <Link
+            key={choice}
+            href={
+              choice === "all" ? "/admin/revenue?period=all" : "/admin/revenue"
+            }
+            aria-current={choice === period ? "page" : undefined}
+            className="hover:bg-muted aria-[current=page]:bg-muted aria-[current=page]:text-foreground text-muted-foreground rounded-md px-2 py-1"
+          >
+            {t(`period.${choice}`)}
+          </Link>
+        ))}
+      </nav>
       <Panel title={t("byModel")}>
         {settled(
           byModel,

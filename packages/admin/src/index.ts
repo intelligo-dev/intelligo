@@ -50,6 +50,7 @@ export {
   getUsageByUser,
   getPlanDistribution,
   listUsageRecords,
+  type UsagePeriod,
   type UsageByModelRow,
   type UsageByUserRow,
   type PlanDistributionRow,
