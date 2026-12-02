@@ -29,5 +29,7 @@ export default defineConfig({
     globals: true,
     environment: "node",
     include: ["tests/**/*.test.{ts,tsx}"],
+    // `vitest.dom.config.ts` runs these, in a DOM.
+    exclude: ["tests/dom/**"],
   },
 });
