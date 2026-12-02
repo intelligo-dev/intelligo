@@ -10,6 +10,7 @@ import { useTranslations } from "use-intl";
 import type { FileUIPart, UIMessage } from "ai";
 
 import { MessageScroller } from "@showcase/components/ui/ai-message-scroller";
+import { ReasoningText } from "@showcase/components/ui/ai-reasoning-text";
 import { Button } from "@showcase/components/ui/button";
 import { Spinner } from "@showcase/components/ui/spinner";
 import { useIsMobile } from "@showcase/hooks/use-mobile";
@@ -21,6 +22,11 @@ interface MessageListProps {
   conversationId: string;
   messages: UIMessage[];
   isStreaming: boolean;
+  /**
+   * A message was sent and no part of its reply has arrived: the server
+   * is admitting the turn. A row says so until the reply has its own.
+   */
+  pending?: boolean;
   /** The runtime's transient status line, shown under the streaming reply. */
   statusLabel?: string | null;
   readOnly?: boolean;
@@ -39,6 +45,7 @@ export function MessageList({
   conversationId,
   messages,
   isStreaming,
+  pending = false,
   statusLabel = null,
   readOnly = false,
   votes = {},
@@ -56,11 +63,14 @@ export function MessageList({
   const lastUserId = messages.findLast(
     (message) => message.role === "user"
   )?.id;
+  // The reply has no row yet: the last message is still the reader's.
+  const awaitingReply =
+    pending && messages[messages.length - 1]?.role === "user";
 
   return (
     <MessageScroller
       className="min-h-0 flex-1"
-      busy={isStreaming}
+      busy={isStreaming || awaitingReply}
       anchor={lastUserId}
       scrollToEndLabel={t("list.scrollToEnd")}
       label={t("list.label")}
@@ -111,6 +121,16 @@ export function MessageList({
           toolActions={toolActions}
         />
       ))}
+      {awaitingReply ? (
+        <div role="status" data-slot="message-pending">
+          <ReasoningText
+            phrases={[statusLabel ?? t("message.thinking")]}
+            suffix=""
+            variant="swap"
+            className="text-sm text-muted-foreground"
+          />
+        </div>
+      ) : null}
     </MessageScroller>
   );
 }

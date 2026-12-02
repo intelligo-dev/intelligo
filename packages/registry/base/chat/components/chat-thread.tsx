@@ -579,6 +579,7 @@ export function ChatThread({
           conversationId={conversationId}
           messages={messages}
           isStreaming={status === "streaming"}
+          pending={status === "submitted"}
           statusLabel={statusLabel}
           readOnly={readOnly}
           votes={votes}

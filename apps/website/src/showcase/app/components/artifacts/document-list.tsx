@@ -299,7 +299,7 @@ export function DocumentList({ documents }: DocumentListProps) {
                     content={doc.content}
                     createdAt={doc.createdAt}
                     onDeleted={() => handleDeleted(doc.id)}
-                    buttonClassName="size-7 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                    buttonClassName="size-7 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                   />
                 </div>
               </AnimatedListItem>

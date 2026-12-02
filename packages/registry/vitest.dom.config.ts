@@ -35,6 +35,11 @@ export default defineConfig({
   oxc: { jsx: { runtime: "automatic" } },
   resolve: {
     alias: [
+      // The scaffold's navigation needs the Next.js router.
+      {
+        find: /^@\/i18n\/navigation$/,
+        replacement: path.resolve(here, "tests/dom/stubs/navigation.tsx"),
+      },
       ...alias,
       {
         find: /^@\/(.*)$/,
