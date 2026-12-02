@@ -402,7 +402,7 @@ describe("leaf subpaths", () => {
     ).toEqual([]);
   });
 
-  it("core/request-context imports only core/registry", () => {
+  it("core/request-context imports only core/registry and the origin check, which imports nothing", () => {
     const specs = importSpecifiers(
       readFileSync(path.join(coreSrc, "request-context.ts"), "utf8")
     );
@@ -411,7 +411,13 @@ describe("leaf subpaths", () => {
     // Next.js and edge runtimes never reach it.
     expect(specs.filter((spec) => spec !== "node:async_hooks")).toEqual([
       "./registry",
+      "./request-origin",
     ]);
+    expect(
+      importSpecifiers(
+        readFileSync(path.join(coreSrc, "request-origin.ts"), "utf8")
+      )
+    ).toEqual([]);
   });
 
   describe("billing's pure subpaths", () => {

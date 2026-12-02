@@ -12,6 +12,7 @@ import { createLogger } from "@intelligo-dev/core/logger";
 
 import { auth } from "../server";
 import { requireAuth, requireRole, requireWorkspace } from "../helpers";
+import { isImpersonating } from "../impersonating";
 import { orgApi, type OrgListItem } from "../org-api";
 import {
   createWorkspaceSchema,
@@ -261,7 +262,15 @@ export function createWorkspaceService(ports: WorkspaceServicePorts = {}) {
    * one. Switches the caller to another workspace afterward.
    */
   async function deleteWorkspace(): Promise<void> {
-    const { workspace } = await callRequireRole(["owner"]);
+    const { workspace, session } = await callRequireRole(["owner"]);
+    // Deleting a workspace is its owner's decision alone: a platform
+    // admin acting as the owner may look and act, not end it.
+    if (isImpersonating(session ?? {})) {
+      throw new WorkspaceServiceError(
+        "forbidden",
+        "Not available while a platform admin is acting as this user."
+      );
+    }
     const hdrs = await getRequestHeaders();
 
     const before = await callOrgApi("list", () =>

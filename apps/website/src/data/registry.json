@@ -1549,9 +1549,11 @@
         "@intelligo/dropdown-menu",
         "separator",
         "@intelligo/ai-sidebar",
-        "@intelligo/ai-motion"
+        "@intelligo/ai-motion",
+        "@intelligo/button"
       ],
       "dependencies": [
+        "@intelligo-dev/admin",
         "@intelligo-dev/auth",
         "@intelligo-dev/core",
         "next-themes",
@@ -1602,6 +1604,16 @@
           "path": "base/app-shell/components/time-zone-cookie.tsx",
           "type": "registry:component",
           "target": "components/shell/time-zone-cookie.tsx"
+        },
+        {
+          "path": "base/app-shell/components/impersonation-banner.tsx",
+          "type": "registry:component",
+          "target": "components/shell/impersonation-banner.tsx"
+        },
+        {
+          "path": "base/app-shell/actions.ts",
+          "type": "registry:file",
+          "target": "actions/impersonation.ts"
         },
         {
           "path": "base/app-shell/lib/shell-config.tsx",

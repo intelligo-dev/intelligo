@@ -48,7 +48,7 @@ pnpm exec shadcn add @intelligo/admin-console
 | [pricing](/blocks/pricing) | [route-error](/blocks/route-error) | — | — |
 | [usage](/blocks/usage) | [pricing](/blocks/pricing), [route-error](/blocks/route-error) | `i18n/navigation` | — |
 | [invitation-accept](/blocks/invitation-accept) | [route-error](/blocks/route-error), [team-settings](/blocks/team-settings) | `i18n/navigation` | — |
-| [app-shell](/blocks/app-shell) | — | `i18n/navigation`, `i18n/routing`, `lib/utils` | — |
+| [app-shell](/blocks/app-shell) | — | `i18n/navigation`, `i18n/routing`, `lib/intelligo`, `lib/utils` | — |
 | [settings-shell](/blocks/settings-shell) | — | `i18n/navigation` | — |
 | [workspace-settings](/blocks/workspace-settings) | [route-error](/blocks/route-error) | `i18n/navigation` | — |
 | [auth-login](/blocks/auth-login) | [route-error](/blocks/route-error) | `i18n/navigation` | — |

@@ -405,6 +405,19 @@ describe("deleteWorkspace", () => {
     expect(mocks.requireRole).toHaveBeenCalledWith(["owner"]);
   });
 
+  it("is refused while a platform admin is acting as the owner, and deletes nothing", async () => {
+    mocks.requireRole.mockResolvedValue({
+      ...baseCtx,
+      session: { id: "s-1", impersonatedBy: "admin-1" },
+    });
+    const service = createWorkspaceService();
+
+    const err = await service.deleteWorkspace().catch((e) => e);
+
+    expect(err.code).toBe("forbidden");
+    expect(mocks.orgApi["/organization/list"]).not.toHaveBeenCalled();
+  });
+
   it("rejects an admin (owner-only) with forbidden", async () => {
     mocks.requireRole.mockRejectedValue(new Error("Insufficient permissions"));
     const service = createWorkspaceService();

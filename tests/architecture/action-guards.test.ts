@@ -36,6 +36,8 @@ const GUARDED_SERVICES: Record<string, string> = {
     "refuses without a session, and a session older than the deletion or an impersonated one",
   "@intelligo-dev/admin#startImpersonation":
     "requireAdminOrRefuse before anything else",
+  "@intelligo-dev/admin#stopImpersonation":
+    "refuses a session that carries no impersonatedBy stamp, or one that is another user's: the stamp is the authority, since the session is the target's and no platform admin can be asked for",
   "@/lib/team#team":
     "createTeamService: every method resolves the actor with requireAuth, requireWorkspace or requireRole, except getUserInvitations, which Better-Auth's own session check refuses",
   "@/lib/workspace#workspace":

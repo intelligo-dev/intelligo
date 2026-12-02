@@ -142,6 +142,22 @@ export function createChatUploadHandler(
     return config.messages ? config.messages(request) : DEFAULT_CHAT_MESSAGES;
   }
 
+  /**
+   * As the chat route does: the session cookie reaches this route from
+   * any origin of the same site, so the origin is checked first.
+   */
+  function isForeignOrigin(request: Request): boolean {
+    const origin = checkRequestOrigin(request, {
+      appOrigin: process.env.NEXT_PUBLIC_APP_URL,
+      allowed: config.cors?.origins ?? [],
+    });
+    if (origin.allowed) return false;
+    log.warn("Refused an upload from another origin", {
+      origin: origin.origin,
+    });
+    return true;
+  }
+
   async function POST(request: Request): Promise<Response> {
     await config.onRequest?.();
     const t = await messagesFor(request);
@@ -150,16 +166,7 @@ export function createChatUploadHandler(
       return refuse("BAD_REQUEST", t("attachmentRejected"));
     }
 
-    // As the chat route does: the session cookie reaches this route
-    // from any origin of the same site, so the origin is checked first.
-    const origin = checkRequestOrigin(request, {
-      appOrigin: process.env.NEXT_PUBLIC_APP_URL,
-      allowed: config.cors?.origins ?? [],
-    });
-    if (!origin.allowed) {
-      log.warn("Refused an upload from another origin", {
-        origin: origin.origin,
-      });
+    if (isForeignOrigin(request)) {
       return refuse("UNAUTHORIZED", t("unauthorized"), {
         reasonCode: "origin_not_allowed",
       });

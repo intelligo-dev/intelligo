@@ -222,6 +222,11 @@ const CASES: Record<string, Case> = {
     why: "opens the caller's own workspace's billing portal",
   },
 
+  "impersonation#stopImpersonationAction": {
+    kind: "self",
+    why: "ends the caller's own impersonation; a session that is not one is refused and nothing changes",
+  },
+
   "chat#listConversationHistory": {
     kind: "self",
     why: "lists the caller's own conversations",

@@ -553,6 +553,67 @@ describe("rejectInvitation + cancelInvitation", () => {
   });
 });
 
+describe("while a platform admin is acting as the user", () => {
+  // Support may look and act for someone. Who belongs to a workspace
+  // and who owns it are that workspace's own decisions.
+  const impersonated = {
+    ...baseCtx,
+    session: { id: "s-1", impersonatedBy: "admin-1" },
+  };
+
+  it.each([
+    [
+      "removeMember",
+      (service: ReturnType<typeof createTeamService>) =>
+        service.removeMember("mem-2"),
+    ],
+    [
+      "updateMemberRole",
+      (service: ReturnType<typeof createTeamService>) =>
+        service.updateMemberRole({ memberId: "mem-2", role: "admin" }),
+    ],
+    [
+      "transferOwnership",
+      (service: ReturnType<typeof createTeamService>) =>
+        service.transferOwnership("mem-2"),
+    ],
+  ])("%s is refused and changes nothing", async (_name, act) => {
+    mocks.requireRole.mockResolvedValue(impersonated);
+
+    const err = await act(createTeamService()).catch((e) => e);
+
+    expect(isTeamServiceError(err)).toBe(true);
+    expect(err.code).toBe("forbidden");
+    expect(mocks.orgApi["/organization/remove-member"]).not.toHaveBeenCalled();
+    expect(
+      mocks.orgApi["/organization/update-member-role"]
+    ).not.toHaveBeenCalled();
+  });
+
+  it("the same calls go through for the user themselves", async () => {
+    mocks.requireRole.mockResolvedValue({
+      ...baseCtx,
+      session: { id: "s-1", impersonatedBy: null },
+    });
+    const service = createTeamService();
+
+    await service.removeMember("mem-2");
+    await service.updateMemberRole({ memberId: "mem-2", role: "admin" });
+
+    expect(mocks.orgApi["/organization/remove-member"]).toHaveBeenCalled();
+    expect(mocks.orgApi["/organization/update-member-role"]).toHaveBeenCalled();
+  });
+
+  it("inviting and cancelling an invitation stay open: both can be undone", async () => {
+    mocks.requireRole.mockResolvedValue(impersonated);
+    const service = createTeamService();
+
+    await service.cancelInvitation("inv-1");
+
+    expect(mocks.orgApi["/organization/cancel-invitation"]).toHaveBeenCalled();
+  });
+});
+
 describe("removeMember + updateMemberRole", () => {
   it("removeMember requires owner/admin", async () => {
     const service = createTeamService();

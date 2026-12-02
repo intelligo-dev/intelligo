@@ -12,11 +12,11 @@ import { db } from "@intelligo-dev/core/db";
 import { member } from "@intelligo-dev/core/db/schema";
 import { getRequestHeaders } from "@intelligo-dev/core/request-context";
 import { eq, sql } from "drizzle-orm";
-import type { ZodType } from "zod";
 import { createLogger } from "@intelligo-dev/core/logger";
 
 import { auth } from "../server";
 import { requireAuth, requireRole, requireWorkspace } from "../helpers";
+import { parseInput, refuseWhileImpersonating } from "./own-decision";
 import { orgApi, type OrgInvitation, type OrgMember } from "../org-api";
 import * as fields from "./product-fields";
 import {
@@ -41,19 +41,6 @@ function toForbidden(error: unknown): TeamServiceError {
   return new TeamServiceError("forbidden", errorMessage(error), {
     cause: error,
   });
-}
-
-function parseInput<T>(schema: ZodType<T>, input: unknown): T {
-  const result = schema.safeParse(input);
-  if (!result.success) {
-    throw new TeamServiceError(
-      "invalid_input",
-      result.error.issues.map((issue) => issue.message).join("; ") ||
-        "Invalid input",
-      { cause: result.error }
-    );
-  }
-  return result.data;
 }
 
 export function createTeamService(ports: TeamServicePorts = {}) {
@@ -81,6 +68,15 @@ export function createTeamService(ports: TeamServicePorts = {}) {
     } catch (error) {
       throw toForbidden(error);
     }
+  }
+
+  /** `callRequireRole`, refused while a platform admin acts as the user. */
+  async function callOwnDecision(
+    allowedRoles: Array<"owner" | "admin" | "member">
+  ) {
+    const context = await callRequireRole(allowedRoles);
+    refuseWhileImpersonating(context.session);
+    return context;
   }
 
   /** Wraps a Better-Auth org-plugin call; unrecognized failures become `provider_error`. */
@@ -409,7 +405,7 @@ export function createTeamService(ports: TeamServicePorts = {}) {
    * owner and the last workspace in place.
    */
   async function removeMember(memberId: string): Promise<void> {
-    const { workspace, user, membership } = await callRequireRole([
+    const { workspace, user, membership } = await callOwnDecision([
       "owner",
       "admin",
     ]);
@@ -439,7 +435,7 @@ export function createTeamService(ports: TeamServicePorts = {}) {
     memberId: string;
     role: "admin" | "member";
   }): Promise<void> {
-    const { workspace } = await callRequireRole(["owner", "admin"]);
+    const { workspace } = await callOwnDecision(["owner", "admin"]);
     const validated = parseInput(updateRoleSchema, input);
     const hdrs = await getRequestHeaders();
 
@@ -514,7 +510,7 @@ export function createTeamService(ports: TeamServicePorts = {}) {
 
   /** Transfer workspace ownership to another member. Owner only. */
   async function transferOwnership(targetMemberId: string): Promise<void> {
-    const { workspace } = await callRequireRole(["owner"]);
+    const { workspace } = await callOwnDecision(["owner"]);
     const hdrs = await getRequestHeaders();
 
     // Promotes the target to owner. If Better-Auth does not demote the
