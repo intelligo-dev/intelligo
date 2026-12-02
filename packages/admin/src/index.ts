@@ -64,6 +64,7 @@ export {
 
 export {
   getIntegrationHealth,
+  runIntegrationProbes,
   registerIntegrationProbe,
   clearIntegrationProbes,
   type HealthStatus,

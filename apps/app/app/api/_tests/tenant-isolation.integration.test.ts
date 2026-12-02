@@ -131,6 +131,12 @@ const ROUTE_CASES: Record<string, { covers: string } | { excluded: string }> = {
   "cron/maintenance#GET": {
     covers: "no bearer, a wrong one, one a character short",
   },
+  "health#GET": {
+    covers: "open to anyone, and says one word and nothing else",
+  },
+  "health/detail#GET": {
+    covers: "no bearer, a wrong one, one a character short",
+  },
   "payments/local/settle#GET": {
     covers: "no bearer, a wrong one, one a character short",
   },
@@ -363,8 +369,21 @@ d("route handlers refuse another workspace's ids", () => {
     );
   });
 
+  it("the health route is open, and says one word and nothing else", async () => {
+    for (const actor of [null, attacker.owner]) {
+      const answer = await send("health#GET", actor);
+      expect(answer.status).toBe(200);
+      // Nothing a stranger could learn from: no version, no counts, no ids.
+      expect(JSON.parse(answer.text)).toEqual({ status: "ok" });
+    }
+  });
+
   it("the cron routes refuse no bearer, a wrong one, and one a character short", async () => {
-    for (const key of ["cron/maintenance#GET", "payments/local/settle#GET"]) {
+    for (const key of [
+      "cron/maintenance#GET",
+      "payments/local/settle#GET",
+      "health/detail#GET",
+    ]) {
       for (const [label, authorization] of [
         ["no bearer", undefined],
         ["a wrong bearer", `Bearer ${"x".repeat(CRON_SECRET.length)}`],

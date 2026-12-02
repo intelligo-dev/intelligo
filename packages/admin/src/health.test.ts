@@ -57,6 +57,7 @@ import {
   clearIntegrationProbes,
   getIntegrationHealth,
   registerIntegrationProbe,
+  runIntegrationProbes,
 } from "./health";
 
 /** Queue counts in the order the checks consume them. */
@@ -119,6 +120,58 @@ describe("getIntegrationHealth", () => {
     const rows = await getIntegrationHealth();
 
     expect(find(rows, "database").status).toBe("ok");
+  });
+
+  it.each([
+    ["node-postgres", { rows: [{ tz: "Asia/Ulaanbaatar" }] }],
+    [
+      "a driver that answers with the rows themselves",
+      [{ tz: "Europe/Berlin" }],
+    ],
+  ])(
+    "reports a database that keeps time off UTC as down, with the fix (%s)",
+    async (_driver, answer) => {
+      mocks.execute.mockResolvedValue(answer);
+
+      const row = find(await getIntegrationHealth(), "database");
+
+      // The schema's timestamps carry no zone: off UTC, a fresh run
+      // looks stale and a pending payment never settles.
+      expect(row.status).toBe("down");
+      expect(row.detail).toMatch(/SET timezone TO 'UTC'/);
+      expect(row.metrics).toMatchObject({
+        timeZone:
+          (answer as { rows?: { tz: string }[] }).rows?.[0]?.tz ??
+          (answer as { tz: string }[])[0]!.tz,
+      });
+    }
+  );
+
+  it.each(["UTC", "Etc/UTC", "utc", "GMT"])(
+    "reads a database on %s as ok",
+    async (tz) => {
+      mocks.execute.mockResolvedValue({ rows: [{ tz }] });
+      expect(find(await getIntegrationHealth(), "database").status).toBe("ok");
+    }
+  );
+
+  it("runs the same checks without the gate for a caller that has its own", async () => {
+    mocks.assertPlatformAdmin.mockRejectedValue(new Error("forbidden"));
+    registerIntegrationProbe({
+      key: "stripe",
+      label: "Stripe",
+      check: async () => ({ status: "ok", detail: "reachable" }),
+    });
+
+    const rows = await runIntegrationProbes();
+
+    expect(mocks.assertPlatformAdmin).not.toHaveBeenCalled();
+    expect(rows.map((row) => row.key).sort()).toEqual([
+      "database",
+      "jobs",
+      "settlement",
+      "stripe",
+    ]);
   });
 
   it("reports the database as down when the round-trip throws", async () => {
