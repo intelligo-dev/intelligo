@@ -27,6 +27,11 @@ interface MessageListProps {
    * is admitting the turn. A row says so until the reply has its own.
    */
   pending?: boolean;
+  /**
+   * Sends the last message again. Given, a thread that ends on the
+   * reader's message while nothing is running offers it.
+   */
+  onRetry?: () => void;
   /** The runtime's transient status line, shown under the streaming reply. */
   statusLabel?: string | null;
   readOnly?: boolean;
@@ -46,6 +51,7 @@ export function MessageList({
   messages,
   isStreaming,
   pending = false,
+  onRetry,
   statusLabel = null,
   readOnly = false,
   votes = {},
@@ -64,8 +70,13 @@ export function MessageList({
     (message) => message.role === "user"
   )?.id;
   // The reply has no row yet: the last message is still the reader's.
-  const awaitingReply =
-    pending && messages[messages.length - 1]?.role === "user";
+  const lastIsReaders = messages[messages.length - 1]?.role === "user";
+  const awaitingReply = pending && lastIsReaders;
+  // At rest with the reader's message last: the turn failed before its
+  // reply had a row, or its server died, or the page was reloaded after
+  // either. The question is on record; this is how it is asked again.
+  const unanswered =
+    lastIsReaders && !pending && !isStreaming && onRetry !== undefined;
 
   return (
     <MessageScroller
@@ -129,6 +140,18 @@ export function MessageList({
             variant="swap"
             className="text-sm text-muted-foreground"
           />
+        </div>
+      ) : null}
+      {unanswered ? (
+        <div
+          role="status"
+          data-slot="message-unanswered"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground"
+        >
+          <span>{t("message.unanswered")}</span>
+          <Button variant="outline" size="sm" type="button" onClick={onRetry}>
+            {t("actions.retry")}
+          </Button>
         </div>
       ) : null}
     </MessageScroller>

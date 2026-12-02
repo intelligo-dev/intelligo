@@ -8,7 +8,7 @@
  * A key built at run time cannot be read here and is not checked.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -68,6 +68,45 @@ describe("messageKeyUses", () => {
       "app-shell.nav.home",
     ]);
   });
+});
+
+/** Every leaf key of a messages file, dotted. */
+function leafKeys(node: Record<string, unknown>, prefix = ""): string[] {
+  return Object.entries(node).flatMap(([key, value]) =>
+    value !== null && typeof value === "object"
+      ? leafKeys(value as Record<string, unknown>, `${prefix}${key}.`)
+      : [`${prefix}${key}`]
+  );
+}
+
+describe("the reference app's messages", () => {
+  // `intelligo sync` merges new keys into a messages file it installed.
+  // A file the app owns is kept as it is, so a key an item gains never
+  // reaches it, and the page shows the raw key. The reference app owns
+  // some of its copy: each owned file is held to the item's keys here.
+  const APP_MESSAGES = path.join(ROOT, "apps/app/messages");
+
+  it.each(["en", "mn"])(
+    "hold every key the registry ships, in %s",
+    (locale) => {
+      const missing: string[] = [];
+      for (const item of readdirSync(BASE)) {
+        const shipped = path.join(BASE, item, "messages", `${locale}.json`);
+        const installed = path.join(APP_MESSAGES, locale, `${item}.json`);
+        if (!existsSync(shipped) || !existsSync(installed)) continue;
+        const have = new Set(
+          leafKeys(JSON.parse(readFileSync(installed, "utf8")))
+        );
+        for (const key of leafKeys(JSON.parse(readFileSync(shipped, "utf8")))) {
+          if (!have.has(key)) missing.push(`${locale}/${item}.json: ${key}`);
+        }
+      }
+      expect(
+        missing,
+        "add each key to the app's own copy of the file; a seam's copy may word it differently, not omit it"
+      ).toEqual([]);
+    }
+  );
 });
 
 describe("an item's message keys", () => {

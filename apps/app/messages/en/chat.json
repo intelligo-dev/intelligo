@@ -48,7 +48,13 @@
     "thoughtFor": "{seconds, plural, one {Thought for # second} other {Thought for # seconds}}",
     "you": "You",
     "attachment": "Attachment",
-    "imageAlt": "Image attached to the message"
+    "imageAlt": "Image attached to the message",
+    "unanswered": "No reply arrived for this message.",
+    "stopped": {
+      "balance": "This reply stops here: there was not enough credit left for the next step.",
+      "spendCap": "This reply stops here: this app has reached its AI spending limit for now.",
+      "other": "This reply stopped before it was finished."
+    }
   },
   "stub": {
     "preface": "This is the stub chat model from lib/chat-model.ts — it echoes your message instead of calling a real provider. Edit getChatModel() to wire up @ai-sdk/anthropic, @ai-sdk/openai, or @ai-sdk/google.",
