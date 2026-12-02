@@ -59,6 +59,7 @@ previous tag of its series.
 
 ### Fixed
 
+- **The one-time-code field's first slot has a name.** `OTPInput` gave its first slot the field's name as `aria-label`, which the primitive under it ignores on that slot, so a field with no visible label left a screen reader with an unnamed text box. The `otp-input` item now always renders a label for the field, visually hidden when `labels.label` is not set, and the first slot and the group take their name from it. `labels.field` keeps its meaning.
 - **`intelligo sync` no longer replaces a brand's token values unseen.** The base item writes its tokens into the app's stylesheet, which no check covered, so a sync returned a branded app to the registry's grey. An install that changes a token's value now copies the app's stylesheet to `.intelligo/backup` and names the tokens.
 - **Inviting someone already invited, or already a member, says so.** The organization plugin refuses both, and the team service answered either as `provider_error`, so the form said "Something went wrong" and the inviter tried again. `TeamServiceError` gains the codes `already_invited` and `already_member`, and the `team-settings` item gains the messages `errors.alreadyInvited` and `errors.alreadyMember`. Code that switches over `TeamServiceErrorCode` exhaustively adds the two cases.
 - **A tall dialog scrolls.** `DialogContent` had no height limit, so a long body — a payment modal listing every bank — ran off the screen.
