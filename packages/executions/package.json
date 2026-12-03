@@ -28,6 +28,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./pricing": "./src/pricing.ts",
+    "./runner": "./src/runner.ts",
     "./db": "./src/db/schema.ts"
   },
   "scripts": {
@@ -71,6 +72,10 @@
       "./pricing": {
         "types": "./dist/pricing.d.ts",
         "default": "./dist/pricing.js"
+      },
+      "./runner": {
+        "types": "./dist/runner.d.ts",
+        "default": "./dist/runner.js"
       },
       "./db": {
         "types": "./dist/db/schema.d.ts",

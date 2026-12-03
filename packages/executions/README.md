@@ -110,6 +110,31 @@ reports its steps is left alone, and one that never reports is counted from
 its start. `findStaleExecutions` finds the candidates by the same rule; `listExecutions`, `summarizeExecutions` and
 `summarizeExecutionsByDay` read the record for a usage page.
 
+## A model call outside the chat transport
+
+A job, a route of your own or a script wraps its model call with the runner,
+which begins the execution, settles what the result reports and releases the
+hold when the call throws:
+
+```ts
+import { runWithExecution } from "@intelligo-dev/executions/runner";
+
+const result = await runWithExecution(
+  { executions, workspaceId, userId, capability: "report.write", model },
+  () => generateText({ model: provider(model), prompt })
+);
+```
+
+It reads the usage shapes providers emit (`totalUsage` before `usage`, cache
+counts under any of their spellings) and settles against the model the run
+was admitted with. A refusal throws `ExecutionRefusedError` with the
+entitlement's `reasonCode`. `streamWithExecution` hands back the stream with
+`settle` and `abort` for a run whose usage is known only at its end.
+
+One request id is one attempt. A retried job begins a new execution; passing
+an earlier attempt's `requestId` again throws `request_id_taken`, which means
+that attempt exists and is settled or will be reconciled.
+
 ## Model pricing
 
 `@intelligo-dev/executions/pricing` is a deliberate zero-import leaf that

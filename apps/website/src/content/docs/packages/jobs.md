@@ -164,6 +164,17 @@ job of a kind, or of all kinds, up to 500 a call, and returns how many.
 Neither retries a job whose dedupe key another job already holds. The
 admin console's operations page has the button.
 
+### A handler that calls a model
+
+A handler runs once per attempt, and each attempt that calls a model is its
+own execution: wrap the call with `runWithExecution` from
+`@intelligo-dev/executions/runner` and let it mint the request id. Do not
+derive the id from the job's: the second attempt would be refused as
+`request_id_taken`, because the first attempt's execution exists and is
+settled or waiting for `reconcile`. A handler that must not pay twice for one
+piece of work records its result under the job's id and returns early when it
+finds one.
+
 ## What the queue guarantees
 
 - **No double-processing.** Claiming is `FOR UPDATE SKIP LOCKED`, so several
