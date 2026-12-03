@@ -146,6 +146,14 @@ A fact the person wrote (`explicit_user_input`) is not replaced by an
   unconfirmed `llm_extraction` is what a model read, a confirmed one is what
   the person agreed to, and `explicit_user_input` is what they wrote.
 
+What is not a fact is a memory: a decision, an insight, a summary of a
+conversation. `recordMemory(actor, { kind, content, importance })` stores
+one, `listMemories(actor)` reads them, the most important first, and
+`deleteMemory(actor, id)` removes one, each write in the same audit trail
+by id and kind, never by its text. `getProfileSnapshot(actor)` reads what
+`saveProfileSnapshot` stored. No embedding is written: a product that
+searches by meaning computes and stores its own.
+
 How facts reach a model is the product's: `listFacts(actor)` in
 `prepareMessages`, or a tool the agent calls when it needs them. Into a
 system prompt they go through `renderFactsForPrompt`:

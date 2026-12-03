@@ -16,6 +16,14 @@ export {
 } from "./service";
 
 export {
+  recordMemory,
+  listMemories,
+  deleteMemory,
+  getProfileSnapshot,
+  type RecordMemoryInput,
+} from "./memories";
+
+export {
   renderFactsForPrompt,
   type PromptFact,
   type RenderFactsOptions,
