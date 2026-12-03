@@ -11,11 +11,15 @@ export {
   upsertMessages,
   updateMessage,
   deleteTrailingMessages,
+  updateConversationMetadata,
+} from "./service";
+export {
   voteMessage,
   getVotes,
   clearVote,
-  updateConversationMetadata,
-} from "./service";
+  VOTE_REASON_MAX_LENGTH,
+  type MessageOrigin,
+} from "./votes";
 export {
   setConversationVisibility,
   setConversationSharing,

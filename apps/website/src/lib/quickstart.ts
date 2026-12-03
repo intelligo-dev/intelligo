@@ -36,7 +36,7 @@ export const QUICKSTART = [
     cmd: "pnpm db:migrate",
     note: "After DATABASE_URL and BETTER_AUTH_SECRET are in .env.local. The framework's schema, applied in one transaction — then drizzle-kit for the tables you add.",
     out: [
-      "✓ Applied 16 migration(s):",
+      "✓ Applied 17 migration(s):",
       "    0000_baseline",
       "    0001_reconcile_chain_built_databases",
       "    0002_webhook_claim_lease",
@@ -53,6 +53,7 @@ export const QUICKSTART = [
       "    0013_jobs_dedupe",
       "    0014_execution_progress",
       "    0015_cache_token_counts",
+      "    0016_message_origin",
     ],
   },
   {

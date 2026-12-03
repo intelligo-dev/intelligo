@@ -159,6 +159,27 @@ describe("server action inputs", () => {
     expect(mocks.recordChatFeedback).toHaveBeenCalledTimes(3);
   });
 
+  it("passes a vote's reason on only when it is text", async () => {
+    await chat.voteMessage("c-1", "m-1", "down", "wrong figure");
+    expect(mocks.recordChatFeedback).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.anything(),
+      {
+        conversationId: "c-1",
+        messageId: "m-1",
+        vote: "down",
+        reason: "wrong figure",
+      }
+    );
+
+    await chat.voteMessage("c-1", "m-1", "down", forged<string>({ $ne: "" }));
+    expect(mocks.recordChatFeedback).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.anything(),
+      { conversationId: "c-1", messageId: "m-1", vote: "down" }
+    );
+  });
+
   it("saves a reply's stored text, not the text the client sends", async () => {
     mocks.getMessage.mockResolvedValue({
       id: "m-1",

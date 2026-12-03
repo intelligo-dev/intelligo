@@ -85,6 +85,14 @@ export const messages = pgTable(
     attachments: text("attachments"), // JSON array of file attachment metadata
     toolInvocations: text("tool_invocations"), // JSON string of tool calls/results (AI SDK format)
     tokenCount: integer("token_count"),
+    /**
+     * The run that wrote a reply and the model it ran on, so a vote or
+     * a report on the message can be traced to what produced it. No
+     * foreign key: the executions table belongs to another package,
+     * and a run's row may be pruned before its message is.
+     */
+    executionId: text("execution_id"),
+    modelId: text("model_id"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (table) => [
@@ -153,6 +161,8 @@ export const votes = pgTable(
       .notNull()
       .references(() => messages.id, { onDelete: "cascade" }),
     isUpvoted: boolean("is_upvoted").notNull(),
+    /** What the reader said about the vote, when asked; at most 1,000 characters. */
+    reason: text("reason"),
   },
   (table) => [
     primaryKey({ columns: [table.chatId, table.messageId] }),

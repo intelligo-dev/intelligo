@@ -21,7 +21,9 @@ d("conversations service — real DB integration", () => {
   const userId = `conv-it-user-${suffix}`;
   const otherUserId = `conv-it-user-other-${suffix}`;
 
-  let service: typeof import("./service") & typeof import("./sharing");
+  let service: typeof import("./service") &
+    typeof import("./sharing") &
+    typeof import("./votes");
   let isConversationServiceError: typeof import("./errors").isConversationServiceError;
 
   const actor = { workspaceId, userId };
@@ -32,6 +34,7 @@ d("conversations service — real DB integration", () => {
     service = {
       ...(await import("./service")),
       ...(await import("./sharing")),
+      ...(await import("./votes")),
     };
     ({ isConversationServiceError } = await import("./errors"));
 
@@ -485,6 +488,97 @@ d("conversations service — real DB integration", () => {
 
     const remaining = await service.getMessages(actor, conv.id);
     expect(remaining.map((m) => m.id)).toEqual([`msg-${suffix}-a`]);
+  });
+
+  it("a reply keeps the run and the model that wrote it, and a vote on it says so", async () => {
+    const conv = await service.createConversation(actor, {
+      agentId: "support",
+      modelId: "google/gemini-2.5-flash",
+    });
+    const replyId = `msg-${suffix}-origin`;
+    await service.upsertMessages(conv.id, [
+      {
+        id: replyId,
+        role: "assistant",
+        parts: [{ type: "text", text: "draft" }],
+        executionId: "exec-origin-1",
+        modelId: "google/gemini-2.5-pro",
+      },
+    ]);
+    // Stored again without them, as a tool-approval continuation does:
+    // what wrote the reply is not forgotten.
+    await service.upsertMessages(conv.id, [
+      {
+        id: replyId,
+        role: "assistant",
+        parts: [{ type: "text", text: "final" }],
+      },
+    ]);
+
+    const voted = await service.voteMessage(actor, {
+      chatId: conv.id,
+      messageId: replyId,
+      type: "down",
+      reason: `  ${"x".repeat(1_200)}  `,
+    });
+    expect(voted).toEqual({
+      agentId: "support",
+      modelId: "google/gemini-2.5-pro",
+      executionId: "exec-origin-1",
+    });
+    const [vote] = await service.getVotes(actor, conv.id);
+    expect(vote?.isUpvoted).toBe(false);
+    expect(vote?.reason).toHaveLength(1_000);
+
+    // A vote changed without a reason drops the one it had.
+    await service.voteMessage(actor, {
+      chatId: conv.id,
+      messageId: replyId,
+      type: "up",
+    });
+    expect((await service.getVotes(actor, conv.id))[0]?.reason).toBeNull();
+
+    const cleared = await service.clearVote(actor, {
+      chatId: conv.id,
+      messageId: replyId,
+    });
+    expect(cleared).toEqual({
+      agentId: "support",
+      modelId: "google/gemini-2.5-pro",
+      executionId: "exec-origin-1",
+    });
+    expect(await service.getVotes(actor, conv.id)).toHaveLength(0);
+  });
+
+  it("a message stored before runs were kept answers with the conversation's model and no run", async () => {
+    const conv = await service.createConversation(actor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+    });
+    const replyId = `msg-${suffix}-legacy`;
+    await service.upsertMessages(conv.id, [
+      { id: replyId, role: "assistant", parts: [{ type: "text", text: "a" }] },
+    ]);
+
+    expect(
+      await service.voteMessage(actor, {
+        chatId: conv.id,
+        messageId: replyId,
+        type: "up",
+      })
+    ).toEqual({
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+      executionId: null,
+    });
+    // Clearing a vote on a message that is not there is still no error.
+    expect(
+      await service.clearVote(actor, { chatId: conv.id, messageId: "absent" })
+    ).toEqual({
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+      executionId: null,
+    });
   });
 
   it("deleteTrailingMessages drops the message itself when inclusive, and only in its conversation", async () => {

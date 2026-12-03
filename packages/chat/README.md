@@ -200,7 +200,11 @@ for a public page; who a share link opens for is
 the composition root: `"public"` (anyone with the link, the default),
 `"workspace"` (signed-in members of the conversation's workspace) or `"off"`
 (no link opens, publishing is refused and the share button is not shown).
-`recordChatFeedback` records a vote and tells the hook.
+`recordChatFeedback` records a vote and tells `onTurn.feedback`, with what
+produced the reply read from the stored message: the conversation's
+`agentId`, the `modelId` the reply ran on and its `executionId`, so a
+thumbs-down can be counted per model and traced to its run. A `reason` the
+page collected is kept with the vote and passed on.
 Stored attachments mount two more handlers, `createChatUploadHandler` and
 `createChatAttachmentHandler`.
 

@@ -1,5 +1,6 @@
 /**
- * Server-only persistence for conversations, messages and votes.
+ * Server-only persistence for conversations and messages; votes are in
+ * `./votes`.
  *
  * Title generation, windowing and summarization, agent validation and model
  * selection belong to the product; this module takes an already-resolved
@@ -13,14 +14,13 @@
 
 import { and, asc, desc, eq, gt, gte, inArray, lt, sql } from "drizzle-orm";
 import { db } from "../db";
-import { conversations, messages, votes } from "../db/schema";
+import { conversations, messages } from "../db/schema";
 import { ConversationServiceError } from "./errors";
 import type {
   Conversation,
   ConversationActor,
   InsertMessage,
   Message,
-  Vote,
 } from "./types";
 
 /**
@@ -366,7 +366,14 @@ export async function saveMessages(
  */
 export async function upsertMessages(
   conversationId: string,
-  finishedMessages: Array<{ id: string; role: string; parts: unknown[] }>
+  finishedMessages: Array<{
+    id: string;
+    role: string;
+    parts: unknown[];
+    /** The run that wrote a reply, and the model it ran on. */
+    executionId?: string;
+    modelId?: string;
+  }>
 ): Promise<void> {
   if (finishedMessages.length === 0) return;
 
@@ -380,6 +387,8 @@ export async function upsertMessages(
     conversationId,
     role: m.role,
     parts: JSON.stringify(m.parts),
+    executionId: m.executionId ?? null,
+    modelId: m.modelId ?? null,
     createdAt: new Date(baseMs + i),
   }));
 
@@ -395,6 +404,10 @@ export async function upsertMessages(
         target: messages.id,
         set: {
           parts: sql`excluded.parts`,
+          // A reply stored again by a later request (a tool-approval
+          // continuation) keeps what first wrote it unless told anew.
+          executionId: sql`coalesce(excluded.execution_id, ${messages.executionId})`,
+          modelId: sql`coalesce(excluded.model_id, ${messages.modelId})`,
         },
         // A message keeps its role: a user message sent under an
         // assistant message's id must not rewrite what the model said.
@@ -484,65 +497,4 @@ export async function deleteTrailingMessages(
     );
 
   return { deletedCount: rowCount ?? 0 };
-}
-
-/** Vote on a message (upvote or downvote). */
-export async function voteMessage(
-  actor: ConversationActor,
-  params: { chatId: string; messageId: string; type: "up" | "down" }
-): Promise<void> {
-  await verifyConversation(actor, params.chatId);
-
-  const [message] = await db
-    .select({ id: messages.id })
-    .from(messages)
-    .where(
-      and(
-        eq(messages.id, params.messageId),
-        eq(messages.conversationId, params.chatId)
-      )
-    )
-    .limit(1);
-
-  if (!message) {
-    throw new ConversationServiceError("not_found", "Message not found");
-  }
-
-  await db
-    .insert(votes)
-    .values({
-      chatId: params.chatId,
-      messageId: params.messageId,
-      isUpvoted: params.type === "up",
-    })
-    .onConflictDoUpdate({
-      target: [votes.chatId, votes.messageId],
-      set: { isUpvoted: params.type === "up" },
-    });
-}
-
-/** Withdraw a vote. A missing vote is not an error. */
-export async function clearVote(
-  actor: ConversationActor,
-  params: { chatId: string; messageId: string }
-): Promise<void> {
-  await verifyConversation(actor, params.chatId);
-  await db
-    .delete(votes)
-    .where(
-      and(
-        eq(votes.chatId, params.chatId),
-        eq(votes.messageId, params.messageId)
-      )
-    );
-}
-
-/** Get all votes for a conversation. */
-export async function getVotes(
-  actor: ConversationActor,
-  chatId: string
-): Promise<Vote[]> {
-  await verifyConversation(actor, chatId);
-
-  return db.select().from(votes).where(eq(votes.chatId, chatId));
 }

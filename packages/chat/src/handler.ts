@@ -1819,7 +1819,15 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
             await persistWithRetry(() =>
               upsertMessages(body.id, [
                 ...(userMessage && !isContinuation ? [userMessage] : []),
-                responseMessage,
+                // The reply keeps what wrote it, for a vote or a
+                // report on it to be traced back.
+                {
+                  id: responseMessage.id,
+                  role: responseMessage.role,
+                  parts: responseMessage.parts,
+                  executionId: run.id,
+                  modelId: captured?.modelId ?? modelId,
+                },
               ])
             );
           }

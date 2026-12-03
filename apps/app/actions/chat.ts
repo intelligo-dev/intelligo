@@ -279,11 +279,16 @@ export async function setConversationPinned(
   }
 }
 
-/** The reader's verdict on a reply; `null` withdraws it. */
+/**
+ * The reader's verdict on a reply; `null` withdraws it. `reason` is what
+ * they said about it, for a page that asks: kept with the vote and
+ * handed to `onTurn.feedback`, cut at 1,000 characters.
+ */
 export async function voteMessage(
   conversationId: string,
   messageId: string,
-  vote: "up" | "down" | null
+  vote: "up" | "down" | null,
+  reason?: string
 ): Promise<ChatActionResult<undefined>> {
   const t = await getTranslations("chat");
   if (vote !== "up" && vote !== "down" && vote !== null) {
@@ -294,6 +299,8 @@ export async function voteMessage(
       conversationId,
       messageId,
       vote,
+      // A server action's argument is whatever the client sent.
+      ...(typeof reason === "string" ? { reason } : {}),
     });
     if (!result.ok) {
       return {

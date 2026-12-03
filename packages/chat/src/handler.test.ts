@@ -76,6 +76,8 @@ type MessageRow = {
   conversationId: string;
   role: string;
   parts: string;
+  executionId?: string;
+  modelId?: string;
   createdAt: Date;
 };
 
@@ -127,7 +129,13 @@ vi.mock("@intelligo-dev/core/conversations", () => ({
     store.messages.filter((m) => m.conversationId === id && ids.includes(m.id)),
   upsertMessages: async (
     id: string,
-    finished: Array<{ id: string; role: string; parts: unknown[] }>
+    finished: Array<{
+      id: string;
+      role: string;
+      parts: unknown[];
+      executionId?: string;
+      modelId?: string;
+    }>
   ) => {
     store.upserts += 1;
     if (store.failUpserts > 0) {
@@ -141,6 +149,8 @@ vi.mock("@intelligo-dev/core/conversations", () => ({
         conversationId: id,
         role: m.role,
         parts: JSON.stringify(m.parts),
+        ...(m.executionId ? { executionId: m.executionId } : {}),
+        ...(m.modelId ? { modelId: m.modelId } : {}),
         createdAt: new Date(),
       });
     }
@@ -892,6 +902,14 @@ describe("POST streaming", () => {
     expect(JSON.parse(store.messages[1]!.parts)).toEqual(
       expect.arrayContaining([expect.objectContaining({ type: "text" })])
     );
+    // The reply keeps the run that wrote it and the model it ran on;
+    // the reader's own message has neither.
+    expect(store.messages[1]).toMatchObject({
+      executionId: "e-1",
+      modelId: MODEL_ID,
+    });
+    expect(store.messages[0]).not.toHaveProperty("executionId");
+    expect(store.messages[0]).not.toHaveProperty("modelId");
 
     expect(start).toHaveBeenCalledWith(
       expect.objectContaining({ executionId: "e-1", modelId: MODEL_ID })

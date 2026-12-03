@@ -298,12 +298,23 @@ export interface ChatTurnEvents {
     approved: boolean;
     reason?: string;
   }) => void | Promise<void>;
-  /** The reader voted on a reply, or cleared a vote. */
+  /**
+   * The reader voted on a reply, or cleared a vote. What produced the
+   * reply is read from the stored message, never taken from the client:
+   * the conversation's agent, the model the reply ran on (the
+   * conversation's, for a reply stored before 1.3) and its run. Each is
+   * left out when it is not known.
+   */
   feedback?: (event: {
     actor: ChatActor;
     conversationId: string;
     messageId: string;
     vote: "up" | "down" | null;
+    /** What the reader said about the vote, when the page asked. */
+    reason?: string;
+    agentId?: string;
+    modelId?: string;
+    executionId?: string;
   }) => void | Promise<void>;
 }
 
