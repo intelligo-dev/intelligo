@@ -813,6 +813,10 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     let inFlight: ReturnType<typeof inFlightTracker> | null = null;
     // Tokens tools spent on their own model calls, settled with the run's.
     let nestedUsage: TokenUsage | null = null;
+    // The model calls this turn has finished, and when the one in
+    // flight began: what `onTurn.step` and `complete` report.
+    let stepsTaken = 0;
+    let stepStartedAt: number | null = null;
     // Tokens spent on a named model, by model and capability. Which of
     // them are the turn's own model is known only once the agent is
     // resolved, so the split happens at settlement.
@@ -1477,6 +1481,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
           rawFinishReason: captured?.rawFinishReason,
           providerMetadata: captured?.providerMetadata,
           warnings: captured?.warnings,
+          ...(stepsTaken > 0 ? { steps: stepsTaken } : {}),
           ...(holdRefusal
             ? { stopReason: "hold_refused" as const, holdRefusal }
             : {}),
@@ -1524,6 +1529,36 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
           }
         : {}),
     });
+
+    /**
+     * A model call just finished: count what it spent, write that onto
+     * the running execution, and tell `onTurn.step`.
+     */
+    const finishStep = (
+      tracker: ReturnType<typeof inFlightTracker>,
+      step: {
+        usage: TokenUsage;
+        finishReason?: string;
+        toolCalls: ReadonlyArray<{ toolName: string }>;
+      }
+    ) => {
+      tracker.onStepFinish(step);
+      recordProgress(tracker);
+      const index = stepsTaken++;
+      const durationMs = Date.now() - (stepStartedAt ?? Date.now());
+      stepStartedAt = null;
+      void emit(() =>
+        events.step?.({
+          turn,
+          executionId: run.id,
+          index,
+          usage: pickUsage(step.usage),
+          finishReason: step.finishReason,
+          toolNames: step.toolCalls.map((call) => call.toolName),
+          durationMs,
+        })
+      );
+    };
 
     /**
      * Write what the finished steps spent onto the running execution,
@@ -1704,12 +1739,12 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
           // run continues server-side to completion — billed in full
           // for a reply nobody receives — and `onAbort` never fires.
           abortSignal: request.signal,
-          onStepStart: tracker.onStepStart,
-          onChunk: tracker.onChunk,
-          onStepFinish: (step) => {
-            tracker.onStepFinish(step);
-            recordProgress(tracker);
+          onStepStart: () => {
+            tracker.onStepStart();
+            stepStartedAt = Date.now();
           },
+          onChunk: tracker.onChunk,
+          onStepFinish: (step) => finishStep(tracker, step),
           onFinish: async ({
             totalUsage,
             finishReason,

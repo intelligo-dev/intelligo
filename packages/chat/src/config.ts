@@ -251,6 +251,23 @@ export interface ChatTurnEvents {
     requestId: string;
     modelId: string;
   }) => void | Promise<void>;
+  /**
+   * One model call of the turn finished: a tool loop reports each of
+   * its steps as it ends, a plain reply its one. `toolNames` are the
+   * tools the step called, `durationMs` the time from the call's start
+   * to its finish, tool execution included. Not fired for a turn a
+   * `streamTurn` binding runs, which keeps its own steps.
+   */
+  step?: (event: {
+    turn: ChatTurn;
+    executionId: string;
+    /** 0 for the first step. */
+    index: number;
+    usage: TokenUsage;
+    finishReason?: string;
+    toolNames: string[];
+    durationMs: number;
+  }) => void | Promise<void>;
   /** The run settled — after a normal finish, or after the client aborted. */
   complete?: (event: {
     turn: ChatTurn;
@@ -258,6 +275,8 @@ export interface ChatTurnEvents {
     modelId: string;
     usage: TokenUsage;
     aborted: boolean;
+    /** How many model calls the turn finished; absent under `streamTurn`. */
+    steps?: number;
     finishReason?: string;
     rawFinishReason?: string;
     providerMetadata?: unknown;

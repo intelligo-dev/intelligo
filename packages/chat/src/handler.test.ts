@@ -1985,6 +1985,68 @@ describe("POST streaming", () => {
       });
     }
 
+    it("reports each step as it finishes, and how many the turn took", async () => {
+      const fake = fakeExecutions({
+        extend: vi.fn().mockResolvedValue({ allowed: true }),
+      });
+      const step = vi.fn();
+      const complete = vi.fn();
+      const { POST } = createChatHandler(
+        await loopingConfig(fake, loopingModel(2), {
+          onTurn: { step, complete },
+        })
+      );
+      await (await POST(turn("go"))).text();
+
+      await vi.waitFor(() => expect(complete).toHaveBeenCalledTimes(1));
+      expect(step).toHaveBeenCalledTimes(3);
+      expect(step.mock.calls.map(([event]) => event)).toEqual([
+        expect.objectContaining({
+          executionId: "e-1",
+          index: 0,
+          finishReason: "tool-calls",
+          toolNames: ["ping"],
+          usage: expect.objectContaining({
+            inputTokens: 100,
+            outputTokens: 10,
+          }),
+        }),
+        expect.objectContaining({ index: 1, toolNames: ["ping"] }),
+        expect.objectContaining({
+          index: 2,
+          finishReason: "stop",
+          toolNames: [],
+        }),
+      ]);
+      for (const [event] of step.mock.calls) {
+        expect(event.turn.conversationId).toBe(CONVERSATION_ID);
+        expect(event.durationMs).toBeGreaterThanOrEqual(0);
+      }
+      expect(complete).toHaveBeenCalledWith(
+        expect.objectContaining({ steps: 3 })
+      );
+    });
+
+    it("a step hook that throws does not end the turn", async () => {
+      const fake = fakeExecutions({
+        extend: vi.fn().mockResolvedValue({ allowed: true }),
+      });
+      const { POST } = createChatHandler(
+        await loopingConfig(fake, loopingModel(1), {
+          onTurn: {
+            step: () => {
+              throw new Error("telemetry down");
+            },
+          },
+        })
+      );
+      const text = await (await POST(turn("go"))).text();
+
+      expect(text).not.toContain('"type":"error"');
+      await vi.waitFor(() => expect(fake.complete).toHaveBeenCalledTimes(1));
+      expect(fake.fail).not.toHaveBeenCalled();
+    });
+
     it("stops after the step whose successor is refused, and settles it", async () => {
       const extend = vi.fn().mockResolvedValue({
         allowed: false,
