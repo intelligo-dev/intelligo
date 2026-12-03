@@ -391,6 +391,23 @@ d("local payments (integration)", () => {
     const settled = await row(invoice.invoiceId);
     expect(settled?.status).toBe("paid");
     expect(settled?.fulfilled_at).toBeInstanceOf(Date);
+
+    // In the workspace's trail once, as the payer's doing.
+    const { rows: trail } = await client.query(
+      `SELECT workspace_id, actor_id, actor_kind, resource_kind, metadata
+         FROM audit_events
+        WHERE action = 'billing.local_payment.granted' AND resource_id = $1`,
+      [invoice.invoiceId]
+    );
+    expect(trail).toEqual([
+      {
+        workspace_id: WORKSPACE,
+        actor_id: USER,
+        actor_kind: "user",
+        resource_kind: "payment",
+        metadata: { reference: expect.any(String), grant: "credits" },
+      },
+    ]);
   });
 
   it("puts the workspace on a paid-for plan", async () => {

@@ -21,8 +21,12 @@ import {
   reverseRefundsSinceGrant,
 } from "./credit-reversal";
 import { getStripe } from "./stripe";
-import { getProductPlans, getRegisteredProductSlugs } from "./plan-registry";
-import { planRowId } from "./plan-rows";
+import {
+  audited,
+  invoiceSubscriptionId,
+  periodColumns,
+  resolvePlanId,
+} from "./webhook-shapes";
 import { getBillingSettings } from "./billing-settings";
 import { resetMonthlyQuota } from "./quota";
 import { convertTrialToPaid } from "./trial";
@@ -40,95 +44,11 @@ const log = createLogger("Webhook");
 // Shapes that differ between Stripe API versions
 // ---------------------------------------------------------------------------
 
-type PeriodBounds = {
-  current_period_start?: number;
-  current_period_end?: number;
-};
-
-/**
- * A subscription's billing period, in epoch seconds, or null when the
- * payload carries none.
- *
- * The API version pinned in `./stripe` puts the two bounds on the
- * subscription; versions from 2025-03-31 on put them on each item, which
- * is what the installed types declare and what a webhook endpoint
- * created on a newer account version delivers. Both are read, item
- * first.
- */
-export function subscriptionPeriod(
-  subscription: Stripe.Subscription
-): { start: number; end: number } | null {
-  const item = subscription.items?.data?.[0] as PeriodBounds | undefined;
-  const top = subscription as unknown as PeriodBounds;
-  const start = item?.current_period_start ?? top.current_period_start;
-  const end = item?.current_period_end ?? top.current_period_end;
-  return typeof start === "number" && typeof end === "number"
-    ? { start, end }
-    : null;
-}
-
-function periodColumns(subscription: Stripe.Subscription) {
-  const period = subscriptionPeriod(subscription);
-  if (!period) return {};
-  return {
-    currentPeriodStart: new Date(period.start * 1000),
-    currentPeriodEnd: new Date(period.end * 1000),
-  };
-}
-
-/**
- * The subscription an invoice bills: `parent.subscription_details` from
- * API version 2025-03-31 on, the top-level `subscription` before it.
- */
-export function invoiceSubscriptionId(invoice: Stripe.Invoice): string | null {
-  const legacy = (
-    invoice as unknown as { subscription?: string | { id: string } | null }
-  ).subscription;
-  const reference =
-    invoice.parent?.subscription_details?.subscription ?? legacy ?? null;
-  if (!reference) return null;
-  return typeof reference === "string" ? reference : reference.id;
-}
-
-/**
- * The `plans` row for a Stripe price: the registered plan that sells
- * under it, monthly or yearly. Null when no registered plan does.
- */
-export function planIdForPrice(priceId: string | undefined): string | null {
-  if (!priceId) return null;
-  for (const productSlug of getRegisteredProductSlugs()) {
-    const catalogue = getProductPlans(productSlug) ?? {};
-    for (const plan of Object.values(catalogue)) {
-      if (
-        plan.stripePriceIdMonthly === priceId ||
-        plan.stripePriceIdYearly === priceId
-      ) {
-        return planRowId(plan.slug);
-      }
-    }
-  }
-  return null;
-}
-
-/**
- * The plan a Stripe subscription is on. The price it bills decides,
- * because that is what changes when a customer switches plan in the
- * portal; the `planId` metadata written at checkout is the fallback for
- * a price no registered plan carries.
- */
-function resolvePlanId(
-  subscription: Stripe.Subscription,
-  metadataPlanId?: string | null
-): string | null {
-  const price = subscription.items?.data?.[0]?.price;
-  return (
-    planIdForPrice(price?.id) ??
-    metadataPlanId ??
-    subscription.metadata?.planId ??
-    price?.metadata?.planId ??
-    null
-  );
-}
+export {
+  invoiceSubscriptionId,
+  planIdForPrice,
+  subscriptionPeriod,
+} from "./webhook-shapes";
 
 // ---------------------------------------------------------------------------
 // checkout.session.completed
@@ -201,6 +121,10 @@ export async function handleCheckoutCompleted(
     invalidateFeatureCache(workspaceId);
 
     log.info("Subscription activated", { workspaceId, planId });
+    await audited("billing.subscription.started", workspaceId, sub.id, {
+      planId,
+      status: sub.status,
+    });
 
     try {
       const isYearly = sub.items.data[0]?.price?.recurring?.interval === "year";
@@ -543,6 +467,10 @@ export async function handleInvoicePaymentFailed(invoice: Stripe.Invoice) {
   const sub = await getSubscriptionByStripeId(subscriptionId);
   if (sub) {
     invalidateFeatureCache(sub.workspaceId);
+    await audited("billing.payment.failed", sub.workspaceId, subscriptionId, {
+      planId: sub.planId,
+      status: "past_due",
+    });
     try {
       await sendPaymentFailedEmail(sub.workspaceId, {
         amountMinor: invoice.amount_due,
@@ -614,6 +542,26 @@ export async function handleSubscriptionUpdated(
 
   invalidateFeatureCache(localSub.workspaceId);
 
+  // A renewal moves the period and nothing a person would call a
+  // change: only a new plan or status is history.
+  const nextPlanId = planId ?? localSub.planId;
+  if (
+    nextPlanId !== localSub.planId ||
+    subscription.status !== localSub.status
+  ) {
+    await audited(
+      "billing.subscription.changed",
+      localSub.workspaceId,
+      stripeSubscriptionId,
+      {
+        planId: nextPlanId,
+        status: subscription.status,
+        previousPlanId: localSub.planId,
+        previousStatus: localSub.status,
+      }
+    );
+  }
+
   log.info("Subscription updated", {
     stripeSubscriptionId,
     planId: planId ?? localSub.planId,
@@ -650,7 +598,15 @@ export async function handleSubscriptionDeleted(
     .where(eq(subscriptions.stripeSubscriptionId, stripeSubscriptionId))
     .returning({ workspaceId: subscriptions.workspaceId });
 
-  for (const row of ended) invalidateFeatureCache(row.workspaceId);
+  for (const row of ended) {
+    invalidateFeatureCache(row.workspaceId);
+    await audited(
+      "billing.subscription.ended",
+      row.workspaceId,
+      stripeSubscriptionId,
+      { status: "canceled" }
+    );
+  }
 
   log.info("Subscription cancelled", { stripeSubscriptionId });
 }
