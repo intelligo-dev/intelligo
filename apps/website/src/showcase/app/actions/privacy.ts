@@ -128,8 +128,43 @@ export const AUDIT_TRAIL: UserMemoryAuditRow[] = [
   },
 ];
 
+export type MemoryRow = {
+  id: string;
+  kind: string;
+  content: string;
+  importance: number;
+  createdAt: Date;
+};
+
+/** What the assistant kept from the preview user's conversations. */
+export const MEMORIES: MemoryRow[] = [
+  {
+    id: "mem_scope",
+    kind: "decision",
+    content: "Cut the export feature from the October release.",
+    importance: 8,
+    createdAt: new Date(daysAgo(6)),
+  },
+  {
+    id: "mem_review",
+    kind: "insight",
+    content: "Reviews go faster when the query plan is in the description.",
+    importance: 5,
+    createdAt: new Date(daysAgo(3)),
+  },
+];
+
 export async function listFacts(): Promise<UserFact[]> {
   return FACTS;
+}
+export async function listMemories(): Promise<MemoryRow[]> {
+  return MEMORIES;
+}
+export async function deleteMemory(
+  ..._args: unknown[]
+): Promise<PrivacyActionResult> {
+  await wait(300);
+  return { success: true, data: undefined };
 }
 export async function getAuditTrail(): Promise<UserMemoryAuditRow[]> {
   return AUDIT_TRAIL;

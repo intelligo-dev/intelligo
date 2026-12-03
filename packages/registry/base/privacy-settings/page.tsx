@@ -1,6 +1,7 @@
 /**
- * Three cards: a GDPR-style data export, a per-category listing of the
- * caller's own facts with per-fact delete, and a read-only audit trail
+ * Four cards: a GDPR-style data export, a per-category listing of the
+ * caller's own facts with per-fact delete, their memories with
+ * per-memory delete, and a read-only audit trail
  * of every mutation to their identity graph. Everything reads through
  * the framework's identity service (`@intelligo-dev/core/identity`) via
  * `actions/privacy.ts` — no direct database access here.
@@ -18,7 +19,8 @@ import {
 } from "@/components/ui/card";
 import { ExportDataButton } from "@/components/privacy/export-data-button";
 import { FactList } from "@/components/privacy/fact-list";
-import { getAuditTrail, listFacts } from "@/actions/privacy";
+import { MemoryList } from "@/components/privacy/memory-list";
+import { getAuditTrail, listFacts, listMemories } from "@/actions/privacy";
 import {
   PageHeader,
   PageHeaderContent,
@@ -34,7 +36,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PrivacySettingsPage() {
   const t = await getTranslations("privacy-settings");
   const format = await getFormatter();
-  const [facts, auditTrail] = await Promise.all([listFacts(), getAuditTrail()]);
+  const [facts, memories, auditTrail] = await Promise.all([
+    listFacts(),
+    listMemories(),
+    getAuditTrail(),
+  ]);
   // An audit row's action, target and actor from the messages; a value
   // they do not name shows as stored.
   const label = (group: "actions" | "targets" | "actors", value: string) => {
@@ -68,6 +74,16 @@ export default async function PrivacySettingsPage() {
         </CardHeader>
         <CardContent>
           <FactList initialFacts={facts} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("page.memories.title")}</CardTitle>
+          <CardDescription>{t("page.memories.description")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <MemoryList initialMemories={memories} />
         </CardContent>
       </Card>
 

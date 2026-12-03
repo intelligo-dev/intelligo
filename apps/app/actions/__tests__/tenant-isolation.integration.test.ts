@@ -447,6 +447,11 @@ const CASES: Record<string, Case> = {
     kind: "swap",
     calls: (v) => [{ args: [v.factId], refusal: /notFound/ }],
   },
+  "privacy#listMemories": { kind: "self", why: "the caller's own memories" },
+  "privacy#deleteMemory": {
+    kind: "swap",
+    calls: (v) => [{ args: [v.memoryId], refusal: /notFound/ }],
+  },
   "privacy#exportIdentity": {
     kind: "self",
     why: "the caller's own data",
@@ -773,6 +778,7 @@ d("server actions refuse another workspace's ids", () => {
       victim.assistantMessageId,
       victim.documentId,
       victim.factId,
+      victim.memoryId,
       victim.notificationId,
       victim.invitationId,
       victim.paymentId,
@@ -797,6 +803,7 @@ d("server actions refuse another workspace's ids", () => {
             invitationId: id,
             notificationId: id,
             factId: id,
+            memoryId: id,
             workspaceId: id,
             organizationId: id,
             userId: id,

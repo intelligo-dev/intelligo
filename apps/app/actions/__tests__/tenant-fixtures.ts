@@ -35,6 +35,7 @@ export type Tenant = {
   assistantMessageId: string;
   documentId: string;
   factId: string;
+  memoryId: string;
   notificationId: string;
   invitationId: string;
   paymentId: string;
@@ -234,6 +235,16 @@ export async function seedTenant(prefix: string): Promise<Tenant> {
     [factId, owner.userId, workspaceId, JSON.stringify(`${canary} fact`)]
   );
 
+  const memoryId = crypto.randomUUID();
+  await (
+    await pg()
+  ).query(
+    `INSERT INTO user_memories
+       (id, user_id, workspace_id, kind, content, importance, created_at)
+     VALUES ($1, $2, $3, 'insight', $4, 5, now())`,
+    [memoryId, owner.userId, workspaceId, `${canary} memory`]
+  );
+
   const notification = await createNotification({
     userId: owner.userId,
     workspaceId,
@@ -270,6 +281,7 @@ export async function seedTenant(prefix: string): Promise<Tenant> {
     assistantMessageId,
     documentId,
     factId,
+    memoryId,
     notificationId: notification.id,
     invitationId: pending.id,
     paymentId: rows[0]!.id,
@@ -293,6 +305,7 @@ export function tenantIds(t: Tenant): string[] {
     t.assistantMessageId,
     t.documentId,
     t.factId,
+    t.memoryId,
     t.notificationId,
     t.invitationId,
     t.paymentId,

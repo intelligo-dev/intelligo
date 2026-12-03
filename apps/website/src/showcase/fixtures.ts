@@ -14,7 +14,7 @@ export { DOCUMENTS } from "@showcase/actions/documents";
 export { CONVERSATIONS } from "@showcase/actions/chat";
 import { USAGE_OVERVIEW } from "@showcase/actions/usage";
 export { USAGE_OVERVIEW };
-export { FACTS, AUDIT_TRAIL } from "@showcase/actions/privacy";
+export { FACTS, MEMORIES, AUDIT_TRAIL } from "@showcase/actions/privacy";
 
 /** The usage chart's scale, formatted as `UsagePage` does on the server. */
 const usageMax = Math.max(

@@ -2820,6 +2820,11 @@
           "target": "components/privacy/fact-list.tsx"
         },
         {
+          "path": "base/privacy-settings/components/memory-list.tsx",
+          "type": "registry:component",
+          "target": "components/privacy/memory-list.tsx"
+        },
+        {
           "path": "base/privacy-settings/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/privacy-settings.json"
