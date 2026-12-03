@@ -39,6 +39,13 @@ export const usageRecords = pgTable(
     outputTokens: integer("output_tokens").notNull().default(0),
     totalTokens: integer("total_tokens").notNull().default(0),
     /**
+     * Of `inputTokens`, those the provider read from and wrote to its
+     * prompt cache. Null when the run reported neither, and on every
+     * row written before the columns existed.
+     */
+    cacheReadTokens: integer("cache_read_tokens"),
+    cacheWriteTokens: integer("cache_write_tokens"),
+    /**
      * What the provider charged, in USD micros. Integer on purpose: float
      * arithmetic accumulates sub-cent error over many records.
      */

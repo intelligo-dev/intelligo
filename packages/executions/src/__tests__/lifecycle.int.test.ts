@@ -268,6 +268,66 @@ d("execution lifecycle (integration)", () => {
     expect(stale.map((e) => e.requestId)).toContain(run.requestId);
   });
 
+  it("keeps the cache counts on the row, so a run settled later is priced as it would have been", async () => {
+    const settlements: Array<Record<string, unknown>> = [];
+    let ledgerUp = false;
+    const executions = createExecutions({
+      settleUsage: async (s) => {
+        if (!ledgerUp) throw new Error("ledger unavailable");
+        settlements.push(s);
+        return { charged: money(7, "MNT") };
+      },
+      // The ledger holds no charge for it: settlement is run again.
+      findSettlement: async () => null,
+    });
+    const usage = {
+      inputTokens: 1_000,
+      outputTokens: 50,
+      cacheReadTokens: 800,
+      cacheWriteTokens: 100,
+    };
+
+    // The process dies between the claim and the charge.
+    const run = await executions.begin({
+      workspaceId,
+      userId,
+      capability: "test.cache-counts",
+    });
+    await expect(run.complete({ usage })).rejects.toThrow("ledger unavailable");
+    const { rows } = await client.query(
+      `SELECT cache_read_tokens, cache_write_tokens FROM executions WHERE id = $1`,
+      [run.id]
+    );
+    expect(rows[0]).toEqual({
+      cache_read_tokens: 800,
+      cache_write_tokens: 100,
+    });
+
+    ledgerUp = true;
+    await executions.reconcile(run.id);
+
+    expect(settlements).toHaveLength(1);
+    expect(settlements[0]).toMatchObject({
+      inputTokens: 1_000,
+      cacheReadTokens: 800,
+      cacheWriteTokens: 100,
+    });
+
+    // And an abandoned run, from the counts its last step reported.
+    const abandoned = await executions.begin({
+      workspaceId,
+      userId,
+      capability: "test.cache-counts",
+    });
+    await abandoned.progress!({ usage });
+    await executions.reconcile(abandoned.id, { abandonRunningAfterMs: 0 });
+
+    expect(settlements[1]).toMatchObject({
+      cacheReadTokens: 800,
+      cacheWriteTokens: 100,
+    });
+  });
+
   it("does not take a long run that still reports progress for a dead one", async () => {
     const executions = createExecutions({
       settleUsage: async () => ({ charged: money(1, "MNT") }),

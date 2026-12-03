@@ -58,6 +58,13 @@ export const executions = pgTable(
     inputTokens: integer("input_tokens"),
     outputTokens: integer("output_tokens"),
     totalTokens: integer("total_tokens"),
+    /**
+     * Of `inputTokens`, those the provider read from and wrote to its
+     * prompt cache. Null when the run reported neither. Kept so a run
+     * settled from this row is priced at the cache rates it earned.
+     */
+    cacheReadTokens: integer("cache_read_tokens"),
+    cacheWriteTokens: integer("cache_write_tokens"),
     /** Authoritative charge in micros of `currency`, mirrored from usage_records. */
     chargedMicros: bigint("charged_micros", { mode: "number" }),
     /** Worst-case estimate held at admission, in micros of `currency`. */

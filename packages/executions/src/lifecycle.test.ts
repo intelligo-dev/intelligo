@@ -526,6 +526,8 @@ describe("progress", () => {
       inputTokens: 30,
       outputTokens: 12,
       totalTokens: 42,
+      cacheReadTokens: null,
+      cacheWriteTokens: null,
       // The run said it is alive: the sweep counts from here.
       lastProgressAt: expect.any(Date),
     });

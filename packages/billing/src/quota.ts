@@ -818,6 +818,8 @@ async function settleCharge(
         inputTokens: params.inputTokens,
         outputTokens: params.outputTokens,
         totalTokens: params.totalTokens,
+        cacheReadTokens: params.cacheReadTokens ?? null,
+        cacheWriteTokens: params.cacheWriteTokens ?? null,
         providerCostMicros: providerCost.amount,
         marginBp: rate.marginBp,
         usdRateMicros: rate.usdRateMicros,

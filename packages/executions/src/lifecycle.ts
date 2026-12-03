@@ -203,6 +203,8 @@ export function createExecutions(ports: ExecutionPorts = {}) {
             inputTokens,
             outputTokens,
             totalTokens,
+            cacheReadTokens: result.usage?.cacheReadTokens ?? null,
+            cacheWriteTokens: result.usage?.cacheWriteTokens ?? null,
           }))
         ) {
           // The run lost the right to settle: failed, or settled by
@@ -312,6 +314,8 @@ export function createExecutions(ports: ExecutionPorts = {}) {
             inputTokens,
             outputTokens,
             totalTokens: usage?.totalTokens ?? inputTokens + outputTokens,
+            cacheReadTokens: usage?.cacheReadTokens ?? null,
+            cacheWriteTokens: usage?.cacheWriteTokens ?? null,
             lastProgressAt: new Date(),
           })
           .where(and(eq(executions.id, id), eq(executions.status, "running")));
@@ -467,8 +471,8 @@ export function createExecutions(ports: ExecutionPorts = {}) {
       });
 
     /**
-     * Charge the usage on the row and mark it succeeded. The row keeps
-     * no cache counts, so its input is priced at the full input rate.
+     * Charge the usage on the row and mark it succeeded, at the cache
+     * rates the run earned: its cache counts are on the row too.
      */
     const settleFromRow = async (how: string) => {
       const settled = await ports.settleUsage!({
@@ -480,6 +484,8 @@ export function createExecutions(ports: ExecutionPorts = {}) {
         inputTokens: row.inputTokens ?? 0,
         outputTokens: row.outputTokens ?? 0,
         totalTokens: row.totalTokens ?? 0,
+        cacheReadTokens: row.cacheReadTokens ?? undefined,
+        cacheWriteTokens: row.cacheWriteTokens ?? undefined,
         // Admission's pool choice is not on the row; a settlement port
         // takes the pools in its own order rather than trusting this.
         usingTrialCredits: false,

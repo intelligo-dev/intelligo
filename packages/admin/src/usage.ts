@@ -70,6 +70,12 @@ export type UsageByModelRow = {
   requests: number;
   inputTokens: number;
   outputTokens: number;
+  /**
+   * Of `inputTokens`, those read from the provider's prompt cache: how
+   * well caching works for the model. Rows from before the count was
+   * kept add nothing to it.
+   */
+  cacheReadTokens: number;
   providerCost: Money;
 };
 
@@ -85,6 +91,7 @@ export async function getUsageByModel(
       requests: count(),
       inputTokens: sql<string>`coalesce(sum(${usageRecords.inputTokens}), 0)`,
       outputTokens: sql<string>`coalesce(sum(${usageRecords.outputTokens}), 0)`,
+      cacheReadTokens: sql<string>`coalesce(sum(${usageRecords.cacheReadTokens}), 0)`,
       micros: costSum,
     })
     .from(usageRecords)
@@ -104,6 +111,7 @@ export async function getUsageByModel(
     requests: Number(r.requests),
     inputTokens: Number(r.inputTokens),
     outputTokens: Number(r.outputTokens),
+    cacheReadTokens: Number(r.cacheReadTokens),
     providerCost: usd(r.micros),
   }));
 }
