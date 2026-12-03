@@ -17,6 +17,11 @@ export const CHAT_ERROR_CODES = [
   "BILLING_NOT_CONFIGURED",
   "MODEL_UNAVAILABLE",
   "SPEND_CAP_REACHED",
+  /**
+   * The product's own refusal (`ChatTurnRefusal`): `error` is its
+   * message and `reasonCode` its code.
+   */
+  "REFUSED",
 ] as const;
 
 export type ChatErrorCode = (typeof CHAT_ERROR_CODES)[number];

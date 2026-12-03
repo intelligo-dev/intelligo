@@ -25,6 +25,7 @@ import {
 import { MockLanguageModelV3, simulateReadableStream } from "ai/test";
 
 import { ELIDED_FILE_URL } from "./elide";
+import { ChatTurnRefusal } from "./errors";
 import { createChatHandler } from "./handler";
 import type { ChatServerConfig } from "./config";
 import { createStubLanguageModel } from "./testing";
@@ -590,6 +591,89 @@ describe("POST refusals", () => {
       reasonCode: "spend_cap_reached",
       retryAfterSeconds: seconds,
     });
+  });
+
+  it("answers a product's own refusal from prepareMessages with its words and code, not a 500", async () => {
+    const fake = fakeExecutions();
+    const refused = vi.fn();
+    const failed = vi.fn();
+    const { POST } = createChatHandler({
+      ...baseConfig(fake.executions),
+      prepareMessages: async () => {
+        throw new ChatTurnRefusal({
+          reasonCode: "profile_incomplete",
+          message: "Эхлээд профайлаа бөглөнө үү.",
+        });
+      },
+      onTurn: { refuse: refused, fail: failed },
+    });
+
+    const response = await POST(turn());
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({
+      error: "Эхлээд профайлаа бөглөнө үү.",
+      code: "REFUSED",
+      reasonCode: "profile_incomplete",
+    });
+    // A refusal the product chose is not a failure, and starts no run.
+    expect(refused).toHaveBeenCalledWith(
+      expect.objectContaining({
+        code: "REFUSED",
+        status: 422,
+        reasonCode: "profile_incomplete",
+      })
+    );
+    expect(failed).not.toHaveBeenCalled();
+    expect(fake.begin).not.toHaveBeenCalled();
+  });
+
+  it("answers one thrown from resolveAgent the same way, with the status it names", async () => {
+    const fake = fakeExecutions();
+    const { POST } = createChatHandler({
+      ...baseConfig(fake.executions),
+      resolveAgent: async () => {
+        throw new ChatTurnRefusal({
+          reasonCode: "agent_not_yours",
+          message: "That assistant is not available to you.",
+          status: 403,
+        });
+      },
+    });
+
+    const response = await POST(turn());
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      code: "REFUSED",
+      reasonCode: "agent_not_yours",
+    });
+  });
+
+  it("charges what prepareMessages spent before it refused", async () => {
+    const fake = fakeExecutions();
+    const { POST } = createChatHandler({
+      ...baseConfig(fake.executions),
+      prepareMessages: async (t) => {
+        t.addUsage({ inputTokens: 40, outputTokens: 8 });
+        throw new ChatTurnRefusal({
+          reasonCode: "off_topic",
+          message: "This assistant only answers questions about the course.",
+        });
+      },
+    });
+
+    const response = await POST(turn());
+
+    expect(response.status).toBe(422);
+    expect(fake.begin).toHaveBeenCalledWith(
+      expect.objectContaining({ alreadySpent: true })
+    );
+    expect(fake.complete).toHaveBeenCalledWith(
+      expect.objectContaining({
+        usage: expect.objectContaining({ inputTokens: 40, outputTokens: 8 }),
+      })
+    );
   });
 
   it("asks a turn that found its workspace busy to come back in a moment, not to pay", async () => {

@@ -93,8 +93,13 @@ import type {
   RateLimitDecision,
   ResolvedAgent,
 } from "./config";
-import { CHAT_ERROR_STATUS, DEFAULT_CHAT_MESSAGES, refuse } from "./errors";
-import type { ChatMessages } from "./errors";
+import {
+  CHAT_ERROR_STATUS,
+  DEFAULT_CHAT_MESSAGES,
+  isChatTurnRefusal,
+  refuse,
+} from "./errors";
+import type { ChatMessages, ChatTurnRefusal } from "./errors";
 import { pickGenerationOptions } from "./generation";
 import { hasElidedFile } from "./elide";
 import { trustedContinuation } from "./continuation";
@@ -442,17 +447,34 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     error: string,
     where: { actor: ChatActor | null; conversationId: string | null },
     extra: { reasonCode?: string; retryAfterSeconds?: number } = {},
-    headers: Record<string, string> = {}
+    headers: Record<string, string> = {},
+    status: number = CHAT_ERROR_STATUS[code]
   ): Response {
     void emit(() =>
       events.refuse?.({
         ...where,
         code,
-        status: CHAT_ERROR_STATUS[code],
+        status,
         ...(extra.reasonCode ? { reasonCode: extra.reasonCode } : {}),
       })
     );
-    return refuse(code, error, extra, headers);
+    return refuse(code, error, extra, headers, status);
+  }
+
+  /** The product's own refusal, in its words and under its code. */
+  function ownRefusal(
+    error: ChatTurnRefusal,
+    where: { actor: ChatActor | null; conversationId: string | null },
+    headers: Record<string, string>
+  ): Response {
+    return refusal(
+      "REFUSED",
+      error.message,
+      where,
+      { reasonCode: error.reasonCode },
+      headers,
+      error.status
+    );
   }
 
   async function resolveAgent(turn: ChatTurnContext): Promise<ResolvedAgent> {
@@ -812,6 +834,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     try {
       agent = await resolveAgent(context);
     } catch (error) {
+      if (isChatTurnRefusal(error)) return ownRefusal(error, where, cors);
       log.error("resolveAgent failed", {
         conversationId: body.id,
         error,
@@ -939,18 +962,6 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
       await emit(() => events.approval?.({ turn: context, ...answer }));
     }
 
-    let prepared: PreparedTurn;
-    try {
-      prepared = await prepare(turn, body.messages);
-    } catch (error) {
-      log.error("prepareMessages failed", {
-        conversationId: body.id,
-        error,
-      });
-      await emit(() => events.fail?.({ turn, error, phase: "unhandled" }));
-      return refusal("INTERNAL", t("internalError"), where, {}, cors);
-    }
-
     const metadata = {
       conversationId: body.id,
       agentId: agent.id,
@@ -1008,6 +1019,24 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         }
       }
     };
+
+    let prepared: PreparedTurn;
+    try {
+      prepared = await prepare(turn, body.messages);
+    } catch (error) {
+      if (isChatTurnRefusal(error)) {
+        // What it spent deciding (a classifier, a retrieval) is used
+        // whether or not the turn runs.
+        await settleSpentBeforeAdmission();
+        return ownRefusal(error, where, limitHeaders);
+      }
+      log.error("prepareMessages failed", {
+        conversationId: body.id,
+        error,
+      });
+      await emit(() => events.fail?.({ turn, error, phase: "unhandled" }));
+      return refusal("INTERNAL", t("internalError"), where, {}, cors);
+    }
 
     const looped = Boolean(agent.tools && Object.keys(agent.tools).length > 0);
     const promptTokens =

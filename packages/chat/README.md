@@ -121,6 +121,29 @@ already spent, so a refused turn still pays for its summary. An
 unregistered `model` throws `UnknownModelError` at the call rather than
 bill at another model's price.
 
+A turn the product itself will not run is refused by throwing
+`ChatTurnRefusal` from `resolveAgent` or `prepareMessages`:
+
+```ts
+import { ChatTurnRefusal } from "@intelligo-dev/chat";
+
+prepareMessages: async (turn, messages) => {
+  if (!(await profileComplete(turn.actor))) {
+    throw new ChatTurnRefusal({
+      reasonCode: "profile_incomplete",
+      message: t("chat.completeProfileFirst"),
+    });
+  }
+  return { messages };
+},
+```
+
+The transport answers 422 `REFUSED` (or the 400 or 403 the refusal names)
+with that message and `reasonCode`, fires `onTurn.refuse` and not
+`onTurn.fail`, and starts no run; tokens already reported with
+`turn.addUsage` are still charged. The message is shown as it is, so it is
+written in the reader's language. Any other throw is still a 500.
+
 `turn.state` is a `Map` that lives for one request and is shared by every
 seam that receives the turn — `resolveAgent`, `prepareMessages`, tools,
 `streamTurn`, `persist`, the `onTurn` events — so what one of them reads
