@@ -270,6 +270,10 @@ export function ChatThread({
   // A transient `data-chat-status` — "Searching…", "Writing…" — shown
   // as the shimmer under the reply until the next one or the finish.
   const [statusLabel, setStatusLabel] = useState<string | null>(null);
+  // The transport said the model was shown only the latest part of this
+  // thread (`data-chat-compaction`): the reader still sees all of it,
+  // and would otherwise not know the assistant does not.
+  const [windowed, setWindowed] = useState(false);
 
   const {
     messages,
@@ -305,6 +309,10 @@ export function ChatThread({
       }
       if (isChatDataPart(part, "chat-status")) {
         setStatusLabel(part.data.done ? null : part.data.label);
+        return;
+      }
+      if (isChatDataPart(part, "chat-compaction")) {
+        setWindowed(true);
         return;
       }
       if (isChatDataPart(part, "chat-artifact")) {
@@ -618,6 +626,14 @@ export function ChatThread({
           }
         />
       )}
+      {windowed && !isEmpty ? (
+        <p
+          role="status"
+          className="mx-auto w-full max-w-3xl px-4 pb-2 text-center text-xs text-muted-foreground"
+        >
+          {t("thread.windowed")}
+        </p>
+      ) : null}
       <CreditStatusBanner quotaState={activeQuotaState} block={block} />
       {error && !block ? (
         <ChatErrorStrip

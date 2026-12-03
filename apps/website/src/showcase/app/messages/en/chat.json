@@ -58,6 +58,9 @@
     "youSaid": "You said:",
     "savingArtifact": "Saving that as an artifact — check the Artifacts page in a moment."
   },
+  "thread": {
+    "windowed": "This conversation is long: the assistant now sees only its most recent messages."
+  },
   "error": {
     "generic": "Something went wrong. Please try again.",
     "retry": "Retry",

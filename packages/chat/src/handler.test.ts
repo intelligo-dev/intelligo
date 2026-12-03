@@ -593,6 +593,42 @@ describe("POST refusals", () => {
     });
   });
 
+  it("names the billed execution on the turn once it is admitted, and not before", async () => {
+    const fake = fakeExecutions();
+    const seen: Record<string, unknown> = {};
+    let early: { executionId?: string; requestId?: string } | undefined;
+    const { POST } = createChatHandler({
+      executions: fake.executions,
+      model: { defaultId: MODEL_ID },
+      resolveAgent: async (context) => {
+        // The object a tool's closure holds.
+        early = context;
+        seen.atResolve = context.executionId;
+        return { id: "a", systemPrompt: "" };
+      },
+      prepareMessages: async (t, messages) => {
+        seen.atPrepare = t.executionId;
+        return { messages };
+      },
+      streamTurn: (t) => {
+        seen.inStream = [t.executionId, t.requestId];
+        return {
+          stream: uiChunks([{ type: "finish" }]),
+          usage: Promise.resolve({ inputTokens: 1, outputTokens: 1 }),
+        };
+      },
+    });
+
+    await (await POST(turn())).text();
+
+    expect(seen).toEqual({
+      atResolve: undefined,
+      atPrepare: undefined,
+      inStream: ["e-1", "req-1"],
+    });
+    expect([early?.executionId, early?.requestId]).toEqual(["e-1", "req-1"]);
+  });
+
   it("answers a product's own refusal from prepareMessages with its words and code, not a 500", async () => {
     const fake = fakeExecutions();
     const refused = vi.fn();
@@ -945,6 +981,67 @@ describe("POST streaming", () => {
     await (await POST(post({ id: CONVERSATION_ID, messages }))).text();
     expect(seen[0]).toContain("last");
     expect(seen[0]).not.toContain("u0");
+  });
+
+  describe("a conversation longer than the model is shown", () => {
+    /** A stored conversation of three exchanges, and the client's copy of it. */
+    function longConversation(): UIMessage[] {
+      store.rows.set(CONVERSATION_ID, {
+        id: CONVERSATION_ID,
+        workspaceId: "ws-1",
+        userId: "u-1",
+        agentId: "assistant",
+        modelId: null,
+        title: null,
+      });
+      const messages: UIMessage[] = [];
+      for (let i = 0; i < 6; i++) {
+        const role = i % 2 === 0 ? "user" : "assistant";
+        const parts = [{ type: "text" as const, text: `${role} ${i}` }];
+        messages.push({ id: `m-${i}`, role, parts });
+        store.messages.push({
+          id: `m-${i}`,
+          conversationId: CONVERSATION_ID,
+          role,
+          parts: JSON.stringify(parts),
+          createdAt: new Date(i),
+        });
+      }
+      return [...messages, userMessage("last", "m-last")];
+    }
+    const send = async (extra: Partial<ChatServerConfig>) => {
+      const { POST } = createChatHandler(
+        baseConfig(fakeExecutions().executions, extra)
+      );
+      const messages = longConversation();
+      return (await POST(post({ id: CONVERSATION_ID, messages }))).text();
+    };
+    const NOTICE = '"type":"data-chat-compaction"';
+
+    it("says so in the stream when the default window left earlier messages out", async () => {
+      const text = await send({ windowing: { maxMessages: 2 } });
+
+      expect(text).toContain(NOTICE);
+      expect(text).toContain('"status":"completed"');
+    });
+
+    it("says nothing when the whole conversation fits", async () => {
+      expect(await send({ windowing: { maxMessages: 40 } })).not.toContain(
+        NOTICE
+      );
+    });
+
+    it("says nothing when the product decides what the model is shown", async () => {
+      expect(await send({ windowing: false })).not.toContain(NOTICE);
+      expect(
+        await send({
+          windowing: { maxMessages: 2 },
+          prepareMessages: async (_turn, messages) => ({
+            messages: messages.slice(-1),
+          }),
+        })
+      ).not.toContain(NOTICE);
+    });
   });
 
   it("charges what a disconnected client consumed, and never fails the run", async () => {

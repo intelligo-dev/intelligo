@@ -533,12 +533,24 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
   async function prepare(
     turn: ChatTurn,
     incoming: UIMessage[]
-  ): Promise<PreparedTurn> {
+  ): Promise<PreparedTurn & { leftOut?: boolean }> {
     if (config.prepareMessages) return config.prepareMessages(turn, incoming);
+    const windowing = defaultWindow();
+    if (!windowing) return { messages: incoming };
+    const { windowed, pruned } = applyConversationWindow(incoming, windowing);
+    return { messages: windowed, leftOut: pruned.length > 0 };
+  }
+
+  /**
+   * The window the transport applies by itself, or null when what the
+   * model is shown is the product's decision (`prepareMessages`,
+   * `windowing: false`).
+   */
+  function defaultWindow() {
+    if (config.prepareMessages) return null;
     const windowing =
       config.windowing === undefined ? DEFAULT_WINDOW : config.windowing;
-    if (windowing === false) return { messages: incoming };
-    return { messages: applyConversationWindow(incoming, windowing).windowed };
+    return windowing === false ? null : windowing;
   }
 
   /**
@@ -784,6 +796,8 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     // The writer exists only while the stream is open; a tool that
     // writes outside that window is dropped rather than crashed.
     let writerSlot: UIMessageStreamWriter<ChatUIMessage> | null = null;
+    /** The default window kept earlier messages from the model this turn. */
+    let leftOut = false;
     let inFlight: ReturnType<typeof inFlightTracker> | null = null;
     // Tokens tools spent on their own model calls, settled with the run's.
     let nestedUsage: TokenUsage | null = null;
@@ -933,6 +947,11 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         body.messages = body.messages.slice(-1);
       } else {
         try {
+          // Earlier than the window reaches are not read at all.
+          const reach = defaultWindow()?.maxMessages;
+          if (reach !== undefined && body.messages.length - 1 > reach) {
+            leftOut = true;
+          }
           body.messages = await asStoredHistory(actor, body);
         } catch (error) {
           log.error("Failed to read the stored history", {
@@ -1022,7 +1041,9 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
 
     let prepared: PreparedTurn;
     try {
-      prepared = await prepare(turn, body.messages);
+      const { leftOut: pruned, ...rest } = await prepare(turn, body.messages);
+      prepared = rest;
+      if (pruned) leftOut = true;
     } catch (error) {
       if (isChatTurnRefusal(error)) {
         // What it spent deciding (a classifier, a retrieval) is used
@@ -1153,6 +1174,13 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         { ...(run.code ? { reasonCode: run.code } : {}) },
         limitHeaders
       );
+    }
+
+    // Admitted: the turn can name what it is billed as. On both objects,
+    // since a tool's closure holds the context `resolveAgent` was given.
+    for (const holder of [context, turn]) {
+      holder.executionId = run.id;
+      holder.requestId = run.requestId;
     }
 
     // The row is created once the turn is admitted: a first turn refused
@@ -1597,6 +1625,16 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
       originalMessages: prepared.messages as ChatUIMessage[],
       execute: async ({ writer }) => {
         writerSlot = writer;
+        // The reader's thread holds more than the model is shown: said
+        // once a turn, for the page to tell them. Transient: it is a
+        // fact about this turn, not part of the reply.
+        if (leftOut) {
+          writer.write({
+            type: "data-chat-compaction",
+            data: { status: "completed" },
+            transient: true,
+          });
+        }
         const modelMessages = await resolveStoredFiles(
           actor,
           prepared.messages

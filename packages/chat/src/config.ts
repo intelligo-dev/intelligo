@@ -100,6 +100,15 @@ export interface ChatTurnContext extends ChatActor {
    * Usage added after the turn settles is not charged.
    */
   addUsage: (usage: TokenUsage, options?: ChatUsageOptions) => void;
+  /**
+   * The execution this turn is billed as, and the request id it shares
+   * with its reservation and its usage record. Set once the turn is
+   * admitted: undefined in `resolveAgent` and `prepareMessages`, set in
+   * tools, `streamTurn`, `persist` and the events that follow. What a
+   * trace or a product's own record carries to be joined to the charge.
+   */
+  executionId?: string;
+  requestId?: string;
 }
 
 /** Where `turn.addUsage` bills the tokens it is handed. */

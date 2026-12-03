@@ -144,6 +144,16 @@ with that message and `reasonCode`, fires `onTurn.refuse` and not
 `turn.addUsage` are still charged. The message is shown as it is, so it is
 written in the reader's language. Any other throw is still a 500.
 
+Once a turn is admitted, `turn.executionId` and `turn.requestId` name the
+execution it is billed as: what a trace span or a product's own record
+carries to be joined to the charge. Both are undefined in `resolveAgent` and
+`prepareMessages`, which run before admission.
+
+When the default window leaves earlier messages out of what the model is
+shown, the stream carries a transient `data-chat-compaction` part; the
+registry's chat page tells the reader. A product that windows for itself
+(`prepareMessages`, `windowing: false`) writes its own with `turn.write`.
+
 `turn.state` is a `Map` that lives for one request and is shared by every
 seam that receives the turn — `resolveAgent`, `prepareMessages`, tools,
 `streamTurn`, `persist`, the `onTurn` events — so what one of them reads
