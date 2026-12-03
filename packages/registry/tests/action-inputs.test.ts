@@ -32,6 +32,7 @@ vi.mock("@intelligo-dev/auth", () => ({
     membership: { role: "owner" },
   }),
   isOnboardingServiceError: () => false,
+  isAuthGuardError: () => false,
 }));
 vi.mock("@intelligo-dev/chat", () => ({
   recordChatFeedback: mocks.recordChatFeedback,

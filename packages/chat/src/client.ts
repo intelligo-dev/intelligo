@@ -43,6 +43,12 @@ export type ChatErrorBody = {
    * (a daily one); a total cap does not.
    */
   retryAfterSeconds?: number;
+  /**
+   * The id this HTTP request was logged under: the `x-request-id` it
+   * arrived with, or one the transport made. What a reader quotes to
+   * support. Not the run's request id: a refused turn has no run.
+   */
+  requestId?: string;
 };
 
 /**
@@ -140,6 +146,9 @@ export function parseChatError(error: unknown): ChatErrorBody | null {
         : {}),
       ...(typeof parsed.retryAfterSeconds === "number"
         ? { retryAfterSeconds: parsed.retryAfterSeconds }
+        : {}),
+      ...(typeof parsed.requestId === "string"
+        ? { requestId: parsed.requestId }
         : {}),
     };
   } catch {

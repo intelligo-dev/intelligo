@@ -3,7 +3,7 @@
   "frameworkVersion": "1.3.0-next.2",
   "features": {
     "app-scaffold": {
-      "templateVersion": "1.31.0",
+      "templateVersion": "1.32.0",
       "files": [
         {
           "path": "package.json",
@@ -19,7 +19,7 @@
         },
         {
           "path": ".env.example",
-          "hash": "797e3e7397aa019292a544e35164c9a62cc2bd76439bacbd57eb636455a2b77d"
+          "hash": "a742c23d0f9f10832de6762dd1f6d43255a9d8bb89f94244f2180e04785f2932"
         },
         {
           "path": "lib/intelligo.ts",
@@ -190,7 +190,7 @@
       "components/team/pending-invitations.tsx": "ed5e304aa212d57e3b1809ac69f3f7e5ff14cca73cd6c1bed54d7b89862e7dbf",
       "components/team/role-badge.tsx": "2cdc011412495802383c20a941b5052688e76ea5a69f894304a2198c2e0e113f",
       "components/team/leave-workspace.tsx": "e29a177c05d859115d7fb07bfb01ea8e29281b17b530cd2ca8b239b566d42cdd",
-      "actions/team.ts": "1e46c152179c7e8f82289cc73a37f8ba304ba28b91499a912148982f0eaaa9f6",
+      "actions/team.ts": "70fe3103a5fcd88d554c075a8f54ddd8fc7adcaf93d878666df4a57de1028ecf",
       "lib/team.ts": "30c02d12d06fbeeea006c0bf1eab6a9ac2bfa5cf4ae9cb13d2b12f829a563b8c",
       "app/[locale]/(app)/settings/team/error.tsx": "b6799bfb213b14cfa22109524a2863d1f1e4fbd9a2d021f617d8bad92da4d7cd",
       "components/ui/animated-list.tsx": "fd2da0342f68ce319c06d1e20755e305367211f8382a7cb2f624e9ade097ecdb",
@@ -211,7 +211,7 @@
       "components/ui/status-badge.tsx": "6775582ee71e1162c6294f1032a16309377363704c97f89ec3d85523e9472fa6",
       "app/[locale]/(app)/usage/page.tsx": "f33760c930368b82378b4603a588f03559f187d23722fa67719154fd4e6eb522",
       "app/[locale]/(app)/usage/loading.tsx": "987c280d17694f9ec16819af470938e1a7cb0c921603b5eba06b3eeef607109e",
-      "actions/usage.ts": "74508ebbdf2d88de208f304b2dd2acef7ee8e902eef8a4e8dc0e1edf5fa75ace",
+      "actions/usage.ts": "fffca93418e00080c58bfb9db2f1009011b8690534d8e8c912b7fb55bcd613a9",
       "components/usage/usage-summary-cards.tsx": "c3dded5fa209a6ca137d40aa645ea942bea1a4207d375213c6ed3d8a9512e743",
       "components/usage/usage-chart.tsx": "ff1d6bd7a234d443a66a3421fb574c766617c81d05838c05ba9e72718fe26cf0",
       "components/usage/usage-records-table.tsx": "c2e66c16bfd8f1a3dedc19089e48a06fa0a6041bf3e797c0175fcade8d64414d",
@@ -222,7 +222,7 @@
       "app/[locale]/accept-invitation/[id]/loading.tsx": "1323db1cc12f803c9c27d7aec6862156c613ea724ea930f8e5b15ae5ef39c779",
       "app/[locale]/accept-invitation/[id]/error.tsx": "2f455a720cc110432a0e11f6a18db5f3094f55f0e5cb3c5017479d6b84c844af",
       "components/invitation/invitation-actions.tsx": "92766c4b6404587354e707d02c89e18cfcfadbac5d38771cd8ede17a9cd243bb",
-      "actions/invitation.ts": "f344797d5652eb32c26befcc7799ffc35be2b7fc0e8f229c5990ea8ae6eaae0c",
+      "actions/invitation.ts": "01a6cdb4e61b7aa3031cae28b747c5463c8f43ce37482037eb3e00127edc8acf",
       "components/ui/dropdown-menu.tsx": "2093a73123cfbdf9bd65e6f17a0bbcd761962c1bfefc77b7071728f90ab2d438",
       "components/ui/popover.tsx": "b1720dbd03883d23815bac75134644e0c361f2877da6596d910a446b4247e650",
       "components/ui/tooltip.tsx": "484b94bf7e6e4aa2ef7fb6b17fd10a0b3263aac2d68624c58d69ee689f204c8f",
@@ -245,7 +245,7 @@
       "app/[locale]/(app)/settings/workspace/page.tsx": "49ceaaf112a66e37fa05a0deeaa43bf02368d2b6d2f3bd67d9c63d6389fde7b9",
       "app/[locale]/(app)/settings/workspace/loading.tsx": "ee577327f6e9bc62038bc8628ce2088a6b0ae66ea35353ffbb344f7cbf3c60fb",
       "components/workspace/workspace-settings-form.tsx": "5afd0ff6c15512bc25c9fbe6853c1374aa57ef2a42a9b77d7dd975aa72c71c41",
-      "actions/workspace.ts": "f73d6d70d62373f5dcac7eca0d5358d55775822e18df8a3fa18907effae4124a",
+      "actions/workspace.ts": "be33c7fe5549415b76cb7f9fd28cc4bd10e08ea87e78b5d93bd1ad36b15d29a9",
       "lib/workspace.ts": "40a201fdeed8e68c8e624fbfed2b7dd9e55a6798d2b487f4d10a5c4a01d73654",
       "app/[locale]/(app)/settings/workspace/error.tsx": "ef783e42d0d3e8e650984b9982570a1601a02345eb2b0e9e86b50b771b1fa861",
       "components/ui/spinner.tsx": "d7b69424289bb620d4c5a6d1d6c8c41c2bd76ab12ef59122287c79a525514c51",
@@ -303,14 +303,14 @@
       "app/[locale]/(app)/settings/profile/page.tsx": "67261ee58f600012703353f4b42f82051ca92d673ba896b374a0e3261ab069e7",
       "app/[locale]/(app)/settings/profile/loading.tsx": "1018257ce41f28c9e84402b2e3d52410c7c2e5c11fe396788aacc09817f80638",
       "components/profile/profile-settings-form.tsx": "12ae30241623c621f4f5e50bcbdda9ef1688e06661ca17698d21fa0dcc3c50b7",
-      "actions/profile.ts": "d77c8a008747fdfebd7974867ea7c3eb37d0234f5e3ae709731b48f49c7e5b16",
+      "actions/profile.ts": "9c7f4fdbd5ce9ceeb1605aab5204e6a01906397a2e99af29289507794f62c2d6",
       "lib/profile.ts": "5364de07e9466c0f290d4a21626273f83dfa8535055b7b35dd205cfcdf34aa0f",
       "app/[locale]/(app)/settings/profile/error.tsx": "451cba86a46145c9be6ddac0a995298dfca60ac0f738b159895263b5dd290f01",
       "app/[locale]/onboarding/layout.tsx": "605406703abb75664798f29585238e3559fc0650723dc62688558a3dc5aba6f4",
       "app/[locale]/onboarding/page.tsx": "6f823e47a812ed5581600e09a8818e6ef01598370dee8da3c872ca51b163d6cd",
       "components/onboarding/onboarding-wizard.tsx": "f34c2dbf8b8490bf620cc96ddea78e2a4f9275c71a4f7f8d6f4c8263d5af18c1",
       "components/onboarding/onboarding-step.tsx": "cdd5ec83f789d96d6e19d4c66d1053b1a56f8f7907a9cd977ebdfd00a6fb91ad",
-      "actions/onboarding.ts": "987856680efd0e795bbd3e395418b630110c40aa167c1c43bf26a3328e153df0",
+      "actions/onboarding.ts": "d16484034d5ed387368dbb0cf79a2538a997601d3cb96ad16d4241fa9607bd63",
       "lib/onboarding.ts": "2e32b2f8f61c8c06748e457f555b4d738f1a4ba1703b9590f191620c6720ae82",
       "app/[locale]/onboarding/error.tsx": "bbca8494d274e03b649218b29baa48e1fc3abcee0e13ec9178ad467c7dc21646",
       "lib/onboarding-profile.ts": "fc1e87f0639a6a3baa0efb25b70418c7528fa361441c5bed8d7b4c42d60af5e8",

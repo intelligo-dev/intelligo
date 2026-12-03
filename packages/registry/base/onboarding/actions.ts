@@ -13,7 +13,10 @@ import { createLogger } from "@intelligo-dev/core/logger";
 
 const log = createLogger("onboarding");
 
-import { isOnboardingServiceError } from "@intelligo-dev/auth";
+import {
+  isAuthGuardError,
+  isOnboardingServiceError,
+} from "@intelligo-dev/auth";
 import type { ActionResult } from "@intelligo-dev/next";
 
 import { profile } from "@/lib/onboarding-profile";
@@ -33,7 +36,10 @@ async function friendlyError(error: unknown): Promise<string> {
     return t("errors.unexpected");
   }
   // `Error#message` can carry internals (SQL, hostnames) to the UI.
-  log.error("An onboarding action failed", { error });
+  // A caller the guard refused is not a fault.
+  if (!isAuthGuardError(error)) {
+    log.error("An onboarding action failed", { error });
+  }
   const t = await getTranslations("onboarding");
   return t("errors.generic");
 }

@@ -14,6 +14,7 @@ import { getTranslations } from "next-intl/server";
 import { createLogger } from "@intelligo-dev/core/logger";
 
 import {
+  isAuthGuardError,
   isWorkspaceServiceError,
   updateWorkspaceSchema,
   type UpdateWorkspaceInput,
@@ -47,8 +48,11 @@ function friendlyError(error: unknown, t: Translator): string {
   if (isWorkspaceServiceError(error)) {
     return friendlyMessage(t)[error.code] ?? t("errors.somethingWentWrong");
   }
-  // Not one of the service's own refusals: a bug, or something down.
-  log.error("A workspace action failed", { error });
+  // Not one of the service's own refusals, nor the guard's: a bug, or
+  // something down.
+  if (!isAuthGuardError(error)) {
+    log.error("A workspace action failed", { error });
+  }
   return t("errors.somethingWentWrong");
 }
 

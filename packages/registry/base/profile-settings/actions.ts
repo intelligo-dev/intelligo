@@ -16,6 +16,7 @@ import { createLogger } from "@intelligo-dev/core/logger";
 const log = createLogger("profile-settings");
 
 import {
+  isAuthGuardError,
   isProfileServiceError,
   updateProfileSchema,
   type UpdateProfileInput,
@@ -54,7 +55,10 @@ function friendlyError(error: unknown, t: Translator): string {
     return friendlyMessage(t, workspaces)[error.code] ?? error.message;
   }
   // `Error#message` can carry internals (SQL, hostnames) to the UI.
-  log.error("A profile action failed", { error });
+  // A caller the guard refused is not a fault.
+  if (!isAuthGuardError(error)) {
+    log.error("A profile action failed", { error });
+  }
   return t("errors.somethingWentWrong");
 }
 

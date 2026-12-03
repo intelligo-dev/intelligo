@@ -31,8 +31,11 @@ import { drizzle as drizzlePostgres } from "drizzle-orm/node-postgres";
 import { Pool as NeonPool, neonConfig } from "@neondatabase/serverless";
 import pkg from "pg";
 const { Pool } = pkg;
+import { createLogger } from "../logger";
 import { createRegistryRef } from "../registry";
 import * as schema from "./schema";
+
+const log = createLogger("db");
 
 export type DbDriver = "pg" | "neon-serverless";
 
@@ -70,7 +73,9 @@ export function poolOptions(
 }
 
 function onPoolError(error: Error) {
-  console.error(`[db] idle connection error: ${error.message}`);
+  // Through the logger: a driver's error can quote the connection
+  // string, and the logger takes credentials out of an error's text.
+  log.error("An idle database connection failed", { error });
 }
 
 /**

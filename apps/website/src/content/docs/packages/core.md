@@ -46,6 +46,31 @@ WebSocket driver and anything else takes node-postgres, unless
 filters on `workspaceId`; `workspaceEq` and `withWorkspaceFilter` make that the
 short way to write one.
 
+The logger writes one JSON line per call. Credential fields are always
+replaced, and anything shaped like a secret is taken out of an error's text;
+in production emails and ids are shortened (`LOG_FULL_IDS=1` keeps the ids of
+runs, requests, jobs and conversations whole, so a line can be looked up
+against its row). Work wrapped in `withLogContext` carries its fields on
+every line, and `setLogSink` hands each written line to a function of yours:
+
+```ts
+import {
+  requestIdFrom,
+  setLogSink,
+  withLogContext,
+} from "@intelligo-dev/core/logger";
+
+// Once, from the composition root: an error tracker's breadcrumbs, a
+// log service's client. The record is already redacted.
+setLogSink((record) => tracker.addBreadcrumb(record));
+
+// Around a unit of work. The chat route and the guards of
+// `@intelligo-dev/next/route` do this for a request already.
+await withLogContext({ requestId: requestIdFrom(request.headers) }, () =>
+  handle(request)
+);
+```
+
 The leaves import nothing, so a client bundle, an edge runtime or another
 package can reach them without pulling in the database:
 

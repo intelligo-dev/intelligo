@@ -92,6 +92,29 @@ registry item's actions:
 import type { ActionResult } from "@intelligo-dev/next";
 ```
 
+`actionFailure(scope, error, message)` ends an action's `catch` for an error
+it has no copy of its own for. It logs the error itself under `scope` (stack
+and cause; the logger takes credentials out of the text) and returns
+`message` as the failure, so the error's own text never reaches the form. A
+caller the auth guard refused is not logged:
+
+```ts
+import { actionFailure } from "@intelligo-dev/next";
+
+try {
+  await orders.cancel(id);
+  return { success: true, data: undefined };
+} catch (error) {
+  if (isOrderError(error)) return { success: false, error: t(error.code) };
+  return actionFailure("orders", error, t("errors.generic"));
+}
+```
+
+Every route under `withAuth`, `withWorkspace`, `withRole` or `withCronSecret`
+runs under its request's id — the `x-request-id` it arrived with, or a new
+one — so each line the handler and the code below it log carries
+`requestId`.
+
 The subpaths are separate so that binding the request context does not load
 the configured Better-Auth server instance.
 

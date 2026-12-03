@@ -395,7 +395,11 @@ export async function getUsagePeriodSummary(
       filter
     );
     return { success: true, data };
-  } catch {
+  } catch (error) {
+    // A caller the guard refused is not a fault.
+    if (!isAuthGuardError(error)) {
+      log.error("Could not load the usage summary", { error });
+    }
     return {
       success: false,
       error: t("errors.loadSummary"),

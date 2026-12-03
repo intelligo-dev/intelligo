@@ -15,6 +15,7 @@ import { createLogger } from "@intelligo-dev/core/logger";
 
 import {
   inviteMemberSchema,
+  isAuthGuardError,
   isTeamServiceError,
   updateRoleSchema,
   type InviteMemberInput,
@@ -61,8 +62,11 @@ function friendlyError(error: unknown, t: Translator): string {
       t("errors.somethingWentWrong")
     );
   }
-  // Not one of the service's own refusals: a bug, or something down.
-  log.error("A team action failed", { error });
+  // Not one of the service's own refusals, nor the guard's: a bug, or
+  // something down.
+  if (!isAuthGuardError(error)) {
+    log.error("A team action failed", { error });
+  }
   return t("errors.somethingWentWrong");
 }
 

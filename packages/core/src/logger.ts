@@ -13,6 +13,8 @@
 
 import pino from "pino";
 
+import { createRegistryRef } from "./registry";
+
 const isProduction = process.env.NODE_ENV === "production";
 
 /**
@@ -156,8 +158,28 @@ function redactValue(key: string, value: unknown, depth: number): unknown {
   // real values.
   if (!isProduction || typeof value !== "string") return value;
   if (key.toLowerCase().includes("email")) return redactEmail(value);
-  if (isIdKey(key)) return redactId(value);
+  if (isIdKey(key)) {
+    return keepsFullIds() && isResourceIdKey(key) ? value : redactId(value);
+  }
   return value;
+}
+
+/**
+ * The id of a run, a request, a job or a conversation: opaque, naming a
+ * row and no person.
+ */
+function isResourceIdKey(key: string): boolean {
+  return /^(execution|request|job|conversation)(Id|_id)$/.test(key);
+}
+
+/**
+ * `LOG_FULL_IDS=1` writes those ids whole in production, so a log line
+ * can be looked up against its row. Ids of people and workspaces stay
+ * shortened either way.
+ */
+function keepsFullIds(): boolean {
+  const asked = process.env.LOG_FULL_IDS?.trim().toLowerCase();
+  return asked === "1" || asked === "true";
 }
 
 function redactObject(
@@ -199,43 +221,172 @@ const baseLogger = pino({
   timestamp: isProduction ? pino.stdTimeFunctions.isoTime : false,
 });
 
+/**
+ * What every line written inside a `withLogContext` call carries: the
+ * request it belongs to, and whatever else names the work.
+ */
+export type LogContext = {
+  requestId?: string;
+  workspaceId?: string;
+  executionId?: string;
+  [key: string]: unknown;
+};
+
+type LogScope = {
+  run<T>(context: LogContext, fn: () => T): T;
+  getStore(): LogContext | undefined;
+};
+
+/**
+ * In the cross-instance registry, like the request headers' scope: a
+ * bundler that loads this module twice must not give the route one
+ * context and the code it calls another.
+ */
+const logScope = createRegistryRef<LogScope | undefined>(
+  "core/log-scope",
+  undefined
+);
+const pendingLogScope = createRegistryRef<Promise<LogScope> | undefined>(
+  "core/log-scope-pending",
+  undefined
+);
+
+async function createLogScope(): Promise<LogScope> {
+  const Storage =
+    (globalThis as { AsyncLocalStorage?: new () => LogScope })
+      .AsyncLocalStorage ??
+    (await import("node:async_hooks")).AsyncLocalStorage;
+  const created = new Storage() as LogScope;
+  logScope.set(created);
+  return created;
+}
+
+function resolveLogScope(): Promise<LogScope> {
+  const existing = logScope.get();
+  if (existing) return Promise.resolve(existing);
+  let pending = pendingLogScope.get();
+  if (!pending) {
+    pending = createLogScope().finally(() => {
+      pendingLogScope.set(undefined);
+    });
+    pendingLogScope.set(pending);
+  }
+  return pending;
+}
+
+/**
+ * Runs `fn` with `context` on every line it and the work it starts
+ * write, so the lines of one request can be read together:
+ *
+ *     await withLogContext({ requestId }, () => handle(request));
+ *
+ * A nested call adds to the context around it; a line's own data wins
+ * over both. The fields are redacted like any others. A concurrent
+ * request keeps its own context.
+ */
+export async function withLogContext<T>(
+  context: LogContext,
+  fn: () => Promise<T> | T
+): Promise<T> {
+  const scope = await resolveLogScope();
+  const merged = { ...scope.getStore(), ...context };
+  return await scope.run(merged, async () => await fn());
+}
+
+/** What an inbound `x-request-id` may hold: an id, not a log line. */
+const REQUEST_ID = /^[A-Za-z0-9._:-]{1,128}$/;
+
+/**
+ * The id a request is logged under: the `x-request-id` a proxy or the
+ * client already gave it, so one id follows the request across both,
+ * or a new one. A value that is not shaped like an id is replaced, not
+ * trusted into the log.
+ */
+export function requestIdFrom(headers: Headers): string {
+  const sent = headers.get("x-request-id");
+  if (sent && REQUEST_ID.test(sent)) return sent;
+  return globalThis.crypto.randomUUID();
+}
+
+/** The context of the work this call is part of, or none. */
+export function currentLogContext(): LogContext | undefined {
+  return logScope.get()?.getStore();
+}
+
+/**
+ * A line as it was written: its level, the logger's name, the message,
+ * then the context and the data, already redacted.
+ */
+export type LogRecord = {
+  level: LogLevel;
+  module: string;
+  msg: string;
+  [key: string]: unknown;
+};
+
+export type LogLevel = "error" | "warn" | "info" | "debug";
+
+export type LogSink = (record: LogRecord) => void;
+
+const logSink = createRegistryRef<LogSink | null>("core/log-sink", null);
+
+/**
+ * Sends every line the framework writes to `sink` as well as to stdout:
+ * an error tracker's breadcrumbs, a log service's client, a test's
+ * array. Bind it once, from the composition root. The record is what
+ * was written, redacted the same way; a line below the log level never
+ * reaches it, and a sink that throws is ignored. `null` unbinds it.
+ */
+export function setLogSink(sink: LogSink | null): void {
+  logSink.set(sink);
+}
+
 class Logger {
   private pino: pino.Logger;
+  private readonly context: string;
 
   constructor(context: string) {
+    this.context = context;
     this.pino = baseLogger.child({ module: context });
   }
 
-  info(message: string, data?: Record<string, unknown>) {
-    if (data) {
-      this.pino.info(redactData(data), message);
+  private write(
+    level: LogLevel,
+    message: string,
+    data?: Record<string, unknown>
+  ) {
+    if (!this.pino.isLevelEnabled(level)) return;
+    const scoped = currentLogContext();
+    const fields =
+      scoped || data ? redactData({ ...scoped, ...data }) : undefined;
+    if (fields) {
+      this.pino[level](fields, message);
     } else {
-      this.pino.info(message);
+      this.pino[level](message);
     }
+    const sink = logSink.get();
+    if (!sink) return;
+    try {
+      sink({ ...fields, level, module: this.context, msg: message });
+    } catch {
+      // A sink is an observer: its failure is not the caller's.
+    }
+  }
+
+  info(message: string, data?: Record<string, unknown>) {
+    this.write("info", message, data);
   }
 
   warn(message: string, data?: Record<string, unknown>) {
-    if (data) {
-      this.pino.warn(redactData(data), message);
-    } else {
-      this.pino.warn(message);
-    }
+    this.write("warn", message, data);
   }
 
   error(message: string, data?: Record<string, unknown>) {
-    if (data) {
-      this.pino.error(redactData(data), message);
-    } else {
-      this.pino.error(message);
-    }
+    this.write("error", message, data);
   }
 
   debug(message: string, data?: Record<string, unknown>) {
-    if (data) {
-      this.pino.debug(redactData(data), message);
-    } else {
-      this.pino.debug(message);
-    }
+    this.write("debug", message, data);
   }
 }
 

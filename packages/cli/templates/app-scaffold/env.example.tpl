@@ -128,6 +128,11 @@ INTELLIGO_BILLING_PRODUCT=__APP_SLUG__
 # Defaults to info in production and debug elsewhere.
 # LOG_LEVEL=
 
+# In production the log shortens every id. Set to 1 to write the ids of
+# runs, requests, jobs and conversations whole, so a line can be looked
+# up against its row. Ids of people and workspaces stay shortened.
+# LOG_FULL_IDS=
+
 # Comma-separated emails allowed to reach the Intelligo admin console.
 # Closed by default: with no value, nobody is a platform admin.
 # PLATFORM_ADMIN_EMAILS=

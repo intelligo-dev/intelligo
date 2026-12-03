@@ -29,6 +29,7 @@ import {
   type AuthGuardErrorCode,
   type WorkspaceRole,
 } from "@intelligo-dev/auth";
+import { requestIdFrom, withLogContext } from "@intelligo-dev/core/logger";
 
 /** What `requireAuth()` resolves: the session and its user. */
 export type AuthContext = Awaited<ReturnType<typeof requireAuth>>;
@@ -67,16 +68,29 @@ function guarded<Guarded, Context>(
   guard: () => Promise<Guarded>,
   handler: GuardedHandler<Guarded, Context>
 ): RouteHandler<Context> {
-  return async (request, context) => {
-    let resolved: Guarded;
-    try {
-      resolved = await guard();
-    } catch (error) {
-      if (isAuthGuardError(error)) return authErrorResponse(error.code);
-      throw error;
-    }
-    return handler(request, resolved, context);
-  };
+  return (request, context) =>
+    underRequestId(request, async () => {
+      let resolved: Guarded;
+      try {
+        resolved = await guard();
+      } catch (error) {
+        if (isAuthGuardError(error)) return authErrorResponse(error.code);
+        throw error;
+      }
+      return handler(request, resolved, context);
+    });
+}
+
+/**
+ * Runs a route under its request's id, the `x-request-id` it arrived
+ * with or a new one, so every line the handler and the code below it
+ * log carries it.
+ */
+function underRequestId(
+  request: Request,
+  run: () => Response | Promise<Response>
+): Promise<Response> {
+  return withLogContext({ requestId: requestIdFrom(request.headers) }, run);
 }
 
 /** Runs `handler` for a signed-in caller; 401 otherwise. */
@@ -135,7 +149,7 @@ export function withCronSecret<Context = unknown>(
     if (!bearerMatches(request.headers.get("authorization"), secret)) {
       return new Response("Unauthorized", { status: 401 });
     }
-    return handler(request, context);
+    return underRequestId(request, () => handler(request, context));
   };
 }
 

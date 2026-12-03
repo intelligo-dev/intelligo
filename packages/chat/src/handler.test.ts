@@ -9,6 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UIMessage } from "ai";
 
+import { currentLogContext } from "@intelligo-dev/core/logger";
 import {
   clearBackgroundTaskRunner,
   setBackgroundTaskRunner,
@@ -52,7 +53,8 @@ vi.mock("@intelligo-dev/billing", () => ({
   hasFeature: mocks.hasFeature,
   estimateQuota: mocks.estimateQuota,
 }));
-vi.mock("@intelligo-dev/core/logger", () => ({
+vi.mock("@intelligo-dev/core/logger", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@intelligo-dev/core/logger")>()),
   createLogger: () => ({
     debug: vi.fn(),
     info: vi.fn(),
@@ -327,7 +329,38 @@ describe("POST refusals", () => {
     expect(await response.json()).toEqual({
       error: "Invalid request body.",
       code: "BAD_REQUEST",
+      requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
     });
+  });
+
+  it("names the request in a refusal, as the log context of its work does", async () => {
+    mocks.requireWorkspace.mockRejectedValue(new Error("No active workspace"));
+    const refused: unknown[] = [];
+    const { POST } = createChatHandler(
+      baseConfig(fakeExecutions().executions, {
+        onTurn: {
+          refuse: () => {
+            refused.push(currentLogContext()?.requestId);
+          },
+        },
+      })
+    );
+
+    const response = await POST(
+      post(
+        { id: CONVERSATION_ID, messages: [userMessage("hi")] },
+        {
+          headers: {
+            "content-type": "application/json",
+            "x-request-id": "edge-7",
+          },
+        }
+      )
+    );
+
+    expect((await response.json()).requestId).toBe("edge-7");
+    expect(refused).toEqual(["edge-7"]);
+    expect(currentLogContext()).toBeUndefined();
   });
 
   it("answers 400 with the limit when the message is too long", async () => {
@@ -467,6 +500,7 @@ describe("POST refusals", () => {
       error: "Usage quota exceeded. Upgrade your plan or purchase credits.",
       code: "QUOTA_EXCEEDED",
       reasonCode: "insufficient_credits",
+      requestId: expect.any(String),
     });
     await vi.waitFor(() =>
       expect(refuse).toHaveBeenCalledWith(
@@ -553,6 +587,7 @@ describe("POST refusals", () => {
       error: "Chat is temporarily unavailable. Please try again later.",
       code: "MODEL_UNAVAILABLE",
       reasonCode: "unknown_model",
+      requestId: expect.any(String),
     });
     expect(mocks.logError).toHaveBeenCalledWith(
       "Model has no registered price",
@@ -590,6 +625,7 @@ describe("POST refusals", () => {
       code: "SPEND_CAP_REACHED",
       reasonCode: "spend_cap_reached",
       retryAfterSeconds: seconds,
+      requestId: expect.any(String),
     });
   });
 
@@ -651,6 +687,7 @@ describe("POST refusals", () => {
       error: "Эхлээд профайлаа бөглөнө үү.",
       code: "REFUSED",
       reasonCode: "profile_incomplete",
+      requestId: expect.any(String),
     });
     // A refusal the product chose is not a failure, and starts no run.
     expect(refused).toHaveBeenCalledWith(
@@ -729,6 +766,7 @@ describe("POST refusals", () => {
       code: "RATE_LIMITED",
       reasonCode: "workspace_busy",
       retryAfterSeconds: 1,
+      requestId: expect.any(String),
     });
   });
 

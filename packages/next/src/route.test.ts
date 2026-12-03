@@ -25,6 +25,8 @@ vi.mock("@intelligo-dev/auth", () => ({
   isAuthGuardError: (error: unknown) => error instanceof mocks.AuthGuardError,
 }));
 
+import { currentLogContext } from "@intelligo-dev/core/logger";
+
 import {
   executionRefusalResponse,
   withAuth,
@@ -86,6 +88,52 @@ describe("withAuth", () => {
         throw inner;
       })(request, undefined)
     ).rejects.toBe(inner);
+  });
+});
+
+describe("the request's id in the log", () => {
+  const SECRET = "s".repeat(32);
+
+  it("is on every line a guarded handler writes, taken from x-request-id", async () => {
+    mocks.requireAuth.mockResolvedValue(session);
+    let seen: unknown;
+    const handler = withAuth(async () => {
+      seen = currentLogContext()?.requestId;
+      return new Response("ok");
+    });
+
+    await handler(
+      new Request("https://app.test/api/thing", {
+        headers: { "x-request-id": "edge-42" },
+      }),
+      {}
+    );
+
+    expect(seen).toBe("edge-42");
+    expect(currentLogContext()).toBeUndefined();
+  });
+
+  it("is made up when the request brings none, a scheduled route's too", async () => {
+    vi.stubEnv("CRON_SECRET", SECRET);
+    const seen: unknown[] = [];
+    const handler = withCronSecret(async () => {
+      seen.push(currentLogContext()?.requestId);
+      return new Response("ran");
+    });
+    const call = () =>
+      handler(
+        new Request("https://app.test/api/cron", {
+          headers: { authorization: `Bearer ${SECRET}` },
+        }),
+        {}
+      );
+
+    await call();
+    await call();
+    vi.unstubAllEnvs();
+
+    expect(seen[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(seen[1]).not.toBe(seen[0]);
   });
 });
 

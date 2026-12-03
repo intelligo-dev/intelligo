@@ -60,7 +60,12 @@ import {
   upsertMessages,
 } from "@intelligo-dev/core/conversations";
 import type { Conversation } from "@intelligo-dev/core/conversations";
-import { createLogger } from "@intelligo-dev/core/logger";
+import {
+  createLogger,
+  currentLogContext,
+  requestIdFrom,
+  withLogContext,
+} from "@intelligo-dev/core/logger";
 import {
   checkRequestOrigin,
   runInBackground,
@@ -458,7 +463,14 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         ...(extra.reasonCode ? { reasonCode: extra.reasonCode } : {}),
       })
     );
-    return refuse(code, error, extra, headers, status);
+    const requestId = currentLogContext()?.requestId;
+    return refuse(
+      code,
+      error,
+      requestId ? { ...extra, requestId } : extra,
+      headers,
+      status
+    );
   }
 
   /** The product's own refusal, in its words and under its code. */
@@ -1951,5 +1963,16 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     });
   }
 
-  return { POST, DELETE, GET, OPTIONS };
+  /**
+   * A write runs under the request's id, so every line it logs, in
+   * this package and below it, can be read as one request.
+   */
+  const named =
+    (handle: (request: Request) => Promise<Response>) =>
+    (request: Request): Promise<Response> =>
+      withLogContext({ requestId: requestIdFrom(request.headers) }, () =>
+        handle(request)
+      );
+
+  return { POST: named(POST), DELETE: named(DELETE), GET, OPTIONS };
 }

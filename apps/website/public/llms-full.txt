@@ -148,6 +148,7 @@ Source: https://intelligo.dev/docs/getting-started/environment
 | `INTELLIGO_ALLOW_STUB_MODEL` | The stub refuses to reply in a production build, so a deployment that never bound a model fails loudly. Set to 1 for one meant to run on it. |
 | `CRON_SECRET` | Bearer token your scheduler sends to /api/cron/maintenance (`intelligo add maintenance`). At least 32 characters. |
 | `LOG_LEVEL` | How much the server logs: fatal, error, warn, info, debug or trace. Defaults to info in production and debug elsewhere. |
+| `LOG_FULL_IDS` | In production the log shortens every id. Set to 1 to write the ids of runs, requests, jobs and conversations whole, so a line can be looked up against its row. Ids of people and workspaces stay shortened. |
 | `PLATFORM_ADMIN_EMAILS` | Comma-separated emails allowed to reach the Intelligo admin console. Closed by default: with no value, nobody is a platform admin. |
 | `ACCOUNT_DELETION_GRACE_DAYS` | Days a deleted account can still be restored before it is purged (default 30). The restore screen and the purge both read it. |
 
@@ -1794,6 +1795,31 @@ WebSocket driver and anything else takes node-postgres, unless
 filters on `workspaceId`; `workspaceEq` and `withWorkspaceFilter` make that the
 short way to write one.
 
+The logger writes one JSON line per call. Credential fields are always
+replaced, and anything shaped like a secret is taken out of an error's text;
+in production emails and ids are shortened (`LOG_FULL_IDS=1` keeps the ids of
+runs, requests, jobs and conversations whole, so a line can be looked up
+against its row). Work wrapped in `withLogContext` carries its fields on
+every line, and `setLogSink` hands each written line to a function of yours:
+
+```ts
+import {
+  requestIdFrom,
+  setLogSink,
+  withLogContext,
+} from "@intelligo-dev/core/logger";
+
+// Once, from the composition root: an error tracker's breadcrumbs, a
+// log service's client. The record is already redacted.
+setLogSink((record) => tracker.addBreadcrumb(record));
+
+// Around a unit of work. The chat route and the guards of
+// `@intelligo-dev/next/route` do this for a request already.
+await withLogContext({ requestId: requestIdFrom(request.headers) }, () =>
+  handle(request)
+);
+```
+
 The leaves import nothing, so a client bundle, an edge runtime or another
 package can reach them without pulling in the database:
 
@@ -2956,6 +2982,29 @@ registry item's actions:
 ```ts
 import type { ActionResult } from "@intelligo-dev/next";
 ```
+
+`actionFailure(scope, error, message)` ends an action's `catch` for an error
+it has no copy of its own for. It logs the error itself under `scope` (stack
+and cause; the logger takes credentials out of the text) and returns
+`message` as the failure, so the error's own text never reaches the form. A
+caller the auth guard refused is not logged:
+
+```ts
+import { actionFailure } from "@intelligo-dev/next";
+
+try {
+  await orders.cancel(id);
+  return { success: true, data: undefined };
+} catch (error) {
+  if (isOrderError(error)) return { success: false, error: t(error.code) };
+  return actionFailure("orders", error, t("errors.generic"));
+}
+```
+
+Every route under `withAuth`, `withWorkspace`, `withRole` or `withCronSecret`
+runs under its request's id — the `x-request-id` it arrived with, or a new
+one — so each line the handler and the code below it log carries
+`requestId`.
 
 The subpaths are separate so that binding the request context does not load
 the configured Better-Auth server instance.

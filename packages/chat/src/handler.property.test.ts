@@ -39,7 +39,8 @@ vi.mock("@intelligo-dev/billing", () => ({
   hasFeature: mocks.hasFeature,
   estimateQuota: mocks.estimateQuota,
 }));
-vi.mock("@intelligo-dev/core/logger", () => ({
+vi.mock("@intelligo-dev/core/logger", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@intelligo-dev/core/logger")>()),
   createLogger: () => ({
     debug: () => {},
     info: () => {},
