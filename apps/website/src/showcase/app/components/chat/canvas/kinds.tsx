@@ -23,7 +23,7 @@ import {
   isPreviewableTitle,
 } from "@showcase/components/ui/document-viewer";
 import { Spinner } from "@showcase/components/ui/spinner";
-import { chatConfig } from "@showcase/lib/chat-config";
+import { chatConfig } from "@showcase/components/chat/chat-seam";
 
 import type { CanvasContentProps, CanvasKind } from "./types";
 
@@ -90,12 +90,8 @@ function SheetCanvas(props: CanvasContentProps) {
   );
 }
 
-// Read with `in`: a config written before the field existed still
-// compiles, and loads no image.
-const IMAGE_HOSTS =
-  "imageHosts" in chatConfig
-    ? (chatConfig.imageHosts as string[] | undefined)
-    : undefined;
+// Unset in a config written before the field existed: no image loads.
+const IMAGE_HOSTS = chatConfig.imageHosts;
 
 /**
  * A generated image: the content is a data URL, or an https URL on one

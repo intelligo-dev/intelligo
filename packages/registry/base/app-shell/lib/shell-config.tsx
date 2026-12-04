@@ -19,41 +19,24 @@
  *
  *   import { TrialBanner } from "@/components/trial/trial-banner";
  *
- *   export const shellConfig: ShellConfig = {
+ *   export const shellConfig = defineShellConfig({
  *     bannerTop: TrialBanner,
- *   };
+ *   });
  *
  * With the chat item installed, its conversation history goes in the
  * sidebar — the chat page has no list of its own:
  *
  *   import { ChatHistory } from "@/components/chat/chat-history";
  *
- *   export const shellConfig: ShellConfig = {
+ *   export const shellConfig = defineShellConfig({
  *     sidebarContent: ChatHistory,
- *   };
+ *   });
+ *
+ * The contract, with every slot, is `lib/seams/shell.ts`.
  */
 
-import type { ComponentType } from "react";
+import { defineShellConfig } from "@/lib/seams/shell";
 
-export interface ShellConfig {
-  /** Rendered inside `SidebarInset`, above `main`. Takes no props. */
-  bannerTop?: ComponentType;
-  /**
-   * Rendered at the right end of the shell header — e.g. a
-   * notification bell, a language switcher, or both. Takes no props.
-   */
-  headerRight?: ComponentType;
-  /**
-   * Rendered in the sidebar under the navigation — e.g. conversation
-   * history. Takes no props; may be an async server component.
-   */
-  sidebarContent?: ComponentType;
-  /**
-   * Where a user who has not completed onboarding is sent before any
-   * page under `(app)` renders. `false` sends nobody: the product has
-   * no onboarding, or completes it elsewhere. Default `/onboarding`.
-   */
-  onboardingRedirect?: string | false;
-}
+export type { ShellConfig } from "@/lib/seams/shell";
 
-export const shellConfig: ShellConfig = {};
+export const shellConfig = defineShellConfig({});

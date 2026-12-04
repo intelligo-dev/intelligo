@@ -21,7 +21,8 @@ import {
   type ComposerMenuElements,
   type ComposerMenuOption,
 } from "@/components/ui/ai-composer-menu";
-import { chatConfig, type ChatMention } from "@/lib/chat-config";
+import { chatConfig } from "@/components/chat/chat-seam";
+import type { ChatMention } from "@/lib/seams/chat";
 
 export type ComposerMenuKind = "command" | "mention";
 

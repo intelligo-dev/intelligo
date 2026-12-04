@@ -23,6 +23,19 @@ export default defineConfig({
         __dirname,
         "base/chat/lib/chat-config.tsx"
       ),
+      // How the chat's components read that seam, and its contract.
+      "@/components/chat/chat-seam": path.resolve(
+        __dirname,
+        "base/chat/components/chat-seam.ts"
+      ),
+      "@/lib/seams/chat": path.resolve(
+        __dirname,
+        "base/chat/lib/seams/chat.ts"
+      ),
+      "@/lib/seams/shell": path.resolve(
+        __dirname,
+        "base/app-shell/lib/seams/shell.ts"
+      ),
       // Pure, and what the preview's tests are about.
       "@/lib/preview-document": path.resolve(
         __dirname,

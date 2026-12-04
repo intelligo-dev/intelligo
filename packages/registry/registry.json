@@ -1625,6 +1625,11 @@
           "target": "lib/shell-config.tsx"
         },
         {
+          "path": "base/app-shell/lib/seams/shell.ts",
+          "type": "registry:file",
+          "target": "lib/seams/shell.ts"
+        },
+        {
           "path": "base/app-shell/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/app-shell.json"
@@ -3079,6 +3084,16 @@
           "path": "base/chat/lib/chat-config.tsx",
           "type": "registry:file",
           "target": "lib/chat-config.tsx"
+        },
+        {
+          "path": "base/chat/lib/seams/chat.ts",
+          "type": "registry:file",
+          "target": "lib/seams/chat.ts"
+        },
+        {
+          "path": "base/chat/components/chat-seam.ts",
+          "type": "registry:component",
+          "target": "components/chat/chat-seam.ts"
         },
         {
           "path": "base/chat/lib/chat-server-config.ts",

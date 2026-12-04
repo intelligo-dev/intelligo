@@ -42,7 +42,7 @@ import {
 import { CitationPill, type CitationItem } from "@showcase/components/ui/ai-citations";
 import { ImageGeneration } from "@showcase/components/ui/ai-image-generation";
 import { Markdown, MarkdownLink } from "@showcase/components/ui/ai-markdown";
-import { chatConfig } from "@showcase/lib/chat-config";
+import { chatConfig } from "@showcase/components/chat/chat-seam";
 
 import { ReasoningText } from "@showcase/components/ui/ai-reasoning-text";
 import { StreamingResponse } from "@showcase/components/ui/ai-streaming-response";
@@ -91,16 +91,10 @@ import { MessageActions, type MessageVote } from "./message-actions";
 import { StoppedNote } from "./stopped-note";
 import { ToolActivity } from "./tool-activity";
 
-// Read with `in`: a config written before the field existed still
-// compiles, and loads no image.
-const IMAGE_HOSTS =
-  "imageHosts" in chatConfig
-    ? (chatConfig.imageHosts as string[] | undefined)
-    : undefined;
-const LINK_HOSTS =
-  "linkHosts" in chatConfig
-    ? (chatConfig.linkHosts as string[] | undefined)
-    : undefined;
+// Unset in a config written before these fields existed: no image
+// loads, and any http(s) link is one.
+const IMAGE_HOSTS = chatConfig.imageHosts;
+const LINK_HOSTS = chatConfig.linkHosts;
 
 export type MessageVersion = {
   index: number;

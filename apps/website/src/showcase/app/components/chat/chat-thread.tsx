@@ -50,7 +50,8 @@ import {
 import { loadEarlierMessages } from "@showcase/actions/chat";
 import { Button } from "@showcase/components/ui/button";
 import { useRouter } from "@showcase/i18n/navigation";
-import { chatConfig, type ChatMention } from "@showcase/lib/chat-config";
+import { chatConfig } from "@showcase/components/chat/chat-seam";
+import type { ChatMention } from "@showcase/lib/seams/chat";
 import type { CanvasRef, ToolRendererActions } from "./renderers/types";
 import { useChatDraft } from "@showcase/hooks/use-chat-draft";
 import { useChatShortcuts } from "@showcase/hooks/use-chat-shortcuts";

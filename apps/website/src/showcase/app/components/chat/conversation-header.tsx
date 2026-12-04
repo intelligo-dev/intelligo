@@ -34,7 +34,7 @@ import {
 } from "@showcase/components/ui/alert-dialog";
 
 import { deleteConversation, renameConversation } from "@showcase/actions/chat";
-import { chatConfig } from "@showcase/lib/chat-config";
+import { chatConfig } from "@showcase/components/chat/chat-seam";
 import { ShareDialog } from "./share-dialog";
 
 interface ConversationHeaderProps {

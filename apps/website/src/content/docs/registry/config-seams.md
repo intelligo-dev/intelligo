@@ -45,7 +45,7 @@ than take the error screen down with it.
 
 ### `lib/shell-config.tsx`
 
-Runs on the server. Exports `ShellConfig`, `shellConfig`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/app-shell/lib/shell-config.tsx)
+Runs on the server. Exports `shellConfig`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/app-shell/lib/shell-config.tsx)
 
 What your product adds around the app shell, without editing
 `layout.tsx` or `components/shell/*`. Every slot is optional and takes
@@ -68,9 +68,9 @@ For example:
 ```ts
 import { TrialBanner } from "@/components/trial/trial-banner";
 
-export const shellConfig: ShellConfig = {
+export const shellConfig = defineShellConfig({
   bannerTop: TrialBanner,
-};
+});
 ```
 
 With the chat item installed, its conversation history goes in the
@@ -79,10 +79,12 @@ sidebar — the chat page has no list of its own:
 ```ts
 import { ChatHistory } from "@/components/chat/chat-history";
 
-export const shellConfig: ShellConfig = {
+export const shellConfig = defineShellConfig({
   sidebarContent: ChatHistory,
-};
+});
 ```
+
+The contract, with every slot, is `lib/seams/shell.ts`.
 
 ### `lib/nav-config.ts`
 
@@ -752,14 +754,15 @@ blank.
 
 ### `lib/chat-config.tsx`
 
-Bundled for the browser: no server imports, no secrets. Exports `ChatHeaderRightProps`, `ChatAgentIdentity`, `ChatAttachmentsConfig`, `ChatCommand`, `ChatMention`, `ChatMentionsConfig`, `ChatConfig`, `chatConfig`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/chat/lib/chat-config.tsx)
+Bundled for the browser: no server imports, no secrets. Exports `chatConfig`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/chat/lib/chat-config.tsx)
 
 Chat composition config — the consumer-owned extension point for
 everything a product adds to the chat surface without editing an
 installed component.
 
-Every seam is optional — a fresh install ships this file with an
-empty `chatConfig`, so the chat surface renders its baseline UI:
+Every field is optional — a fresh install ships this file with an
+empty `chatConfig`, so the chat surface renders its baseline UI. The
+contract, with what each field does, is `lib/seams/chat.ts`:
 
  - `agent`: the identity shown in the conversation header — a
    name and optional icon/emoji. Omit it (the default) and the
@@ -788,6 +791,8 @@ empty `chatConfig`, so the chat surface renders its baseline UI:
  - `mentions`: an `@` picker — files, pages, knowledge bases — with a
    search you bind; the pick lands in the message as `@label` and in
    the turn's `body.mentions` for `resolveAgent`.
+ - `imageHosts`, `linkHosts`: where a reply's images may load from
+   and its links may point.
  - `sendAutomaticallyWhen`: an auto-continuation predicate, passed to
    `useChat`. Default: continue after tool results and after approval
    answers, which is what a tool loop and a gated tool need.
@@ -798,12 +803,12 @@ this is consumer-owned source, not a package import:
 ```ts
 import { ExportReportButton } from "@/components/support/export-report-button";
 
-export const chatConfig: ChatConfig = {
+export const chatConfig = defineChatConfig({
   agent: { id: "support-assistant", name: "Support Assistant", icon: "🎧" },
   starters: ["support.starters.refund", "support.starters.shipping"],
   headerRight: ExportReportButton,
   attachments: { accept: ["image/png", "image/jpeg", "application/pdf"], maxBytes: 5_000_000 },
-};
+});
 ```
 
 ### `lib/chat-server-config.ts`

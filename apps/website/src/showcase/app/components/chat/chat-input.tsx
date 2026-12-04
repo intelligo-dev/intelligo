@@ -43,7 +43,8 @@ import {
   usePromptInputAttachments,
   type PromptInputError,
 } from "@showcase/components/ui/ai-prompt-input";
-import { chatConfig, type ChatMention } from "@showcase/lib/chat-config";
+import { chatConfig } from "@showcase/components/chat/chat-seam";
+import type { ChatMention } from "@showcase/lib/seams/chat";
 
 interface ChatInputProps {
   conversationId: string;

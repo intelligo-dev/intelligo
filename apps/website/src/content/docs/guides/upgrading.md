@@ -104,6 +104,24 @@ every password field now uses:
 | `lib/privacy-export.ts`              | `privacy-settings` | what the product adds to a person's data export      |
 | `components/auth/password-input.tsx` | `auth-login`       | not a seam: the password field with a show button    |
 
+**Seams that got shorter.** Four seams no longer carry the types their
+values are written against, nor the framework's own defaults: those now
+arrive in files a sync keeps current. Your seam files are not touched
+and keep working as they are.
+
+| Seam                         | Its types and defaults now live in                         |
+| ---------------------------- | ---------------------------------------------------------- |
+| `lib/shell-config.tsx`       | `lib/seams/shell.ts`                                       |
+| `lib/chat-config.tsx`        | `lib/seams/chat.ts`                                        |
+| `lib/chat-renderers.tsx`     | `components/chat/renderers/` (`types`, `cards`, `resolve`) |
+| `lib/chat-canvas-config.tsx` | `components/chat/canvas/` (`types`, `kinds`, `resolve`)    |
+
+To take the shorter form, keep your entries and replace the rest of the
+file with the registry's: import the types from the synced file, and for
+the two configs write `defineShellConfig({ … })` or
+`defineChatConfig({ … })`. A field added in a later release is then
+yours to set without another edit.
+
 **A file you edited by hand.** Sync refuses to replace it without
 `--force`. Three ways on, per file:
 
