@@ -46,6 +46,7 @@ import {
   languageOf,
 } from "@/components/ui/document-viewer";
 import { Spinner } from "@/components/ui/spinner";
+import { chatConfig } from "@/lib/chat-config";
 
 export interface CanvasContentProps {
   content: string;
@@ -160,10 +161,22 @@ function SheetCanvas(props: CanvasContentProps) {
   );
 }
 
-/** A generated image: the content is a data URL or an https URL. */
+// Read with `in`: a config written before the field existed still
+// compiles, and loads no image.
+const IMAGE_HOSTS =
+  "imageHosts" in chatConfig
+    ? (chatConfig.imageHosts as string[] | undefined)
+    : undefined;
+
+/**
+ * A generated image: the content is a data URL, or an https URL on one
+ * of the hosts `chatConfig.imageHosts` names for replies.
+ */
 function ImageCanvas({ content, title }: CanvasContentProps): ReactNode {
   if (!content) return null;
-  return <ImageView content={content} title={title} />;
+  return (
+    <ImageView content={content} title={title} imagePrefixes={IMAGE_HOSTS} />
+  );
 }
 
 /**

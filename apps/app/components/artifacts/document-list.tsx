@@ -31,6 +31,7 @@ import {
   HtmlPreview,
   documentKindIcon,
   extensionOf,
+  isLoadableImage,
   isPreviewableTitle,
 } from "@/components/ui/document-viewer";
 import { AnimatedList, AnimatedListItem } from "@/components/ui/animated-list";
@@ -54,6 +55,12 @@ const PREVIEW_MASK = "linear-gradient(to bottom, black 60%, transparent)";
 
 interface DocumentListProps {
   documents: ArtifactListItem[];
+  /**
+   * URL prefixes an image document may load from, e.g.
+   * `https://cdn.example.com/`. None by default: an image saved as an
+   * address on another host shows as that address.
+   */
+  imagePrefixes?: readonly string[];
 }
 
 /**
@@ -93,7 +100,7 @@ function KindTile({ kind, large }: { kind: string; large?: boolean }) {
   );
 }
 
-export function DocumentList({ documents }: DocumentListProps) {
+export function DocumentList({ documents, imagePrefixes }: DocumentListProps) {
   const t = useTranslations("artifacts");
   const [items, setItems] = useState(documents);
   // Deleting the latest version of a document that has an earlier one
@@ -234,7 +241,9 @@ export function DocumentList({ documents }: DocumentListProps) {
               >
                 {/* The document itself, clipped under a fade. Decorative:
                     the title below is the accessible name. */}
-                {doc.kind === "image" && doc.content ? (
+                {doc.kind === "image" &&
+                doc.content &&
+                isLoadableImage(doc.content, imagePrefixes) ? (
                   <div className="h-28 overflow-hidden border-b bg-muted/30">
                     <img
                       src={doc.content}
@@ -406,6 +415,7 @@ export function DocumentList({ documents }: DocumentListProps) {
                     kind={selected.kind}
                     title={selected.title}
                     content={selected.content}
+                    imagePrefixes={imagePrefixes}
                   />
                 )
               ) : (

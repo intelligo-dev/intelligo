@@ -108,6 +108,12 @@ export interface DocumentViewProps {
   title: string;
   /** Still arriving, so markdown renders incrementally. */
   streaming?: boolean;
+  /**
+   * URL prefixes an image document may load from, e.g.
+   * `https://cdn.example.com/`. None by default: only an image that is
+   * its own data is drawn.
+   */
+  imagePrefixes?: readonly string[];
 }
 
 /** Notes and drafts: markdown, with maths and diagrams. */
@@ -132,9 +138,47 @@ export function SheetView({ content }: DocumentViewProps) {
   );
 }
 
-/** A generated image: the content is a data URL or an https URL. */
-export function ImageView({ content, title }: DocumentViewProps) {
+/** `https://host/…`: a prefix that names a whole host, so no other host can begin with it. */
+function httpsPrefix(prefix: string): string | null {
+  if (/^https:\/\/[^/\s]+$/.test(prefix)) return `${prefix}/`;
+  return /^https:\/\/[^/\s]+\//.test(prefix) ? prefix : null;
+}
+
+/**
+ * Whether an image document may be drawn: its content is the image
+ * itself (a `data:image/…` or `blob:` URL), or an https address under
+ * one of `imagePrefixes`. Anything else would be fetched from a host
+ * the app never named.
+ */
+export function isLoadableImage(
+  content: string,
+  imagePrefixes: readonly string[] = []
+): boolean {
+  if (/^data:image\/[a-z0-9.+-]+[;,]/i.test(content)) return true;
+  if (content.startsWith("blob:")) return true;
+  if (!content.startsWith("https://")) return false;
+  return imagePrefixes.some((prefix) => {
+    const whole = httpsPrefix(prefix);
+    return whole !== null && content.startsWith(whole);
+  });
+}
+
+/**
+ * A generated image: the content is a data URL, or an https URL under a
+ * prefix the app named in `imagePrefixes`. The document is written by a
+ * model that may have been steered by what it read, and an image address
+ * is fetched on render with whatever its URL carries, so one from any
+ * other host is shown as its address and not loaded.
+ */
+export function ImageView({ content, title, imagePrefixes }: DocumentViewProps) {
   if (!content) return null;
+  if (!isLoadableImage(content, imagePrefixes)) {
+    return (
+      <p className="font-mono text-xs break-all text-muted-foreground">
+        {content}
+      </p>
+    );
+  }
   return (
     <img
       src={content}
