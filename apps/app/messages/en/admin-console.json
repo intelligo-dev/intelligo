@@ -207,12 +207,32 @@
       "amount": "Amount"
     },
     "executions": {
-      "title": "Recent executions",
+      "title": "Executions",
       "empty": "No executions.",
+      "search": "Execution or request ID",
       "started": "Started",
+      "finished": "Finished",
+      "duration": "Duration",
+      "milliseconds": "{value} ms",
       "capability": "Capability",
       "model": "Model",
-      "status": "Status"
+      "status": "Status",
+      "tokens": "Tokens",
+      "tokensInOut": "Tokens (in / out)",
+      "inOut": "{input} / {output}",
+      "cacheRead": "Read from cache",
+      "held": "Held",
+      "charged": "Charged",
+      "cost": "Provider cost",
+      "payer": "Paid by",
+      "payerWorkspace": "The workspace",
+      "payerPlatform": "The platform",
+      "platformPaid": "Paid by the platform",
+      "refusal": "Refused because",
+      "error": "Error",
+      "conversation": "Conversation",
+      "requestId": "Request ID",
+      "id": "Execution ID"
     }
   },
   "revenue": {

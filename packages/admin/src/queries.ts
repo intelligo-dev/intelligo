@@ -21,7 +21,7 @@ import {
   listFailedJobs as readFailedJobs,
   retryJob,
 } from "@intelligo-dev/jobs";
-import { desc, eq, gte, sql } from "drizzle-orm";
+import { desc, gte, sql } from "drizzle-orm";
 import { money, type Money } from "@intelligo-dev/core/money";
 
 export type PlatformOverview = {
@@ -156,17 +156,6 @@ export async function listUsers(limit = 50): Promise<UserRow[]> {
 export async function listUnsettledExecutions(olderThanMs = 600_000) {
   await assertPlatformAdmin();
   return findStaleExecutions(new Date(Date.now() - olderThanMs));
-}
-
-/** Recent executions for one workspace — the support-ticket view. */
-export async function listWorkspaceExecutions(workspaceId: string, limit = 50) {
-  await assertPlatformAdmin();
-  return db
-    .select()
-    .from(executions)
-    .where(eq(executions.workspaceId, workspaceId))
-    .orderBy(desc(executions.startedAt))
-    .limit(Math.min(limit, 200));
 }
 
 /** The audit trail, across tenants. */

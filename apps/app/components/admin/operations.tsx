@@ -75,7 +75,7 @@ export async function UnsettledExecutions({ rows }: { rows: Execution[] }) {
           <span className="font-medium">{e.capability}</span>
           <Status status={e.status} />
           <Link
-            href={`/admin/users/${e.workspaceId}`}
+            href={`/admin/users/${e.workspaceId}?open=${encodeURIComponent(e.id)}`}
             className="ml-auto text-xs underline underline-offset-2"
           >
             {t("workspace")}

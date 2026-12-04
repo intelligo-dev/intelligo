@@ -29,12 +29,18 @@ export {
 export { listPayments, type PaymentRow } from "./payments";
 
 export {
+  countWorkspaceExecutions,
+  getExecutionDetail,
+  listWorkspaceExecutions,
+  type ExecutionDetail,
+} from "./executions";
+
+export {
   countAuditEvents,
   getPlatformOverview,
   listUsers,
   listWorkspaces,
   listUnsettledExecutions,
-  listWorkspaceExecutions,
   queryAuditEvents,
   listFailedJobs,
   retryFailedJob,

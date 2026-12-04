@@ -207,12 +207,32 @@
       "amount": "Дүн"
     },
     "executions": {
-      "title": "Сүүлийн гүйцэтгэлүүд",
+      "title": "Гүйцэтгэлүүд",
       "empty": "Гүйцэтгэл алга.",
+      "search": "Гүйцэтгэлийн эсвэл хүсэлтийн ID",
       "started": "Эхэлсэн",
+      "finished": "Дууссан",
+      "duration": "Үргэлжилсэн хугацаа",
+      "milliseconds": "{value} мс",
       "capability": "Чадвар",
       "model": "Загвар",
-      "status": "Төлөв"
+      "status": "Төлөв",
+      "tokens": "Токен",
+      "tokensInOut": "Токен (оролт / гаралт)",
+      "inOut": "{input} / {output}",
+      "cacheRead": "Кэшээс уншсан",
+      "held": "Барьцаалсан дүн",
+      "charged": "Тооцсон дүн",
+      "cost": "Нийлүүлэгчийн зардал",
+      "payer": "Төлөгч",
+      "payerWorkspace": "Ажлын орон зай",
+      "payerPlatform": "Платформ",
+      "platformPaid": "Платформ төлсөн",
+      "refusal": "Татгалзсан шалтгаан",
+      "error": "Алдаа",
+      "conversation": "Харилцан яриа",
+      "requestId": "Хүсэлтийн ID",
+      "id": "Гүйцэтгэлийн ID"
     }
   },
   "revenue": {
