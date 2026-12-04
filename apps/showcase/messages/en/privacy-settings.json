@@ -10,10 +10,34 @@
       "title": "Your data",
       "description": "What the AI has learned about you, grouped by category. Deleting a fact removes it immediately."
     },
+    "memories": {
+      "title": "What the assistant remembers",
+      "description": "What it kept from your conversations, the most important first. Deleting a memory removes it immediately."
+    },
     "auditTrail": {
       "title": "Audit trail",
       "description": "{count, plural, one {The last # change to your data, most recent first.} other {The last # changes to your data, most recent first.}}",
-      "empty": "No changes recorded yet."
+      "empty": "No changes recorded yet.",
+      "row": "{action} · {target}",
+      "by": "By {actor}",
+      "actions": {
+        "create": "Added",
+        "update": "Changed",
+        "delete": "Deleted",
+        "view": "Viewed",
+        "export": "Exported"
+      },
+      "targets": {
+        "fact": "fact",
+        "memory": "memory",
+        "snapshot": "profile"
+      },
+      "actors": {
+        "agent": "the assistant",
+        "user": "you",
+        "system_job": "the system",
+        "admin": "an administrator"
+      }
     }
   },
   "exportButton": {
@@ -22,11 +46,49 @@
     "success": "Your data was downloaded",
     "error": "Couldn't export your data. Please try again."
   },
+  "memoryList": {
+    "empty": "The assistant has kept nothing from your conversations yet.",
+    "emptyHint": "A decision, an insight or a summary it keeps from a conversation shows up here, and you can delete any of it.",
+    "metaLine": "{kind} · {date}",
+    "deleteAria": "Delete this memory",
+    "deleteDialog": {
+      "title": "Delete this memory?",
+      "description": "The assistant will no longer remember this. This cannot be undone; the deletion itself is kept in your audit trail.",
+      "cancel": "Cancel",
+      "confirm": "Delete"
+    },
+    "kinds": {
+      "conversation_summary": "Conversation summary",
+      "event": "Event",
+      "insight": "Insight",
+      "preference_statement": "Preference",
+      "decision": "Decision",
+      "struggle": "Difficulty",
+      "success": "Success"
+    }
+  },
   "factList": {
     "empty": "Nothing has been recorded about you yet.",
     "metaLine": "confidence {confidence} · importance {importance}",
     "deleteAria": "Delete this fact",
-    "emptyHint": "As you chat, anything the assistant learns about you shows up here — and you can delete any of it."
+    "deleteDialog": {
+      "title": "Delete this fact?",
+      "description": "The assistant will no longer know this about you. This cannot be undone; the deletion itself is kept in your audit trail.",
+      "cancel": "Cancel",
+      "confirm": "Delete"
+    },
+    "emptyHint": "As you chat, anything the assistant learns about you shows up here — and you can delete any of it.",
+    "categories": {
+      "interest": "Interests",
+      "skill": "Skills",
+      "goal": "Goals",
+      "constraint": "Constraints",
+      "trait": "Traits",
+      "value": "Values",
+      "preference": "Preferences",
+      "context": "Context",
+      "background": "Background"
+    }
   },
   "errors": {
     "notFound": "That item no longer exists, or isn't yours.",

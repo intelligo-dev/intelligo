@@ -1,6 +1,11 @@
 "use client";
 
-import { ArrowUpRightIcon, BlocksIcon, CalculatorIcon, LightbulbIcon } from "lucide-react";
+import {
+  ArrowUpRightIcon,
+  BlocksIcon,
+  CalculatorIcon,
+  LightbulbIcon,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
@@ -20,7 +25,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Link } from "@/i18n/navigation";
-import type { ToolRendererProps } from "@/lib/chat-renderers";
+import type { ToolRendererProps } from "@/components/chat/renderers/types";
 import type { BuildMap } from "@/lib/ideas/build-map";
 import type { Economics } from "@/lib/ideas/economics";
 import { formatBp, formatUsd, VERDICT_STATUS } from "@/lib/ideas/format";
@@ -44,7 +49,11 @@ type CardOutput =
   | { error: "limit_reached"; used: number; limit: number };
 
 /** The idea card a turn wrote: verdict, score, what it cost, and a way in. */
-export function IdeaCardResult({ state, output, isReadonly }: ToolRendererProps) {
+export function IdeaCardResult({
+  state,
+  output,
+  isReadonly,
+}: ToolRendererProps) {
   const t = useTranslations("ideas");
   const result = output as CardOutput | undefined;
   if (result && "error" in result) {
@@ -56,7 +65,9 @@ export function IdeaCardResult({ state, output, isReadonly }: ToolRendererProps)
         icon={<LightbulbIcon />}
       >
         <div className="space-y-3 p-3 text-sm">
-          <p>{t("tool.limitBody", { used: result.used, limit: result.limit })}</p>
+          <p>
+            {t("tool.limitBody", { used: result.used, limit: result.limit })}
+          </p>
           {!isReadonly && (
             <Button size="sm" render={<Link href="/pricing" />}>
               {t("tool.upgrade")}
@@ -90,7 +101,11 @@ export function IdeaCardResult({ state, output, isReadonly }: ToolRendererProps)
             {t(`verdict.${result.verdict}`)}
           </StatusBadge>
           <div className="flex min-w-40 flex-1 items-center gap-2">
-            <Progress value={result.score} className="h-1.5" aria-label={t("score")} />
+            <Progress
+              value={result.score}
+              className="h-1.5"
+              aria-label={t("score")}
+            />
             <span className="text-sm tabular-nums">{result.score}</span>
           </div>
           <span className="text-xs text-muted-foreground">
@@ -108,7 +123,9 @@ export function IdeaCardResult({ state, output, isReadonly }: ToolRendererProps)
           )}
         </div>
       ) : (
-        <p className="p-3 text-sm text-muted-foreground">{t("tool.writingBody")}</p>
+        <p className="p-3 text-sm text-muted-foreground">
+          {t("tool.writingBody")}
+        </p>
       )}
     </ToolResult>
   );
@@ -122,7 +139,9 @@ export function EconomicsResult({ state, output }: ToolRendererProps) {
     <ToolResult
       tool="computeUnitEconomics"
       title={
-        result?.ok ? t("economics.title", { model: result.modelName }) : t("economics.pricing")
+        result?.ok
+          ? t("economics.title", { model: result.modelName })
+          : t("economics.pricing")
       }
       status={result && !result.ok ? "error" : statusOf(state)}
       icon={<CalculatorIcon />}
@@ -130,7 +149,9 @@ export function EconomicsResult({ state, output }: ToolRendererProps) {
       maxHeight={600}
     >
       {result && !result.ok ? (
-        <p className="p-3 text-sm">{t("economics.unknownModel", { model: result.modelId })}</p>
+        <p className="p-3 text-sm">
+          {t("economics.unknownModel", { model: result.modelId })}
+        </p>
       ) : result ? (
         <EconomicsTiles economics={result} />
       ) : null}
@@ -146,8 +167,14 @@ export function EconomicsTiles({
   const t = useTranslations("ideas");
   const margin = economics.grossMarginBp;
   const tiles = [
-    { label: t("economics.perAction"), value: formatUsd(economics.costPerActionMicros) },
-    { label: t("economics.perUserMonth"), value: formatUsd(economics.costPerUserMonthMicros) },
+    {
+      label: t("economics.perAction"),
+      value: formatUsd(economics.costPerActionMicros),
+    },
+    {
+      label: t("economics.perUserMonth"),
+      value: formatUsd(economics.costPerUserMonthMicros),
+    },
     {
       label: t("economics.credits", { margin: economics.marginBp / 10_000 }),
       value: formatUsd(economics.chargedPerUserMonthMicros),
@@ -155,7 +182,12 @@ export function EconomicsTiles({
     {
       label: t("economics.grossMargin"),
       value: margin === null ? "—" : formatBp(margin),
-      tone: margin === null ? undefined : margin < 5_000 ? "text-destructive" : "text-success",
+      tone:
+        margin === null
+          ? undefined
+          : margin < 5_000
+            ? "text-destructive"
+            : "text-success",
     },
   ];
   return (
@@ -184,7 +216,9 @@ export function BuildMapResult({ state, output }: ToolRendererProps) {
   return (
     <ToolResult
       tool="mapToIntelligo"
-      title={map ? t("build.title", { count: map.items.length }) : t("build.mapping")}
+      title={
+        map ? t("build.title", { count: map.items.length }) : t("build.mapping")
+      }
       status={statusOf(state)}
       icon={<BlocksIcon />}
       collapseOnComplete={false}
@@ -205,7 +239,9 @@ export function BuildMapBody({ map }: { map: BuildMap }) {
             <TooltipTrigger render={<span />}>
               <StatusBadge status="info">{item.name}</StatusBadge>
             </TooltipTrigger>
-            <TooltipContent className="max-w-xs">{item.description}</TooltipContent>
+            <TooltipContent className="max-w-xs">
+              {item.description}
+            </TooltipContent>
           </Tooltip>
         ))}
       </div>

@@ -1,4 +1,5 @@
 {
+  "dialogClose": "Close",
   "conversationPage": {
     "title": "Chat",
     "unavailableTitle": "Chat unavailable"
@@ -44,12 +45,22 @@
     "thoughtBriefly": "Thought for a few seconds",
     "thoughtFor": "{seconds, plural, one {Thought for # second} other {Thought for # seconds}}",
     "attachment": "Attachment",
-    "imageAlt": "Image attached to the message"
+    "imageAlt": "Image attached to the message",
+    "unanswered": "No reply arrived for this message.",
+    "stopped": {
+      "balance": "This reply stops here: there was not enough credit left for the next step.",
+      "spendCap": "This reply stops here: this app has reached its AI spending limit for now.",
+      "other": "This reply stopped before it was finished.",
+      "interrupted": "This reply was interrupted before it was finished."
+    }
   },
   "stub": {
     "preface": "This is the stub chat model from lib/chat-model.ts — it echoes your message instead of calling a real provider. Edit getChatModel() to wire up @ai-sdk/anthropic, @ai-sdk/openai, or @ai-sdk/google.",
     "youSaid": "You said:",
     "savingArtifact": "Saving that as an artifact — check the Artifacts page in a moment."
+  },
+  "thread": {
+    "windowed": "This conversation is long: the assistant now sees only its most recent messages."
   },
   "error": {
     "generic": "Something went wrong. Please try again.",
@@ -170,7 +181,9 @@
     "attachmentRejected": "That attachment type isn't accepted.",
     "notFound": "That conversation no longer exists.",
     "billingNotConfigured": "Billing is not configured for this deployment.",
-    "modelUnavailable": "Chat is temporarily unavailable. Please try again later."
+    "modelUnavailable": "Chat is temporarily unavailable. Please try again later.",
+    "spendCapReached": "This app has reached its AI spending limit for now. Please try again later.",
+    "workspaceBusy": "The workspace is busy. Try again in a moment."
   },
   "deleteDialog": {
     "title": "Delete this conversation?",
@@ -234,6 +247,13 @@
     "save": "Save",
     "saved": "Saved as a new version.",
     "unsavedChanges": "Unsaved changes",
+    "unsaved": {
+      "title": "Save your changes?",
+      "description": "This document has edits that were not saved. They are lost if you leave it now.",
+      "save": "Save",
+      "discard": "Discard",
+      "keep": "Keep editing"
+    },
     "view": "View",
     "preview": "Preview",
     "source": "Code",
@@ -270,7 +290,10 @@
     "unavailable": "Chat is temporarily unavailable",
     "unavailableDescription": "Something on our side needs fixing. Please try again later.",
     "runningLow": "{count, plural, one {{amount} credit left} other {{amount} credits left}}",
-    "topUp": "Top up"
+    "topUp": "Top up",
+    "spendCap": "This app has reached its AI spending limit",
+    "spendCapUntil": "It resets {when}. Your conversations are all still here.",
+    "spendCapDescription": "Your conversations are all still here. Please try again later."
   },
   "fileDiff": {
     "applying": "Applying changes",

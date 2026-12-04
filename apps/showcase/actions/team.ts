@@ -11,8 +11,11 @@
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 
+import { createLogger } from "@intelligo-dev/core/logger";
+
 import {
   inviteMemberSchema,
+  isAuthGuardError,
   isTeamServiceError,
   updateRoleSchema,
   type InviteMemberInput,
@@ -26,6 +29,8 @@ export type TeamActionResult<T = undefined> = ActionResult<T>;
 
 type Translator = Awaited<ReturnType<typeof getTranslations<"team-settings">>>;
 
+const log = createLogger("team-settings");
+
 function friendlyMessage(
   t: Translator,
   limit: number | undefined
@@ -35,6 +40,8 @@ function friendlyMessage(
       limit === undefined
         ? t("errors.memberLimitReached")
         : t("errors.memberLimitReachedCount", { limit }),
+    already_invited: t("errors.alreadyInvited"),
+    already_member: t("errors.alreadyMember"),
     invitation_not_found: t("errors.invitationNotFound"),
     sole_owner: t("errors.soleOwner"),
     last_workspace: t("errors.lastWorkspace"),
@@ -54,6 +61,11 @@ function friendlyError(error: unknown, t: Translator): string {
       friendlyMessage(t, error.meta?.limit)[error.code] ??
       t("errors.somethingWentWrong")
     );
+  }
+  // Not one of the service's own refusals, nor the guard's: a bug, or
+  // something down.
+  if (!isAuthGuardError(error)) {
+    log.error("A team action failed", { error });
   }
   return t("errors.somethingWentWrong");
 }

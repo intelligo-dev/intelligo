@@ -42,7 +42,7 @@ import {
 import { CitationPill, type CitationItem } from "@/components/ui/ai-citations";
 import { ImageGeneration } from "@/components/ui/ai-image-generation";
 import { Markdown, MarkdownLink } from "@/components/ui/ai-markdown";
-import { chatConfig } from "@/lib/chat-config";
+import { chatConfig } from "@/components/chat/chat-seam";
 
 import { ReasoningText } from "@/components/ui/ai-reasoning-text";
 import { StreamingResponse } from "@/components/ui/ai-streaming-response";
@@ -69,9 +69,11 @@ import {
   hasToolCard,
   hasToolRenderer,
   resolveToolRenderer,
-  type ToolRendererActions,
-  type ToolRendererProps,
-} from "@/lib/chat-renderers";
+} from "@/components/chat/renderers/resolve";
+import type {
+  ToolRendererActions,
+  ToolRendererProps,
+} from "@/components/chat/renderers/types";
 import {
   collectSources,
   groupParts,
@@ -86,18 +88,13 @@ import {
   type NumberedSource,
 } from "@/lib/message-parts";
 import { MessageActions, type MessageVote } from "./message-actions";
+import { StoppedNote } from "./stopped-note";
 import { ToolActivity } from "./tool-activity";
 
-// Read with `in`: a config written before the field existed still
-// compiles, and loads no image.
-const IMAGE_HOSTS =
-  "imageHosts" in chatConfig
-    ? (chatConfig.imageHosts as string[] | undefined)
-    : undefined;
-const LINK_HOSTS =
-  "linkHosts" in chatConfig
-    ? (chatConfig.linkHosts as string[] | undefined)
-    : undefined;
+// Unset in a config written before these fields existed: no image
+// loads, and any http(s) link is one.
+const IMAGE_HOSTS = chatConfig.imageHosts;
+const LINK_HOSTS = chatConfig.linkHosts;
 
 export type MessageVersion = {
   index: number;
@@ -187,6 +184,9 @@ export function Message({
   const t = useTranslations("chat");
   const isUser = message.role === "user";
   const isStreamingThis = isLastMessage && isStreaming;
+  // Spread rather than named: an app's `lib/chat-renderers.tsx` is its
+  // own and may declare renderer props from before `isLastMessage`.
+  const lastMessage = { isLastMessage };
   const text = messageText(message);
   const [editing, setEditing] = useState(false);
 
@@ -250,6 +250,7 @@ export function Message({
       approvalId: approval?.id,
       messageId: message.id,
       isStreaming: isStreamingThis,
+      ...lastMessage,
       isReadonly: readOnly,
       actions: toolActions,
     };
@@ -364,6 +365,7 @@ export function Message({
           data={data.data}
           messageId={message.id}
           isStreaming={isStreamingThis}
+          {...lastMessage}
           isReadonly={readOnly}
           actions={toolActions}
         />
@@ -477,6 +479,9 @@ export function Message({
             actionsClassName="gap-1"
           >
             {body}
+            {isStreamingThis ? null : (
+              <StoppedNote metadata={message.metadata} />
+            )}
           </StreamingResponse>
         )}
       </MessageContent>

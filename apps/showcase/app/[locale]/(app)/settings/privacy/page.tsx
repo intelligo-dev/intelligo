@@ -10,7 +10,8 @@ import {
 } from "@/components/ui/card";
 import { ExportDataButton } from "@/components/privacy/export-data-button";
 import { FactList } from "@/components/privacy/fact-list";
-import { getAuditTrail, listFacts } from "@/actions/privacy";
+import { MemoryList } from "@/components/privacy/memory-list";
+import { getAuditTrail, listFacts, listMemories } from "@/actions/privacy";
 import {
   PageHeader,
   PageHeaderContent,
@@ -26,7 +27,17 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PrivacySettingsPage() {
   const t = await getTranslations("privacy-settings");
   const format = await getFormatter();
-  const [facts, auditTrail] = await Promise.all([listFacts(), getAuditTrail()]);
+  const [facts, memories, auditTrail] = await Promise.all([
+    listFacts(),
+    listMemories(),
+    getAuditTrail(),
+  ]);
+  // An audit row's action, target and actor from the messages; a value
+  // they do not name shows as stored.
+  const label = (group: "actions" | "targets" | "actors", value: string) => {
+    const key = `page.auditTrail.${group}.${value}`;
+    return t.has(key) ? t(key) : value;
+  };
 
   return (
     <div className="space-y-6">
@@ -59,6 +70,16 @@ export default async function PrivacySettingsPage() {
 
       <Card>
         <CardHeader>
+          <CardTitle>{t("page.memories.title")}</CardTitle>
+          <CardDescription>{t("page.memories.description")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <MemoryList initialMemories={memories} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle>{t("page.auditTrail.title")}</CardTitle>
           <CardDescription>
             {t("page.auditTrail.description", { count: auditTrail.length })}
@@ -74,8 +95,11 @@ export default async function PrivacySettingsPage() {
               {auditTrail.map((row) => (
                 <li key={row.id} className="py-3 text-sm">
                   <div className="flex items-center justify-between gap-4">
-                    <span className="font-medium capitalize">
-                      {row.action} · {row.targetKind}
+                    <span className="font-medium">
+                      {t("page.auditTrail.row", {
+                        action: label("actions", row.action),
+                        target: label("targets", row.targetKind),
+                      })}
                     </span>
                     <time
                       dateTime={new Date(row.createdAt).toISOString()}
@@ -87,11 +111,12 @@ export default async function PrivacySettingsPage() {
                       })}
                     </time>
                   </div>
-                  {row.reason && (
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {row.reason}
-                    </p>
-                  )}
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t("page.auditTrail.by", {
+                      actor: label("actors", row.actorKind),
+                    })}
+                    {row.reason && <span> · {row.reason}</span>}
+                  </p>
                 </li>
               ))}
             </ul>

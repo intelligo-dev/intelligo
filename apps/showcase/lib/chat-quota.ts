@@ -26,14 +26,26 @@ const UPGRADE_HREF = "/pricing";
 
 /** Never throws: a quota read that fails costs the reader a banner, not the conversation. */
 export function getChatQuotaState(
-  modelId: string = CHAT_MODEL_ID
+  modelId: string = CHAT_MODEL_ID,
+  /** The workspace the page already resolved; looked up when omitted. */
+  workspaceId?: string
 ): Promise<ChatQuotaState | null> {
-  return readChatQuotaState({ modelId, upgradeHref: UPGRADE_HREF });
+  return readChatQuotaState({
+    modelId,
+    upgradeHref: UPGRADE_HREF,
+    workspaceId,
+  });
 }
 
 /** The same read per offered model, keyed by model id. Never throws; empty for an empty list. */
 export function getChatQuotaStates(
-  modelIds: readonly string[]
+  modelIds: readonly string[],
+  /** The workspace the page already resolved; looked up when omitted. */
+  workspaceId?: string
 ): Promise<Record<string, ChatQuotaState>> {
-  return readChatQuotaStates({ modelIds, upgradeHref: UPGRADE_HREF });
+  return readChatQuotaStates({
+    modelIds,
+    upgradeHref: UPGRADE_HREF,
+    workspaceId,
+  });
 }

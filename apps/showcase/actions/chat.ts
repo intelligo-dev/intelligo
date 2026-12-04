@@ -19,9 +19,11 @@
  */
 
 import { getTranslations } from "next-intl/server";
+
+import { createLogger } from "@intelligo-dev/core/logger";
 import { revalidatePath } from "next/cache";
 
-import { requireWorkspace } from "@intelligo-dev/auth";
+import { isAuthGuardError, requireWorkspace } from "@intelligo-dev/auth";
 import { recordChatFeedback, toUIMessages } from "@intelligo-dev/chat";
 import {
   getDocumentVersions,
@@ -29,7 +31,7 @@ import {
   saveDocument,
 } from "@intelligo-dev/core/documents";
 import {
-  conversationSharing,
+  conversationSharingFor,
   type ConversationSharing,
   deleteConversation as deleteConversationRow,
   getConversation,
@@ -50,6 +52,8 @@ import { chatServerConfig } from "@/lib/chat-server-config";
 export type ChatActionResult<T> = ActionResult<T>;
 
 type Translator = Awaited<ReturnType<typeof getTranslations>>;
+
+const log = createLogger("chat-actions");
 
 function friendlyMessageKey(code: string): string | undefined {
   switch (code) {
@@ -79,6 +83,11 @@ function friendlyError(t: Translator, error: unknown): string {
   if (isConversationServiceError(error) || isDocumentServiceError(error)) {
     const key = friendlyMessageKey(error.code);
     return key ? t(key) : t("actions.genericError");
+  }
+  // Not one of the services' own refusals, nor the guard's: a bug, or
+  // something down.
+  if (!isAuthGuardError(error)) {
+    log.error("A chat action failed", { error });
   }
   return t("actions.genericError");
 }
@@ -270,11 +279,16 @@ export async function setConversationPinned(
   }
 }
 
-/** The reader's verdict on a reply; `null` withdraws it. */
+/**
+ * The reader's verdict on a reply; `null` withdraws it. `reason` is what
+ * they said about it, for a page that asks: kept with the vote and
+ * handed to `onTurn.feedback`, cut at 1,000 characters.
+ */
 export async function voteMessage(
   conversationId: string,
   messageId: string,
-  vote: "up" | "down" | null
+  vote: "up" | "down" | null,
+  reason?: string
 ): Promise<ChatActionResult<undefined>> {
   const t = await getTranslations("chat");
   if (vote !== "up" && vote !== "down" && vote !== null) {
@@ -285,6 +299,8 @@ export async function voteMessage(
       conversationId,
       messageId,
       vote,
+      // A server action's argument is whatever the client sent.
+      ...(typeof reason === "string" ? { reason } : {}),
     });
     if (!result.ok) {
       return {
@@ -305,7 +321,8 @@ export async function voteMessage(
 /**
  * Whether the conversation is published, the path segment of its
  * public link (`/share/<ref>`), and who such a link opens for
- * (`conversationSharing()`, bound from the composition root): `off`
+ * in the caller's workspace (`conversationSharingFor`, the deployment's
+ * mode or the product's resolver, bound from the composition root): `off`
  * means the dialog offers nothing.
  */
 export async function getShareState(id: string): Promise<
@@ -316,8 +333,9 @@ export async function getShareState(id: string): Promise<
   }>
 > {
   try {
-    const row = await getConversation(await actor(), id);
-    const sharing = conversationSharing();
+    const caller = await actor();
+    const row = await getConversation(caller, id);
+    const sharing = await conversationSharingFor(caller.workspaceId);
     const shared = row.visibility === "public" && sharing !== "off";
     return {
       success: true,

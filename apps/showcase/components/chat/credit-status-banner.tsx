@@ -54,7 +54,14 @@ export type { ChatQuotaState };
 export type ChatBlock = {
   code: string;
   message: string;
+  /** When the refusal lifts, if it does — a daily spend cap's reset. */
+  retryAfterSeconds?: number;
 };
+
+const SPEND_CAP_REFUSALS: ReadonlySet<string> = new Set([
+  "spend_cap_reached",
+  "SPEND_CAP_REACHED",
+]);
 
 const DEPLOYMENT_REFUSALS: ReadonlySet<string> = new Set([
   "unknown_model",
@@ -91,6 +98,31 @@ export function CreditStatusBanner({
     (quotaState && !quotaState.allowed
       ? { code: quotaState.code ?? "", message: quotaState.reason ?? "" }
       : null);
+
+  if (refusal && SPEND_CAP_REFUSALS.has(refusal.code)) {
+    // The deployment's ceiling, not the reader's balance: nothing to buy,
+    // only a time to come back, when the cap resets.
+    const until =
+      refusal.retryAfterSeconds !== undefined
+        ? format.relativeTime(
+            new Date(Date.now() + refusal.retryAfterSeconds * 1000)
+          )
+        : null;
+    return (
+      <Alert
+        data-testid="chat-spend-cap-banner"
+        className="mx-auto mb-2 w-full max-w-3xl"
+      >
+        <AlertTriangleIcon />
+        <AlertTitle>{t("creditBanner.spendCap")}</AlertTitle>
+        <AlertDescription>
+          {until
+            ? t("creditBanner.spendCapUntil", { when: until })
+            : t("creditBanner.spendCapDescription")}
+        </AlertDescription>
+      </Alert>
+    );
+  }
 
   if (refusal && isDeploymentRefusal(refusal.code)) {
     // The refusal's own message names what is misconfigured; that is

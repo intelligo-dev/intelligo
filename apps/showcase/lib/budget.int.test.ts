@@ -12,9 +12,8 @@ describe.skipIf(!url)("deployment spend budget", () => {
   beforeAll(async () => {
     vi.stubEnv("DATABASE_URL", url!);
     vi.resetModules();
-    const { registerModels } = await import(
-      "@intelligo-dev/executions/pricing"
-    );
+    const { registerModels } =
+      await import("@intelligo-dev/executions/pricing");
     const { MODELS } = await import("./models");
     registerModels(MODELS);
     budget = await import("./budget");
@@ -84,6 +83,7 @@ describe.skipIf(!url)("deployment spend budget", () => {
       settleUsage: async () => undefined,
       releaseHold: async () => undefined,
       findSettlement: async () => null,
+      extendHold: async () => ({ allowed: true as const }),
     });
     const fee = (requestId: string) => ({
       workspaceId: "w",
@@ -126,6 +126,7 @@ describe.skipIf(!url)("deployment spend budget", () => {
       settleUsage: async () => undefined,
       releaseHold: async () => undefined,
       findSettlement: async () => null,
+      extendHold: async () => ({ allowed: true as const }),
     });
     const request = {
       workspaceId: "w",
@@ -140,9 +141,9 @@ describe.skipIf(!url)("deployment spend budget", () => {
     expect((await budget.spendSummary()).heldMicros).toBe(0);
     vi.stubEnv("SPEND_DAILY_CAP_USD", "0");
     calls.length = 0;
-    expect((await ports.checkEntitlement({ ...request, requestId: "r2" })).code).toBe(
-      budget.BUDGET_EXHAUSTED
-    );
+    expect(
+      (await ports.checkEntitlement({ ...request, requestId: "r2" })).code
+    ).toBe(budget.BUDGET_EXHAUSTED);
     expect(calls).toEqual([]);
   });
 });

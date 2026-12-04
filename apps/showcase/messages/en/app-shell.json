@@ -22,6 +22,10 @@
     "themeSystem": "System",
     "signOut": "Sign out"
   },
+  "impersonation": {
+    "acting": "You are acting as {name}. What you do here is done in their account.",
+    "stop": "Stop acting as them"
+  },
   "workspaceSwitcher": {
     "workspacesLabel": "Workspaces",
     "switchFailed": "Couldn't switch workspace. Please try again."

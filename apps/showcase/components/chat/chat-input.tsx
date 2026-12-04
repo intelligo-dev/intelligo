@@ -43,7 +43,8 @@ import {
   usePromptInputAttachments,
   type PromptInputError,
 } from "@/components/ui/ai-prompt-input";
-import { chatConfig, type ChatMention } from "@/lib/chat-config";
+import { chatConfig } from "@/components/chat/chat-seam";
+import type { ChatMention } from "@/lib/seams/chat";
 
 interface ChatInputProps {
   conversationId: string;
@@ -146,7 +147,11 @@ export function ChatInput({
   return (
     <div
       className={
-        compact ? "bg-background p-3 pt-2" : "bg-background px-4 pt-2 pb-4"
+        // md:px-14 is the message list's gutter and padding together, so
+        // the composer and the conversation keep one width.
+        compact
+          ? "bg-background p-3 pt-2"
+          : "bg-background px-4 pt-2 pb-4 md:px-14"
       }
     >
       <PromptInput
@@ -198,11 +203,7 @@ export function ChatInput({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
-            if (menu.open && (event.key === "Escape" || event.key === "Tab")) {
-              event.preventDefault();
-              menu.close();
-              return;
-            }
+            if (menu.onKeyDown(event)) return;
             if (
               event.key === "ArrowUp" &&
               event.currentTarget.value === "" &&
@@ -217,6 +218,7 @@ export function ChatInput({
           disabled={disabled}
           placeholder={placeholder}
           aria-label={placeholder}
+          {...menu.textareaProps}
         />
         <PromptInputFooter>
           <PromptInputTools>
@@ -288,6 +290,9 @@ export function ChatInput({
           query={menu.query}
           onSelect={menu.select}
           emptyLabel={t("composer.noResults")}
+          activeValue={menu.activeValue}
+          onActiveChange={menu.setActiveValue}
+          onElements={menu.onElements}
         />
       </div>
       {compact ? null : (

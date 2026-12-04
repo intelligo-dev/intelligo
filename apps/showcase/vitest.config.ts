@@ -18,6 +18,11 @@ const root = path.dirname(fileURLToPath(import.meta.url));
  *   Vitest like the app's own source, with the alias in effect.
  */
 export default defineConfig({
+  // Inside this repository the packages resolve to their source, and
+  // some of it is JSX (the email templates).
+  oxc: {
+    jsx: { runtime: "automatic" },
+  },
   resolve: {
     alias: {
       "@": root,

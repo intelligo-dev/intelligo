@@ -18,7 +18,7 @@ import { EditorView } from "@codemirror/view";
 import { basicSetup } from "codemirror";
 import { useTheme } from "next-themes";
 
-import type { CanvasContentProps } from "@/lib/chat-canvas-config";
+import type { CanvasContentProps } from "./types";
 
 function languageFor(title: string) {
   const extension = title.split(".").pop()?.toLowerCase() ?? "";
@@ -61,15 +61,25 @@ export default function CodeEditor({
   const readonlyCompartment = useMemo(() => new Compartment(), []);
   const languageCompartment = useMemo(() => new Compartment(), []);
 
+  // What the editor is created with. It mounts once, and the effects
+  // below carry every later value into it.
+  const initial = useRef({
+    content,
+    title,
+    isReadonly,
+    dark: resolvedTheme === "dark",
+  });
+
   useEffect(() => {
     if (!container.current || view.current) return;
+    const first = initial.current;
     const state = EditorState.create({
-      doc: content,
+      doc: first.content,
       extensions: [
         basicSetup,
-        languageCompartment.of(languageFor(title)),
-        themeCompartment.of(resolvedTheme === "dark" ? oneDark : lightTheme),
-        readonlyCompartment.of(EditorState.readOnly.of(isReadonly)),
+        languageCompartment.of(languageFor(first.title)),
+        themeCompartment.of(first.dark ? oneDark : lightTheme),
+        readonlyCompartment.of(EditorState.readOnly.of(first.isReadonly)),
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;
           const local = update.transactions.some(
@@ -84,8 +94,8 @@ export default function CodeEditor({
       view.current?.destroy();
       view.current = null;
     };
-    // Mounts once; the compartments below follow prop changes.
-  }, []);
+    // The compartments are made once, so this runs once.
+  }, [languageCompartment, themeCompartment, readonlyCompartment]);
 
   useEffect(() => {
     view.current?.dispatch({

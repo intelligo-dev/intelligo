@@ -30,5 +30,31 @@
     "dismiss": "Mark as read",
     "list": "{count, plural, one {# new notification} other {# new notifications}}",
     "unread": "Unread"
+  },
+  "types": {
+    "quota_warning_80": {
+      "title": "Allowance Warning",
+      "message": "Your workspace \"{workspaceName}\" has used {used} of its {allowance} monthly allowance ({percentageUsed}%)."
+    },
+    "quota_warning_100": {
+      "title": "Allowance Used Up",
+      "message": "Your workspace \"{workspaceName}\" has used all of its {allowance} monthly allowance. Upgrade your plan for more."
+    },
+    "trial_warning_20": {
+      "title": "Trial Credits Running Low",
+      "message": "Your workspace \"{workspaceName}\" has {creditsRemaining, number} of {totalCredits, number} trial credits remaining ({percentageRemaining}%)."
+    },
+    "trial_depleted": {
+      "title": "Trial Credits Depleted",
+      "message": "Your workspace \"{workspaceName}\" has used all trial credits. Subscribe to a plan to continue using AI features."
+    },
+    "payment_failed": {
+      "title": "Payment Failed",
+      "message": "Payment of {amount} failed for {workspaceName}. Update your payment method."
+    },
+    "team_member_joined": {
+      "title": "New Team Member",
+      "message": "{memberName} ({memberEmail}) joined the workspace."
+    }
   }
 }

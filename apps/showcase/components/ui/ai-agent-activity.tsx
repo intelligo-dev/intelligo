@@ -349,7 +349,7 @@ function RowWithDetails({
           animate={{ rotate: open ? 180 : 0 }}
           transition={reduce ? { duration: 0 } : SPRING_SWAP}
           className={cn(
-            "inline-flex shrink-0 text-muted-foreground/60 transition-opacity group-hover/row:opacity-100 group-focus-visible/row:opacity-100",
+            "inline-flex shrink-0 text-muted-foreground/60 transition-opacity group-hover/row:opacity-100 group-focus-visible/row:opacity-100 pointer-coarse:opacity-100",
             open ? "opacity-100" : "opacity-0"
           )}
         >
