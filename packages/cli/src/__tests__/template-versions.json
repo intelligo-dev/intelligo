@@ -19,6 +19,10 @@
     "templateVersion": "1.8.0",
     "hash": "fe7cd6e09780631b3e77731ff0a7478c2e95bae5597b6f16e5df165126543779"
   },
+  "jobs": {
+    "templateVersion": "1.0.0",
+    "hash": "cb2523ca96ac6d391731c6ea617e68c120bf9b296a0490804c46b2920b575510"
+  },
   "vitest": {
     "templateVersion": "1.0.0",
     "hash": "d0994f2e8342b0f23f409d83af7ebbd1cc7fb18904105b4ce367bf775bd01aad"

@@ -82,14 +82,16 @@ handler that can stop should.
 The framework runs no worker. The maintenance route that
 `intelligo add maintenance` writes prunes the queue but does not drain it,
 because only the application has the handlers. Give the drain a route of its
-own, behind the same `CRON_SECRET`, and schedule it beside maintenance:
+own, behind the same `CRON_SECRET`, and schedule it beside maintenance.
+`intelligo add jobs` writes this route and an empty `lib/job-handlers.ts`,
+and schedules it every minute in `vercel.json` when the app has none:
 
 ```ts title="app/api/cron/jobs/route.ts"
 import { drain } from "@intelligo-dev/jobs";
 import { withCronSecret } from "@intelligo-dev/next/route";
 
 import { composeIntelligo } from "@/lib/intelligo";
-import { handlers } from "@/lib/jobs";
+import { handlers } from "@/lib/job-handlers";
 
 export const maxDuration = 60;
 

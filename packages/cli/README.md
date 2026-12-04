@@ -24,7 +24,7 @@ to the new application, which is where `intelligo` comes from afterwards.
 pnpm dlx @intelligo-dev/cli create my-app   # a registry-ready Next.js app, plus the pages you pick
 pnpm dlx @intelligo-dev/cli create my-app --items chat,billing-settings --yes   # no questions
 pnpm dlx @intelligo-dev/cli create . --name "Acme Audit"   # into the current, empty directory (a .git may be there)
-intelligo add <feature>                # generate consumer-owned source (maintenance, vitest)
+intelligo add <feature>                # generate consumer-owned source (maintenance, jobs, vitest)
 intelligo doctor                       # what is misconfigured, and why it matters
 intelligo migrate                      # apply the framework chain
 intelligo migrate --check [--json]     # compare the chain with the database, change nothing

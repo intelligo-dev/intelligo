@@ -512,6 +512,54 @@ describe("addFeature vitest", () => {
   });
 });
 
+describe("addFeature jobs", () => {
+  const TEMPLATES = path.resolve(import.meta.dirname, "..", "..", "templates");
+  const add = () =>
+    addFeature("jobs", {
+      appRoot,
+      templatesDir: TEMPLATES,
+      frameworkVersion: "0.0.0",
+    });
+
+  it("writes the drain route and the handlers file the route reads", () => {
+    const r = add();
+
+    expect(r.written).toEqual([
+      "app/api/cron/jobs/route.ts",
+      "lib/job-handlers.ts",
+    ]);
+    const route = readFileSync(
+      path.join(appRoot, "app/api/cron/jobs/route.ts"),
+      "utf8"
+    );
+    // Behind the scheduler's secret, and draining the app's own handlers.
+    expect(route).toContain("withCronSecret");
+    expect(route).toContain('from "@/lib/job-handlers"');
+    expect(route).toMatch(/drain\(\s*handlers/);
+    // Inside its own time limit, so no job spends an attempt it had no time for.
+    expect(route).toContain("deadlineMs");
+    expect(route).toContain("maxDuration");
+    const handlers = readFileSync(
+      path.join(appRoot, "lib/job-handlers.ts"),
+      "utf8"
+    );
+    expect(handlers).toMatch(
+      /export const handlers: Record<string, JobHandler>/
+    );
+  });
+
+  it("schedules the drain every minute where the app has no vercel.json", () => {
+    add();
+
+    const config = JSON.parse(
+      readFileSync(path.join(appRoot, "vercel.json"), "utf8")
+    ) as { crons: { path: string; schedule: string }[] };
+    expect(config.crons).toEqual([
+      { path: "/api/cron/jobs", schedule: "* * * * *" },
+    ]);
+  });
+});
+
 describe("lineDiff", () => {
   it("keeps common lines and marks each side's own", () => {
     expect(lineDiff("a\nb\nc", "a\nx\nc")).toEqual([

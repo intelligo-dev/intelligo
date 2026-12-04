@@ -39,9 +39,13 @@ await enqueue({ kind: "workspace.sync", workspaceId, dedupeKey: workspaceId });
 
 ## Write the handlers
 
-Handlers are a map from `kind` to a function. Keep them in one file so the drain route and your tests import the same map.
+```bash
+pnpm exec intelligo add jobs
+```
 
-```ts title="lib/jobs.ts"
+That writes the drain route and an empty `lib/job-handlers.ts`, and records both in `intelligo.manifest.json`. Handlers are a map from `kind` to a function, kept in that one file so the drain route and your tests import the same map.
+
+```ts title="lib/job-handlers.ts"
 import type { JobHandler } from "@intelligo-dev/jobs";
 
 export const handlers: Record<string, JobHandler> = {
@@ -63,24 +67,25 @@ The job carries the `workspaceId` it was enqueued with. Scope every query in the
 
 ## Drain on a schedule
 
+The route `intelligo add jobs` wrote is yours from then on:
+
+<!-- snippet: packages/cli/templates/jobs/jobs-route.ts.tpl#GET -->
+
 ```ts title="app/api/cron/jobs/route.ts"
-import { drain } from "@intelligo-dev/jobs";
-import { withCronSecret } from "@intelligo-dev/next/route";
-
-import { composeIntelligo } from "@/lib/intelligo";
-import { handlers } from "@/lib/jobs";
-
-export const maxDuration = 60;
-
 export const GET = withCronSecret(async () => {
   composeIntelligo();
-  return Response.json(
-    await drain(handlers, { untilEmpty: true, deadlineMs: 45_000 })
-  );
+  const result = await drain(handlers, {
+    untilEmpty: true,
+    deadlineMs: DEADLINE_MS,
+  });
+  if (result.failed > 0 || result.unhandled > 0) {
+    log.warn("The drain left jobs unfinished", { ...result });
+  }
+  return Response.json(result);
 });
 ```
 
-`deadlineMs` stops the drain claiming new jobs in time for the route's own limit, so no job spends an attempt it had no time for. Schedule the route beside maintenance, with the same `CRON_SECRET`. On Vercel that is one more entry under `crons` in `vercel.json`; on another host, a scheduler of your own calls it with `Authorization: Bearer $CRON_SECRET`.
+`deadlineMs` stops the drain claiming new jobs in time for the route's own limit, so no job spends an attempt it had no time for. Schedule the route beside maintenance, with the same `CRON_SECRET`. On Vercel, `add jobs` writes the every-minute entry to `vercel.json` when the app has none, and tells you the line to add when it has one; on another host, a scheduler of your own calls the route with `Authorization: Bearer $CRON_SECRET`.
 
 In development, call it by hand:
 
