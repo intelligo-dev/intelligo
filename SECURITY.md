@@ -77,8 +77,8 @@ All `@intelligo-dev/*` packages are released together at one version.
 
 | Version         | Status              | Security fixes |
 | --------------- | ------------------- | -------------- |
-| 1.2.x           | Supported (current) | All severities |
-| 1.1.x and older | Unsupported         | None: upgrade  |
+| 1.3.x           | Supported (current) | All severities |
+| 1.2.x and older | Unsupported         | None: upgrade  |
 | 1.0.0-beta.\*   | Unsupported         | None: upgrade  |
 
 An older line that is still supported names the date its fixes end, as
