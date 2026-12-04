@@ -2120,6 +2120,11 @@
           "target": "lib/notification-types.tsx"
         },
         {
+          "path": "base/notifications/lib/notification-text.ts",
+          "type": "registry:file",
+          "target": "lib/notification-text.ts"
+        },
+        {
           "path": "base/notifications/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/notifications.json"

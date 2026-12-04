@@ -140,7 +140,10 @@ sync names it and you add it, with the registry's value or your own.
 `revenue.ledger.platformPaid` and the keys under `workspace.executions`
 in `admin-console`; `errors.alreadyInvited` and
 `errors.alreadyMember` in `team-settings`; `impersonation.acting` and
-`impersonation.stop` in `app-shell`. Add them to any locale you own that
+`impersonation.stop` in `app-shell`; the keys under `types` in
+`notifications`, one title and one message for each built-in
+notification, which is how a notification now reads in a locale of your
+own. Add them to any locale you own that
 the registry does not ship.
 
 **A dependency sync raises.** The auth forms are now built against

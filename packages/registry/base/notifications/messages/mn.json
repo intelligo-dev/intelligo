@@ -30,5 +30,31 @@
     "dismiss": "Уншсан болгох",
     "list": "{count, plural, one {# шинэ мэдэгдэл} other {# шинэ мэдэгдэл}}",
     "unread": "Уншаагүй"
+  },
+  "types": {
+    "quota_warning_80": {
+      "title": "Хэрэглээний анхааруулга",
+      "message": "Таны \"{workspaceName}\" ажлын орон зай сарын {allowance} эрхээсээ {used}-ийг ашигласан байна ({percentageUsed}%)."
+    },
+    "quota_warning_100": {
+      "title": "Хэрэглээний эрх дууслаа",
+      "message": "Таны \"{workspaceName}\" ажлын орон зай сарын {allowance} эрхээ бүрэн ашигласан байна. Илүү ихийг авахын тулд багцаа ахиулна уу."
+    },
+    "trial_warning_20": {
+      "title": "Туршилтын кредит дуусаж байна",
+      "message": "Таны \"{workspaceName}\" ажлын орон зайд туршилтын {totalCredits, number} кредитээс {creditsRemaining, number} үлдсэн байна ({percentageRemaining}%)."
+    },
+    "trial_depleted": {
+      "title": "Туршилтын кредит дууслаа",
+      "message": "Таны \"{workspaceName}\" ажлын орон зай туршилтын кредитээ бүгдийг ашигласан байна. AI боломжуудыг үргэлжлүүлэн ашиглахын тулд багц сонгоно уу."
+    },
+    "payment_failed": {
+      "title": "Төлбөр амжилтгүй боллоо",
+      "message": "{workspaceName}-ийн {amount} төлбөр амжилтгүй боллоо. Төлбөрийн хэрэгслээ шинэчилнэ үү."
+    },
+    "team_member_joined": {
+      "title": "Багийн шинэ гишүүн",
+      "message": "{memberName} ({memberEmail}) ажлын орон зайд нэгдлээ."
+    }
   }
 }
