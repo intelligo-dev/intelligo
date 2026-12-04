@@ -8,16 +8,17 @@
  * each of those emails goes out and may answer with the subject, the
  * body, or both. What it does not answer for is sent as written.
  *
- *     setEmailCopy(async ({ key, variables, to }) => {
- *       const t = await messagesFor(await languageOf(to));
+ *     setEmailCopy(async ({ key, variables, locale }) => {
+ *       const t = await messagesFor(locale ?? "en");
  *       return key === "welcome"
  *         ? { subject: t.welcome.subject, react: <Welcome {...variables} /> }
  *         : null;
  *     });
  *
- * The resolver is given the recipient, not a locale: whose language an
- * email is in is the product's to say, and it has the user row to say
- * it from.
+ * The resolver is given the language the recipient chose
+ * (`users.preferred_language`), or the one the sender named. It is null
+ * for an address with no account, such as someone being invited: which
+ * language that email is in is the product's to say.
  */
 
 import type React from "react";
@@ -31,6 +32,11 @@ export type EmailCopyRequest = {
   /** What the email is about: names, links, amounts. */
   variables: Record<string, string | number>;
   to: string | string[];
+  /**
+   * The language to write it in: what the sender named, or what the
+   * recipient chose. Null when neither is known.
+   */
+  locale: string | null;
 };
 
 /** What replaces the framework's words. A field left out keeps the framework's. */
@@ -54,6 +60,11 @@ const resolver = createRegistryRef<EmailCopyResolver | null>(
 /** Bind from the composition root; the last call wins, and `null` unbinds. */
 export function setEmailCopy(next: EmailCopyResolver | null): void {
   resolver.set(next);
+}
+
+/** Whether a product has bound its own copy. */
+export function hasEmailCopy(): boolean {
+  return resolver.get() !== null;
 }
 
 /** The product's copy for `email`, or null when it has none to give. */

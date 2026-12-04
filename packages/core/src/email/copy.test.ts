@@ -8,7 +8,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
 
+// The recipient's language is read from the database; here it is given.
+const mocks = vi.hoisted(() => ({
+  recipientLocale: vi.fn(async (): Promise<string | null> => null),
+}));
+vi.mock("./recipient-locale", () => ({
+  recipientLocale: mocks.recipientLocale,
+}));
+
 import { setEmailCopy } from "./copy";
+import { sendEmail } from "./send";
 import {
   resetEmailProviderCache,
   setEmailProvider,
@@ -20,6 +29,8 @@ const sent: EmailSendParams[] = [];
 
 beforeEach(() => {
   sent.length = 0;
+  mocks.recipientLocale.mockReset();
+  mocks.recipientLocale.mockResolvedValue(null);
   vi.stubEnv("EMAIL_FROM", "hello@example.test");
   setEmailProvider({
     send: async (params) => {
@@ -65,7 +76,58 @@ describe("setEmailCopy", () => {
         dashboardUrl: "https://app.example.test/dashboard",
       },
       to: "bat@example.test",
+      locale: null,
     });
+  });
+
+  it("is told the language the recipient chose, when they have an account", async () => {
+    mocks.recipientLocale.mockResolvedValue("mn");
+    const resolver = vi.fn(() => null);
+    setEmailCopy(resolver);
+
+    await welcome();
+
+    expect(mocks.recipientLocale).toHaveBeenCalledWith("bat@example.test");
+    expect(resolver).toHaveBeenCalledWith(
+      expect.objectContaining({ locale: "mn" })
+    );
+  });
+
+  it("takes the language the sender names over the recipient's own", async () => {
+    mocks.recipientLocale.mockResolvedValue("mn");
+    const resolver = vi.fn(() => null);
+    setEmailCopy(resolver);
+
+    await sendEmail({
+      to: "bat@example.test",
+      subject: "Hello",
+      html: "<p>Hello</p>",
+      locale: "de",
+      template: { key: "welcome", variables: {} },
+    });
+
+    expect(resolver).toHaveBeenCalledWith(
+      expect.objectContaining({ locale: "de" })
+    );
+    expect(mocks.recipientLocale).not.toHaveBeenCalled();
+  });
+
+  it("does not look the recipient up when no product copy is bound", async () => {
+    await welcome();
+    expect(mocks.recipientLocale).not.toHaveBeenCalled();
+  });
+
+  it("still sends, with no language, when the recipient cannot be looked up", async () => {
+    mocks.recipientLocale.mockRejectedValue(new Error("database down"));
+    const resolver = vi.fn(() => ({ subject: "Тавтай морил" }));
+    setEmailCopy(resolver);
+
+    await welcome();
+
+    expect(resolver).toHaveBeenCalledWith(
+      expect.objectContaining({ locale: null })
+    );
+    expect(sent[0]!.subject).toBe("Тавтай морил");
   });
 
   it("replaces the subject and the body with the product's", async () => {

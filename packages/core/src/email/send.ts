@@ -1,8 +1,9 @@
 import { render } from "@react-email/components";
 import type React from "react";
 import { createLogger } from "../logger";
-import { resolveEmailCopy, type EmailCopy } from "./copy";
+import { hasEmailCopy, resolveEmailCopy, type EmailCopy } from "./copy";
 import { getEmailProvider, type EmailTemplateRef } from "./provider";
+import { recipientLocale } from "./recipient-locale";
 
 // Recipients go out as `recipientEmail`, which the logger masks in
 // production; subjects can carry user-written names, so they stay out.
@@ -27,6 +28,11 @@ export interface SendEmailParams {
    * providers (Loops); ignored by HTML-capable providers (Resend).
    */
   template?: EmailTemplateRef;
+  /**
+   * The language to write it in, handed to the product's copy
+   * (`setEmailCopy`). Left out, it is the language the recipient chose.
+   */
+  locale?: string;
 }
 
 export interface SendEmailWithComponentParams {
@@ -45,6 +51,11 @@ export interface SendEmailWithComponentParams {
    * providers (Loops); ignored by HTML-capable providers (Resend).
    */
   template?: EmailTemplateRef;
+  /**
+   * The language to write it in, handed to the product's copy
+   * (`setEmailCopy`). Left out, it is the language the recipient chose.
+   */
+  locale?: string;
 }
 
 export interface SendEmailResult {
@@ -93,6 +104,19 @@ function delay(ms: number): Promise<void> {
 }
 
 /**
+ * The recipient's own language, or null when it cannot be read: an
+ * email is not held up, or lost, for want of knowing it.
+ */
+async function languageOf(to: string | string[]): Promise<string | null> {
+  try {
+    return await recipientLocale(to);
+  } catch (error) {
+    log.warn("The recipient's language could not be read", { error });
+    return null;
+  }
+}
+
+/**
  * The product's own words for one of the framework's emails, when a
  * resolver is bound (`setEmailCopy`) and answers for it. A resolver
  * that throws costs the translation, never the email: a password reset
@@ -101,12 +125,13 @@ function delay(ms: number): Promise<void> {
 async function productCopy(
   params: SendEmailParams | SendEmailWithComponentParams
 ): Promise<EmailCopy | null> {
-  if (!params.template) return null;
+  if (!params.template || !hasEmailCopy()) return null;
   try {
     return await resolveEmailCopy({
       key: params.template.key,
       variables: params.template.variables ?? {},
       to: params.to,
+      locale: params.locale ?? (await languageOf(params.to)),
     });
   } catch (error) {
     log.error("The email copy resolver failed; sending the default", {

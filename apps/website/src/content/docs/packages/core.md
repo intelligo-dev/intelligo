@@ -257,8 +257,8 @@ translation, never the email:
 ```tsx
 import { setEmailCopy } from "@intelligo-dev/core/email";
 
-setEmailCopy(async ({ key, variables, to }) => {
-  const t = await messagesFor(await languageOf(to));
+setEmailCopy(async ({ key, variables, locale }) => {
+  const t = await messagesFor(locale ?? "en");
   if (key === "welcome") {
     return { subject: t.welcome.subject, react: <Welcome {...variables} /> };
   }
@@ -266,8 +266,10 @@ setEmailCopy(async ({ key, variables, to }) => {
 });
 ```
 
-It is given the recipient and not a locale: whose language an email is in is
-yours to say. The keys are `welcome`, `verify-email`, `password-reset`,
+`locale` is the language the recipient chose (`users.preferred_language`), or
+the one a caller of `sendEmail` named with `locale`. It is null for an address
+with no account, such as someone being invited, and which language that email
+is in is yours to say. The keys are `welcome`, `verify-email`, `password-reset`,
 `workspace-invitation`, `quota-warning`, `quota-exceeded`, `trial-warning`,
 `trial-depleted`, `trial-expiry`, `payment-failed` and
 `subscription-confirmed`.
