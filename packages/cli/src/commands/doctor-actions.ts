@@ -337,7 +337,7 @@ const SKIPPED_DIRS = new Set([
 ]);
 
 /** The app's TypeScript sources, as paths relative to it. */
-function sourceFiles(appRoot: string): string[] {
+export function appSourceFiles(appRoot: string): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {
@@ -390,7 +390,7 @@ export function checkActions(appRoot: string): CheckResult[] {
     {};
   const report = findUnguarded(
     ts,
-    sourceFiles(appRoot).map((file) => ({
+    appSourceFiles(appRoot).map((file) => ({
       file,
       text: readFileSync(path.join(appRoot, file), "utf8"),
     })),

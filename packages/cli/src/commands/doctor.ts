@@ -25,6 +25,7 @@ import {
 } from "../migrations-dir.js";
 import { findWorkspaceRoot, workspacePackages } from "../registry-items.js";
 import { checkEnvironment } from "./doctor-env.js";
+import { checkDeprecations } from "./doctor-deprecations.js";
 import { checkNavLinks } from "./doctor-nav.js";
 import { checkSeamBoundaries } from "./doctor-seams.js";
 import { checkPackageVersions } from "./doctor-versions.js";
@@ -337,6 +338,8 @@ export function runChecks(options: DoctorOptions = {}): CheckResult[] {
 
   // One framework: every package at the same version, one copy of core.
   results.push(...checkPackageVersions(root));
+  // API the next major removes, still used in the app's own source.
+  results.push(...checkDeprecations(root));
 
   // 3. Billing product. The engine has no built-in default catalogue;
   //    an unset product means every plan lookup returns nothing and

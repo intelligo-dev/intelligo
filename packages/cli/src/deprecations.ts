@@ -6,9 +6,10 @@
  * each package's src and to the items under packages/registry/base. A code is
  * never reused: a removed entry's code moves to REMOVED_CODES.
  *
- * No command imports it yet. It ships in the CLI package as data, so that
- * `intelligo upgrade --check` and `doctor` can report the deprecations a
- * project still uses from the same list the sources are held to.
+ * `intelligo doctor` reads an app's own source against it and warns
+ * about each entry still in use (commands/doctor-deprecations.ts), so
+ * a project hears of a removal from the same list the sources are held
+ * to.
  */
 export type Deprecation = {
   /** `INTELLIGO_DEPnnnn`, the code a `@deprecated` tag names. */
