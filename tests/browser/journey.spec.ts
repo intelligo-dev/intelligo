@@ -1,28 +1,14 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
+import { send, signUp, uniqueEmail } from "./support";
+
 /**
  * One account through the reference app. Serial: each step relies on
  * the session and the workspace the previous one created.
  */
 test.describe.configure({ mode: "serial" });
 
-const email = `e2e+${Date.now()}@example.com`;
-/** Passes the sign-up schema: 8+ characters, an upper, a lower and a digit. */
-const password = "Browser-Journey-0";
-
-/**
- * Types into the composer and sends. Text typed before the page has
- * hydrated is dropped, so it types again until the send button enables.
- */
-async function send(page: Page, text: string): Promise<void> {
-  const input = page.getByPlaceholder("Send a message…");
-  const button = page.getByRole("button", { name: "Send message" });
-  await expect(async () => {
-    await input.fill(text);
-    await expect(button).toBeEnabled({ timeout: 1_000 });
-  }).toPass({ timeout: 20_000 });
-  await button.click();
-}
+const email = uniqueEmail("journey");
 
 test.describe("reference app journey", () => {
   let context: BrowserContext;
@@ -35,16 +21,7 @@ test.describe("reference app journey", () => {
   test.afterAll(() => context.close());
 
   test("signs up and lands in a workspace", async () => {
-    await page.goto("/signup");
-    await page.getByLabel("Name").fill("Browser Journey");
-    await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Password", { exact: true }).fill(password);
-    await page.getByLabel("Confirm password").fill(password);
-    await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page.getByText(/Password must contain/)).toHaveCount(0);
-    await expect(page).toHaveURL(/\/onboarding/);
-    await page.getByRole("button", { name: "Skip for now" }).click();
-    await expect(page).toHaveURL(/\/dashboard/);
+    await signUp(page, { name: "Browser Journey", email });
   });
 
   test("shows the workspace's plan", async () => {

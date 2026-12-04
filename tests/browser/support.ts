@@ -31,11 +31,21 @@ export async function fillSignUp(
   await expect(page.getByText(/Password must contain/)).toHaveCount(0);
 }
 
-/** Signs up and skips onboarding: the page ends on the dashboard. */
+/**
+ * Signs up and skips onboarding: the page ends on the dashboard.
+ *
+ * The app allows an address a few sign-ups a minute, and every spec's
+ * account comes from this one. The count is the test database's, so it
+ * is emptied first: the limit is tested where it is defined, and here
+ * it would only make the suite depend on how fast it runs.
+ */
 export async function signUp(
   page: Page,
   account: { name: string; email: string }
 ): Promise<void> {
+  await withDatabase((client) =>
+    client.query(`DELETE FROM rate_limits WHERE key LIKE '%/sign-up/%'`)
+  );
   await page.goto("/signup");
   await fillSignUp(page, account);
   await expect(page).toHaveURL(/\/onboarding/);
