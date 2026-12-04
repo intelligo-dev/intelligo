@@ -76,6 +76,25 @@ export const DELETE = withWorkspace<{ params: Promise<{ id: string }> }>(
 );
 ```
 
+`errorResponse(error)` ends a handler's `catch` for an error the route has no
+answer of its own for. A typed error of the framework's (a service's
+`not_found`, `forbidden`, `invalid_input`, a guard's refusal) becomes its
+status and `{ "error": <code> }`; anything else is logged whole and answered
+as a 500 whose body is `{ "error": "internal_error" }`. The error's message
+never reaches the response:
+
+```ts
+import { errorResponse, withWorkspace } from "@intelligo-dev/next/route";
+
+export const GET = withWorkspace(async (request, { workspace, user }) => {
+  try {
+    return Response.json(await conversations.getConversation(actor, id));
+  } catch (error) {
+    return errorResponse(error);
+  }
+});
+```
+
 A route that begins an execution answers a refused one with
 `executionRefusalResponse(run)`: 402 `QUOTA_EXCEEDED` for what the workspace
 can fix by paying, 503 for what only the deployment can (`MODEL_UNAVAILABLE`,

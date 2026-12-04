@@ -3050,6 +3050,25 @@ export const DELETE = withWorkspace<{ params: Promise<{ id: string }> }>(
 );
 ```
 
+`errorResponse(error)` ends a handler's `catch` for an error the route has no
+answer of its own for. A typed error of the framework's (a service's
+`not_found`, `forbidden`, `invalid_input`, a guard's refusal) becomes its
+status and `{ "error": <code> }`; anything else is logged whole and answered
+as a 500 whose body is `{ "error": "internal_error" }`. The error's message
+never reaches the response:
+
+```ts
+import { errorResponse, withWorkspace } from "@intelligo-dev/next/route";
+
+export const GET = withWorkspace(async (request, { workspace, user }) => {
+  try {
+    return Response.json(await conversations.getConversation(actor, id));
+  } catch (error) {
+    return errorResponse(error);
+  }
+});
+```
+
 A route that begins an execution answers a refused one with
 `executionRefusalResponse(run)`: 402 `QUOTA_EXCEEDED` for what the workspace
 can fix by paying, 503 for what only the deployment can (`MODEL_UNAVAILABLE`,
@@ -5355,6 +5374,30 @@ export async function placeOrder(input: unknown) {
 ```
 
 Handle the errors you have copy for first. A caller the auth guard refused, signed out or not a member, is not a fault: `actionFailure` returns the message for it and logs nothing.
+
+## A Route Handler that fails
+
+A route answers with a status, so the same job has a different shape there. `errorResponse` from `@intelligo-dev/next/route` ends the `catch`: a typed error of the framework's becomes its status and `{ "error": <code> }`, and anything else is logged whole and answered as a 500 whose body says only `internal_error`.
+
+```ts title="app/api/orders/[id]/route.ts"
+import { errorResponse, withWorkspace } from "@intelligo-dev/next/route";
+
+export const GET = withWorkspace<{ params: Promise<{ id: string }> }>(
+  async (request, { workspace }, { params }) => {
+    try {
+      const { id } = await params;
+      return Response.json(await orders.get(workspace.id, id));
+    } catch (error) {
+      if (isOrderError(error)) {
+        return Response.json({ error: error.code }, { status: 422 });
+      }
+      return errorResponse(error);
+    }
+  }
+);
+```
+
+A service's `not_found` is a 404, `forbidden` a 403, `invalid_input` a 400, a conflict such as `already_member` a 409, and `rate_limited` a 429. The client switches on the code; the error's message stays in the log.
 
 ## Errors Next.js catches
 

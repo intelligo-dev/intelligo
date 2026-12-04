@@ -31,6 +31,8 @@ import {
 } from "@intelligo-dev/auth";
 import { requestIdFrom, withLogContext } from "@intelligo-dev/core/logger";
 
+export { errorResponse } from "./error-response";
+
 /** What `requireAuth()` resolves: the session and its user. */
 export type AuthContext = Awaited<ReturnType<typeof requireAuth>>;
 

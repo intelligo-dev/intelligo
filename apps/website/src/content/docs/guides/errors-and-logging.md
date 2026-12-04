@@ -69,6 +69,30 @@ export async function placeOrder(input: unknown) {
 
 Handle the errors you have copy for first. A caller the auth guard refused, signed out or not a member, is not a fault: `actionFailure` returns the message for it and logs nothing.
 
+## A Route Handler that fails
+
+A route answers with a status, so the same job has a different shape there. `errorResponse` from `@intelligo-dev/next/route` ends the `catch`: a typed error of the framework's becomes its status and `{ "error": <code> }`, and anything else is logged whole and answered as a 500 whose body says only `internal_error`.
+
+```ts title="app/api/orders/[id]/route.ts"
+import { errorResponse, withWorkspace } from "@intelligo-dev/next/route";
+
+export const GET = withWorkspace<{ params: Promise<{ id: string }> }>(
+  async (request, { workspace }, { params }) => {
+    try {
+      const { id } = await params;
+      return Response.json(await orders.get(workspace.id, id));
+    } catch (error) {
+      if (isOrderError(error)) {
+        return Response.json({ error: error.code }, { status: 422 });
+      }
+      return errorResponse(error);
+    }
+  }
+);
+```
+
+A service's `not_found` is a 404, `forbidden` a 403, `invalid_input` a 400, a conflict such as `already_member` a 409, and `rate_limited` a 429. The client switches on the code; the error's message stays in the log.
+
 ## Errors Next.js catches
 
 An error thrown while rendering a page, in a Server Action or in a Route Handler reaches `onRequestError` in `instrumentation.ts`. The scaffold's version logs one line with the route and never the request's headers or cookies. The route-error boundaries report only what reaches the browser, so this is where a server failure is seen at all.
