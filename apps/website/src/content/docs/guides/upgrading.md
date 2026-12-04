@@ -69,6 +69,9 @@ the deploy:
 - `0018_message_stop_reason` adds nullable `stop_reason` and `stop_code`
   columns to `messages`. A reply stored before it has neither and reads
   as finished.
+- `0019_two_factor` adds the `two_factor` table and a
+  `two_factor_enabled` column on `users`, false for everyone until they
+  set an authenticator up.
 
 `intelligo doctor` now warns when the database keeps time off UTC. The
 schema's timestamps carry no zone, so a database on local time stamps
@@ -129,8 +132,8 @@ own through every sync, list `app/globals.css` under `registry.owned`.
 The file is then yours to keep current: when a release adds a token, the
 sync names it and you add it, with the registry's value or your own.
 
-**Messages.** New keys arrive in the files sync merges: `password.show`
-and `password.hide` in `auth-login`; `route.spendCapReached`,
+**Messages.** New keys arrive in the files sync merges: `password.show`,
+`password.hide` and the keys under `twoFactor` in `auth-login`; `route.spendCapReached`,
 `creditBanner.spendCap`, `creditBanner.spendCapUntil`,
 `creditBanner.spendCapDescription`, `message.unanswered`, the four
 `message.stopped.*` keys and the five under `canvas.unsaved` in `chat`;
@@ -300,8 +303,13 @@ From 1.3.0:
   `lib/auth.ts` the composition root imports, and
   `createIntelligoAuthClient({ plugins })` for the client half.
 - A security page: `pnpm exec shadcn add @intelligo/security-settings`
-  installs `/settings/security`, where a person changes their password
-  and sees and ends the sessions their account is signed in from. Add
+  installs `/settings/security`, where a person changes their password,
+  turns two-step sign-in on or off, and sees and ends the sessions their
+  account is signed in from. Without the page nobody can turn two-step
+  sign-in on, and sign-in is as it was; the synced `auth-login` form
+  already asks for the code of an account that has it.
+  `PLATFORM_ADMIN_REQUIRE_2FA=true` refuses the console to a platform
+  admin without it. Add
   its tab to `lib/settings-nav.ts` (`value: "security"`, `href:
 "/settings/security"`, `titleKey: "settings-shell.tabs.security"`) and
   the `tabs.security` key to the `settings-shell` messages.

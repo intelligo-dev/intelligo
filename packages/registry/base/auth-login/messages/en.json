@@ -13,6 +13,21 @@
     "show": "Show password",
     "hide": "Hide password"
   },
+  "twoFactor": {
+    "prompt": "Enter the 6-digit code from your authenticator app.",
+    "backupPrompt": "Enter one of the backup codes you saved when you set two-step sign-in up. Each works once.",
+    "codeLabel": "Code",
+    "backupLabel": "Backup code",
+    "submit": "Verify",
+    "submitting": "Verifying…",
+    "useBackup": "Use a backup code",
+    "useApp": "Use the authenticator app",
+    "back": "Back",
+    "errors": {
+      "wrongCode": "That code is not right, or has expired. Try the one showing now.",
+      "tooMany": "Too many attempts. Wait a moment and try again."
+    }
+  },
   "loginForm": {
     "emailLabel": "Email",
     "passwordLabel": "Password",

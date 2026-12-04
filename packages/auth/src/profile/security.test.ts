@@ -134,6 +134,20 @@ describe("revokeSession", () => {
   });
 });
 
+describe("twoFactorEnabled", () => {
+  it("is off for an account that never set an authenticator up", async () => {
+    expect(await createAccountSecurityService().twoFactorEnabled()).toBe(false);
+  });
+
+  it("is on once the session's user says so", async () => {
+    mocks.requireAuth.mockResolvedValue({
+      user: { id: "user_1", twoFactorEnabled: true },
+      session: { id: "s_here" },
+    });
+    expect(await createAccountSecurityService().twoFactorEnabled()).toBe(true);
+  });
+});
+
 describe("revokeOtherSessions", () => {
   it("ends every session but this one", async () => {
     await createAccountSecurityService().revokeOtherSessions();

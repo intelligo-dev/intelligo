@@ -5,7 +5,10 @@
 
 import { createAuthClient } from "better-auth/react";
 import type { BetterAuthClientPlugin } from "better-auth/client";
-import { organizationClient } from "better-auth/client/plugins";
+import {
+  organizationClient,
+  twoFactorClient,
+} from "better-auth/client/plugins";
 
 /**
  * A client with a product's own plugins beside the framework's: the
@@ -23,7 +26,14 @@ export function createIntelligoAuthClient<
   return createAuthClient({
     // Providers declared with OAUTH_PROVIDERS need no client plugin: from
     // Better-Auth 1.7 they are social providers, `signIn.social({ provider })`.
-    plugins: [organizationClient(), ...((options.plugins ?? []) as Plugins)],
+    plugins: [
+      organizationClient(),
+      // The second step of sign-in. No redirect is set: the sign-in form
+      // reads `twoFactorRedirect` from the answer and asks for the code
+      // in place.
+      twoFactorClient(),
+      ...((options.plugins ?? []) as Plugins),
+    ],
   });
 }
 

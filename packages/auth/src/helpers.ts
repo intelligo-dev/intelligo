@@ -223,6 +223,22 @@ export async function requirePlatformAdmin(): Promise<{
     throw new AuthGuardError("forbidden");
   }
 
+  // A deployment may hold its admins to a second step: the console
+  // reads every workspace, and a password alone is one phished email
+  // away from that.
+  if (
+    process.env.PLATFORM_ADMIN_REQUIRE_2FA === "true" &&
+    !(user as { twoFactorEnabled?: boolean | null }).twoFactorEnabled
+  ) {
+    log.warn("Refused a platform admin without two-step sign-in", {
+      userId: user.id,
+    });
+    throw new AuthGuardError(
+      "forbidden",
+      "Platform admins must turn two-step sign-in on first."
+    );
+  }
+
   // Promote on first use so the row, not the environment, is what
   // every other check reads. A failure here must not lock an admin out
   // mid-incident — they are already authorized by the allowlist.

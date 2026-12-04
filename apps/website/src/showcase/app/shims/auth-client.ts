@@ -47,6 +47,12 @@ export const authClient = {
     ok({ status: true }, callbacks),
   resetPassword: (_body: unknown, callbacks?: Callbacks) =>
     ok({ status: true }, callbacks),
+  twoFactor: {
+    verifyTotp: (_body: unknown, callbacks?: Callbacks) =>
+      ok({ token: "preview" }, callbacks),
+    verifyBackupCode: (_body: unknown, callbacks?: Callbacks) =>
+      ok({ token: "preview" }, callbacks),
+  },
   organization: {
     create: (_body: unknown, callbacks?: Callbacks) =>
       ok({ id: "org_preview" }, callbacks),

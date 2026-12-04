@@ -146,7 +146,20 @@ export function createAccountSecurityService() {
     }
   }
 
-  return { listSessions, revokeSession, revokeOtherSessions };
+  /** Whether sign-in asks the caller for an authenticator's code. */
+  async function twoFactorEnabled(): Promise<boolean> {
+    const { user } = await caller();
+    return Boolean(
+      (user as { twoFactorEnabled?: boolean | null }).twoFactorEnabled
+    );
+  }
+
+  return {
+    listSessions,
+    revokeSession,
+    revokeOtherSessions,
+    twoFactorEnabled,
+  };
 }
 
 export type AccountSecurityService = ReturnType<

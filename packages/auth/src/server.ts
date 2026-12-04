@@ -22,6 +22,7 @@ import {
   member,
   invitation,
   rateLimits,
+  twoFactor as twoFactorTable,
 } from "@intelligo-dev/core/db/schema";
 import {
   ConsoleProvider,
@@ -118,6 +119,7 @@ export function adapterTables(
     member: member,
     invitation: invitation,
     rateLimit: rateLimits,
+    twoFactor: twoFactorTable,
   };
 }
 

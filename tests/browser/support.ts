@@ -54,6 +54,15 @@ export async function signUp(
 }
 
 /**
+ * Empties every request count of the test database. A spec that makes
+ * the same kind of request several times in a few seconds calls it
+ * between them, for the reason `signUp` gives.
+ */
+export async function clearRateLimits(): Promise<void> {
+  await withDatabase((client) => client.query(`DELETE FROM rate_limits`));
+}
+
+/**
  * Signs an existing account in: the page ends on the dashboard. The
  * sign-in count is emptied first, for the reason `signUp` gives.
  */

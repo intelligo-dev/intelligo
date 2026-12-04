@@ -19,6 +19,7 @@ import { Input } from "@showcase/components/ui/input";
 import { Field, FieldError, FieldLabel } from "@showcase/components/ui/field";
 import { Spinner } from "@showcase/components/ui/spinner";
 import { PasswordInput } from "@showcase/components/auth/password-input";
+import { TwoFactorStep } from "@showcase/components/auth/two-factor-step";
 import { authConfig } from "@showcase/lib/auth-config";
 import { loginSchema, type LoginInput } from "@showcase/lib/auth-validation";
 
@@ -29,6 +30,7 @@ export function LoginForm({ next = "/dashboard" }: { next?: string }) {
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [secondStep, setSecondStep] = useState(false);
 
   const {
     register,
@@ -57,12 +59,24 @@ export function LoginForm({ next = "/dashboard" }: { next?: string }) {
         return;
       }
 
+      // The password was right and the account has an authenticator:
+      // nothing is signed in until its code is.
+      if ((result.data as { twoFactorRedirect?: boolean }).twoFactorRedirect) {
+        setIsLoading(false);
+        setSecondStep(true);
+        return;
+      }
+
       router.push(next);
     } catch (error) {
       console.error("Login error:", error);
       setFormError(t("loginForm.errors.unexpected"));
       setIsLoading(false);
     }
+  }
+
+  if (secondStep) {
+    return <TwoFactorStep next={next} onBack={() => setSecondStep(false)} />;
   }
 
   return (

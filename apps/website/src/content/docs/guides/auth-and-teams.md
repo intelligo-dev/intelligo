@@ -170,7 +170,9 @@ export const auth = configureAuth({
 });
 ```
 
-The `security-settings` block is the page for a signed-in person: change the password, which signs the account out everywhere else, and see and end the sessions it is signed in from. Its list comes from `createAccountSecurityService()`, whose `listSessions`, `revokeSession` and `revokeOtherSessions` each resolve the caller and look a session up among the caller's own. An admin acting as a user reads the list and can end nothing: the password, the email, the account's deletion and its sessions are the owner's.
+Two-step sign-in is part of the instance: a person who sets an authenticator app up is asked for its six-digit code after the password, or for one of the backup codes shown at setup. The sign-in form asks in place, and nothing is signed in until a code is accepted. Sign-in is unchanged for everyone who has not set it up.
+
+The `security-settings` block is the page for a signed-in person: change the password, which signs the account out everywhere else, turn two-step sign-in on or off, and see and end the sessions it is signed in from. Its list comes from `createAccountSecurityService()`, whose `listSessions`, `revokeSession` and `revokeOtherSessions` each resolve the caller and look a session up among the caller's own. An admin acting as a user reads the list and can end nothing: the password, the email, the account's deletion and its sessions are the owner's.
 
 ## Invitations and the team service
 
@@ -223,6 +225,8 @@ The first time a user gets a workspace, `ensureUserWorkspace` calls `onWorkspace
 ## Platform admins
 
 A platform admin is a row, not a workspace role: `users.role` holds `platform-admin`. List emails in `PLATFORM_ADMIN_EMAILS`, comma-separated; `requirePlatformAdmin()` promotes a listed user into the column the first time it runs, and throws `"Insufficient permissions"` for anyone with neither. The allowlist counts a verified address only; on a development machine with no email provider, verify through the link the console provider logs, or run `intelligo admin grant <email>`, which writes the column directly. Never gate a cross-workspace surface on `owner`: every signup owns a workspace.
+
+`PLATFORM_ADMIN_REQUIRE_2FA=true` holds the console to admins who have turned two-step sign-in on: one without it is refused, and promoted only once they have it.
 
 Impersonation goes through `startImpersonation({ targetUserId, reason })` and `stopImpersonation({ targetUserId })` from `@intelligo-dev/admin`. Starting requires a platform admin and a reason, writes the audit event first and aborts if it cannot be written, lasts at most 30 minutes, and refuses another admin as the target; stopping is audited too. `impersonateUser` in `@intelligo-dev/auth` verifies the caller is a platform admin and the target is not, but writes no audit event, so call the admin functions instead.
 

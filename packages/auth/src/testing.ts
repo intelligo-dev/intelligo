@@ -21,6 +21,8 @@
  * Import from `@intelligo-dev/auth/testing`, in tests only.
  */
 
+export { totpCode } from "./totp-code";
+
 /** One signed-in user: what a request from them carries. */
 export type TestActor = {
   userId: string;

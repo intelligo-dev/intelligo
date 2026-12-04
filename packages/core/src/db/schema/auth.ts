@@ -42,6 +42,11 @@ export const users = pgTable(
     banned: boolean("banned").notNull().default(false),
     banReason: text("ban_reason"),
     banExpires: timestamp("ban_expires"),
+    /**
+     * Set by Better-Auth's two-factor plugin once a person has confirmed
+     * an authenticator: sign-in then asks for a code after the password.
+     */
+    twoFactorEnabled: boolean("two_factor_enabled").default(false),
   },
   (table) => [
     // Finding the platform admins: a handful of rows among many.
@@ -117,6 +122,29 @@ export const verifications = pgTable("verifications", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
+
+/**
+ * A person's authenticator, for Better-Auth's two-factor plugin: the
+ * secret and the backup codes, both encrypted with the auth secret.
+ * `verified` turns true with the first code the person enters; the
+ * failure count and `locked_until` are the plugin's own limit on wrong
+ * codes.
+ */
+export const twoFactor = pgTable(
+  "two_factor",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    secret: text("secret").notNull(),
+    backupCodes: text("backup_codes").notNull(),
+    verified: boolean("verified").default(true),
+    failedVerificationCount: integer("failed_verification_count").default(0),
+    lockedUntil: timestamp("locked_until"),
+  },
+  (table) => [index("two_factor_user_id_idx").on(table.userId)]
+);
 
 /**
  * Better-Auth's request counters, kept in the database so every instance

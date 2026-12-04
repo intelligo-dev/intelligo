@@ -489,6 +489,34 @@ describe("requirePlatformAdmin", () => {
     });
   });
 
+  it("refuses an admin without two-step sign-in when the deployment requires it, before promoting them", async () => {
+    vi.stubEnv("PLATFORM_ADMIN_EMAILS", "u@example.com");
+    vi.stubEnv("PLATFORM_ADMIN_REQUIRE_2FA", "true");
+    getSessionMock.mockResolvedValue({
+      session: sessionFixture,
+      user: userFixture,
+    });
+
+    await expect(requirePlatformAdmin()).rejects.toMatchObject({
+      code: "forbidden",
+      message: expect.stringMatching(/two-step sign-in/),
+    });
+    expect(updateSetMock).not.toHaveBeenCalled();
+  });
+
+  it("passes an admin with two-step sign-in on when the deployment requires it", async () => {
+    vi.stubEnv("PLATFORM_ADMIN_EMAILS", "u@example.com");
+    vi.stubEnv("PLATFORM_ADMIN_REQUIRE_2FA", "true");
+    getSessionMock.mockResolvedValue({
+      session: sessionFixture,
+      user: { ...userFixture, twoFactorEnabled: true },
+    });
+
+    await expect(requirePlatformAdmin()).resolves.toMatchObject({
+      promoted: true,
+    });
+  });
+
   it("types a signed-in non-admin as forbidden", async () => {
     vi.stubEnv("PLATFORM_ADMIN_EMAILS", "");
     getSessionMock.mockResolvedValue({

@@ -1818,6 +1818,11 @@
           "target": "components/auth/password-input.tsx"
         },
         {
+          "path": "base/auth-login/components/two-factor-step.tsx",
+          "type": "registry:component",
+          "target": "components/auth/two-factor-step.tsx"
+        },
+        {
           "path": "base/auth-login/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/auth-login.json"
@@ -2907,6 +2912,11 @@
           "path": "base/security-settings/components/session-list.tsx",
           "type": "registry:component",
           "target": "components/security/session-list.tsx"
+        },
+        {
+          "path": "base/security-settings/components/two-factor-settings.tsx",
+          "type": "registry:component",
+          "target": "components/security/two-factor-settings.tsx"
         },
         {
           "path": "base/security-settings/messages/en.json",

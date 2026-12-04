@@ -147,6 +147,7 @@ Source: https://intelligo.dev/docs/getting-started/environment
 | `LOG_LEVEL` | How much the server logs: fatal, error, warn, info, debug or trace. Defaults to info in production and debug elsewhere. |
 | `LOG_FULL_IDS` | In production the log shortens every id. Set to 1 to write the ids of runs, requests, jobs and conversations whole, so a line can be looked up against its row. Ids of people and workspaces stay shortened. |
 | `PLATFORM_ADMIN_EMAILS` | Comma-separated emails allowed to reach the Intelligo admin console. Closed by default: with no value, nobody is a platform admin. |
+| `PLATFORM_ADMIN_REQUIRE_2FA` | Set to true to refuse the console to a platform admin who has not turned two-step sign-in on (Settings, Security). |
 | `ACCOUNT_DELETION_GRACE_DAYS` | Days a deleted account can still be restored before it is purged (default 30). The restore screen and the purge both read it. |
 
 ---
@@ -4926,7 +4927,9 @@ export const auth = configureAuth({
 });
 ```
 
-The `security-settings` block is the page for a signed-in person: change the password, which signs the account out everywhere else, and see and end the sessions it is signed in from. Its list comes from `createAccountSecurityService()`, whose `listSessions`, `revokeSession` and `revokeOtherSessions` each resolve the caller and look a session up among the caller's own. An admin acting as a user reads the list and can end nothing: the password, the email, the account's deletion and its sessions are the owner's.
+Two-step sign-in is part of the instance: a person who sets an authenticator app up is asked for its six-digit code after the password, or for one of the backup codes shown at setup. The sign-in form asks in place, and nothing is signed in until a code is accepted. Sign-in is unchanged for everyone who has not set it up.
+
+The `security-settings` block is the page for a signed-in person: change the password, which signs the account out everywhere else, turn two-step sign-in on or off, and see and end the sessions it is signed in from. Its list comes from `createAccountSecurityService()`, whose `listSessions`, `revokeSession` and `revokeOtherSessions` each resolve the caller and look a session up among the caller's own. An admin acting as a user reads the list and can end nothing: the password, the email, the account's deletion and its sessions are the owner's.
 
 ## Invitations and the team service
 
@@ -4979,6 +4982,8 @@ The first time a user gets a workspace, `ensureUserWorkspace` calls `onWorkspace
 ## Platform admins
 
 A platform admin is a row, not a workspace role: `users.role` holds `platform-admin`. List emails in `PLATFORM_ADMIN_EMAILS`, comma-separated; `requirePlatformAdmin()` promotes a listed user into the column the first time it runs, and throws `"Insufficient permissions"` for anyone with neither. The allowlist counts a verified address only; on a development machine with no email provider, verify through the link the console provider logs, or run `intelligo admin grant <email>`, which writes the column directly. Never gate a cross-workspace surface on `owner`: every signup owns a workspace.
+
+`PLATFORM_ADMIN_REQUIRE_2FA=true` holds the console to admins who have turned two-step sign-in on: one without it is refused, and promoted only once they have it.
 
 Impersonation goes through `startImpersonation({ targetUserId, reason })` and `stopImpersonation({ targetUserId })` from `@intelligo-dev/admin`. Starting requires a platform admin and a reason, writes the audit event first and aborts if it cannot be written, lasts at most 30 minutes, and refuses another admin as the target; stopping is audited too. `impersonateUser` in `@intelligo-dev/auth` verifies the caller is a platform admin and the target is not, but writes no audit event, so call the admin functions instead.
 
@@ -5781,6 +5786,9 @@ the deploy:
 - `0018_message_stop_reason` adds nullable `stop_reason` and `stop_code`
   columns to `messages`. A reply stored before it has neither and reads
   as finished.
+- `0019_two_factor` adds the `two_factor` table and a
+  `two_factor_enabled` column on `users`, false for everyone until they
+  set an authenticator up.
 
 `intelligo doctor` now warns when the database keeps time off UTC. The
 schema's timestamps carry no zone, so a database on local time stamps
@@ -5841,8 +5849,8 @@ own through every sync, list `app/globals.css` under `registry.owned`.
 The file is then yours to keep current: when a release adds a token, the
 sync names it and you add it, with the registry's value or your own.
 
-**Messages.** New keys arrive in the files sync merges: `password.show`
-and `password.hide` in `auth-login`; `route.spendCapReached`,
+**Messages.** New keys arrive in the files sync merges: `password.show`,
+`password.hide` and the keys under `twoFactor` in `auth-login`; `route.spendCapReached`,
 `creditBanner.spendCap`, `creditBanner.spendCapUntil`,
 `creditBanner.spendCapDescription`, `message.unanswered`, the four
 `message.stopped.*` keys and the five under `canvas.unsaved` in `chat`;
@@ -6012,8 +6020,13 @@ From 1.3.0:
   `lib/auth.ts` the composition root imports, and
   `createIntelligoAuthClient({ plugins })` for the client half.
 - A security page: `pnpm exec shadcn add @intelligo/security-settings`
-  installs `/settings/security`, where a person changes their password
-  and sees and ends the sessions their account is signed in from. Add
+  installs `/settings/security`, where a person changes their password,
+  turns two-step sign-in on or off, and sees and ends the sessions their
+  account is signed in from. Without the page nobody can turn two-step
+  sign-in on, and sign-in is as it was; the synced `auth-login` form
+  already asks for the code of an account that has it.
+  `PLATFORM_ADMIN_REQUIRE_2FA=true` refuses the console to a platform
+  admin without it. Add
   its tab to `lib/settings-nav.ts` (`value: "security"`, `href:
 "/settings/security"`, `titleKey: "settings-shell.tabs.security"`) and
   the `tabs.security` key to the `settings-shell` messages.

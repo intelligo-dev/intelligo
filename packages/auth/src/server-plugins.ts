@@ -6,11 +6,16 @@
  */
 
 import { APIError } from "better-auth/api";
-import { admin, genericOAuth, organization } from "better-auth/plugins";
+import {
+  admin,
+  genericOAuth,
+  organization,
+  twoFactor,
+} from "better-auth/plugins";
 import { createAccessControl } from "better-auth/plugins/access";
 import { defaultStatements, userAc } from "better-auth/plugins/admin/access";
 
-import { sendInvitationEmail } from "@intelligo-dev/core/email";
+import { emailBrand, sendInvitationEmail } from "@intelligo-dev/core/email";
 import { runInBackground } from "@intelligo-dev/core/request-context";
 
 import { invitationLinks } from "./invitation-links";
@@ -44,6 +49,7 @@ const OAUTH_PROVIDERS = oauthProviderConfigs(process.env);
 export const FRAMEWORK_PLUGIN_IDS: readonly string[] = [
   "organization",
   "admin",
+  "two-factor",
   "generic-oauth",
 ];
 
@@ -110,6 +116,10 @@ export function frameworkPlugins(appUrl: string) {
   return [
     workspaces(appUrl),
     platformAdmin(),
+    // A second step for whoever sets an authenticator up; sign-in is
+    // unchanged for everyone else. The issuer is the name the app
+    // shows beside the code.
+    twoFactor({ issuer: emailBrand().name || new URL(appUrl).host }),
     ...(OAUTH_PROVIDERS.length > 0
       ? [genericOAuth({ config: OAUTH_PROVIDERS })]
       : []),

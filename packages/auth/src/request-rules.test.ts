@@ -79,6 +79,9 @@ describe("ownerOnly", () => {
     "/revoke-session",
     "/revoke-sessions",
     "/revoke-other-sessions",
+    "/two-factor/enable",
+    "/two-factor/disable",
+    "/two-factor/generate-backup-codes",
   ])("keeps %s for the account's owner", (path) => {
     expect(ownerOnly(path)).toBe(true);
   });

@@ -22,5 +22,6 @@ export {
   type EmailCopyRequest,
   type EmailCopyResolver,
 } from "./copy";
+export { emailBrand, type EmailBrand } from "./brand";
 export * from "./templates";
 export * from "./senders";

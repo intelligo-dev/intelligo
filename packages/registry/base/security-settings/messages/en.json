@@ -22,6 +22,32 @@
       "tooMany": "Too many attempts. Wait a moment and try again."
     }
   },
+  "twoFactor": {
+    "title": "Two-step sign-in",
+    "description": "After your password, sign-in asks for a code from an authenticator app on your phone.",
+    "on": "Two-step sign-in is on.",
+    "off": "Two-step sign-in is off.",
+    "passwordLabel": "Your password",
+    "setUp": "Set up",
+    "turnOff": "Turn off",
+    "turnedOn": "Two-step sign-in is on.",
+    "turnedOff": "Two-step sign-in is off.",
+    "setup": {
+      "addKey": "Add this key to your authenticator app.",
+      "openApp": "Open in an authenticator app",
+      "saveCodes": "Save these backup codes somewhere safe. Each signs you in once if you lose your phone, and they are not shown again.",
+      "enterCode": "Enter the 6-digit code the app shows",
+      "confirm": "Turn on",
+      "cancel": "Cancel"
+    },
+    "errors": {
+      "wrongPassword": "That password is not right.",
+      "wrongCode": "That code is not right, or has expired. Try the one showing now.",
+      "tooMany": "Too many attempts. Wait a moment and try again.",
+      "forbidden": "Only the account's owner can do this.",
+      "somethingWentWrong": "Something went wrong. Please try again."
+    }
+  },
   "sessions": {
     "title": "Where you're signed in",
     "description": "Each browser or device your account is signed in from. End any you don't recognise, then change your password.",

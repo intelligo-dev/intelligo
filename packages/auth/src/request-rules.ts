@@ -50,6 +50,9 @@ const OWNER_ONLY_PATHS: readonly string[] = [
   "/revoke-session",
   "/revoke-sessions",
   "/revoke-other-sessions",
+  "/two-factor/enable",
+  "/two-factor/disable",
+  "/two-factor/generate-backup-codes",
 ];
 
 /** Whether a path is refused to an admin acting as the user. */

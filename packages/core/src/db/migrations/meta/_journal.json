@@ -134,6 +134,13 @@
       "when": 1796348749516,
       "tag": "0018_message_stop_reason",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796355139602,
+      "tag": "0019_two_factor",
+      "breakpoints": true
     }
   ]
 }

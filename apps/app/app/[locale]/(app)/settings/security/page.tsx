@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/page-header";
 import { ChangePasswordForm } from "@/components/security/change-password-form";
 import { SessionList } from "@/components/security/session-list";
+import { TwoFactorSettings } from "@/components/security/two-factor-settings";
 import { accountSecurity } from "@/lib/account-security";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -25,7 +26,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function SecuritySettingsPage() {
   const t = await getTranslations("security-settings");
-  const sessions = await accountSecurity.listSessions();
+  const [sessions, twoFactorEnabled] = await Promise.all([
+    accountSecurity.listSessions(),
+    accountSecurity.twoFactorEnabled(),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -43,6 +47,16 @@ export default async function SecuritySettingsPage() {
         </CardHeader>
         <CardContent>
           <ChangePasswordForm />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("twoFactor.title")}</CardTitle>
+          <CardDescription>{t("twoFactor.description")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <TwoFactorSettings enabled={twoFactorEnabled} />
         </CardContent>
       </Card>
 
