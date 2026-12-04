@@ -61,6 +61,7 @@ The options:
 | `untilEmpty`       | Keep claiming past `limit` until nothing is due. Bound it with `deadlineMs`                                                                            |
 | `concurrency`      | How many jobs run at once. Default 1; each is still claimed alone, as its worker becomes free                                                          |
 | `abandonedAfterMs` | How long a `running` job is left to its worker before another may claim it. Default thirty minutes; every worker draining one queue should agree on it |
+| `kinds`            | Claim jobs of these kinds only: enqueue work and drain its kind to start it now, not at the next scheduled drain                                       |
 
 A handler's second argument is an `AbortSignal` that aborts once the job has
 run for `abandonedAfterMs`: from then on another worker may claim it, so a

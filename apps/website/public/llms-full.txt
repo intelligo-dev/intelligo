@@ -3363,6 +3363,7 @@ The options:
 | `untilEmpty`       | Keep claiming past `limit` until nothing is due. Bound it with `deadlineMs`                                                                            |
 | `concurrency`      | How many jobs run at once. Default 1; each is still claimed alone, as its worker becomes free                                                          |
 | `abandonedAfterMs` | How long a `running` job is left to its worker before another may claim it. Default thirty minutes; every worker draining one queue should agree on it |
+| `kinds`            | Claim jobs of these kinds only: enqueue work and drain its kind to start it now, not at the next scheduled drain                                       |
 
 A handler's second argument is an `AbortSignal` that aborts once the job has
 run for `abandonedAfterMs`: from then on another worker may claim it, so a
@@ -5717,6 +5718,41 @@ Do not derive the request id from the job's id: the second attempt would be refu
 
 Work the deployment gives away takes `billTo: "platform"` in the same options: the workspace's balance is neither checked nor charged, and the run still counts against a spend cap.
 
+## A signup bootstrap that is retried
+
+What a new workspace starts with (trial credits, a welcome note) runs once, in the background, when the workspace is created: `onWorkspaceCreated` in `lib/workspace-bootstrap.ts`. A failure there is logged and never run again, so a billing outage during a signup leaves that workspace without its trial. Put it on the queue and it is retried:
+
+```ts title="lib/job-handlers.ts"
+import { runWorkspaceCreated } from "@intelligo-dev/auth";
+import type { JobHandler } from "@intelligo-dev/jobs";
+
+export const WORKSPACE_BOOTSTRAP = "workspace.bootstrap";
+
+export const handlers: Record<string, JobHandler> = {
+  [WORKSPACE_BOOTSTRAP]: (job) => runWorkspaceCreated(job.payload),
+};
+```
+
+```ts title="lib/intelligo.ts"
+import { setWorkspaceCreatedDelivery } from "@intelligo-dev/auth";
+import { drain, enqueue } from "@intelligo-dev/jobs";
+
+import { WORKSPACE_BOOTSTRAP, handlers } from "@/lib/job-handlers";
+
+setWorkspaceCreatedDelivery(async (created) => {
+  await enqueue({
+    kind: WORKSPACE_BOOTSTRAP,
+    workspaceId: created.workspaceId,
+    payload: created,
+    dedupeKey: created.workspaceId,
+  });
+  // The first attempt now, not at the next scheduled drain.
+  await drain(handlers, { kinds: [WORKSPACE_BOOTSTRAP], limit: 1 });
+});
+```
+
+The first attempt still runs at signup, so a new user finds their trial when the dashboard opens; one that fails waits for the scheduled drain. Because it can run twice for one workspace, the handler has to be safe to repeat: `provisionTrialCredits` is, and a grant of your own should carry a key the second run finds. If the queue itself cannot take the job, the handler runs once as it would without a delivery.
+
 ## When a job fails
 
 `listFailedJobs()` reads the jobs that ran out of attempts, newest first, and the admin console's operations page lists them with a retry button. `retryJob(id)` puts one back in the queue, due now with its attempts returned, and `retryFailedJobs({ kind })` does it for every failed job of a kind.
@@ -6036,6 +6072,10 @@ From 1.3.0:
   its tab to `lib/settings-nav.ts` (`value: "security"`, `href:
 "/settings/security"`, `titleKey: "settings-shell.tabs.security"`) and
   the `tabs.security` key to the `settings-shell` messages.
+- A signup bootstrap that is retried: `setWorkspaceCreatedDelivery` puts
+  the created workspace on the job queue and `runWorkspaceCreated` is
+  its handler (the background jobs guide has both bindings). The handler
+  must be safe to run twice for one workspace.
 - A sharing mode per workspace:
   `setConversationSharingResolver((workspaceId) => mode)` beside
   `setConversationSharing`. The workspace settings page now lists what

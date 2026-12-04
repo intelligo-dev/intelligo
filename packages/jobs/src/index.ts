@@ -65,6 +65,11 @@ export type DrainOptions = {
    * minutes; every worker draining one queue should agree on it.
    */
   abandonedAfterMs?: number;
+  /**
+   * Claim jobs of these kinds only. For work that should start now and
+   * not at the next scheduled drain: enqueue it, then drain its kind.
+   */
+  kinds?: readonly string[];
 };
 
 export type JobQueue = {
@@ -193,7 +198,8 @@ async function failExhausted(abandonedAfterMs: number): Promise<void> {
 
 async function claim(
   limit: number,
-  abandonedAfterMs: number
+  abandonedAfterMs: number,
+  kinds?: readonly string[]
 ): Promise<{ claimed: Job[]; at: Date }> {
   const now = new Date();
   const abandoned = abandonedAt(now, abandonedAfterMs);
@@ -201,9 +207,12 @@ async function claim(
     .select({ id: jobs.id })
     .from(jobs)
     .where(
-      or(
-        and(eq(jobs.status, "pending"), lte(jobs.runAt, now)),
-        and(abandoned, lt(jobs.attempts, jobs.maxAttempts))
+      and(
+        kinds ? inArray(jobs.kind, [...kinds]) : undefined,
+        or(
+          and(eq(jobs.status, "pending"), lte(jobs.runAt, now)),
+          and(abandoned, lt(jobs.attempts, jobs.maxAttempts))
+        )
       )
     )
     .orderBy(jobs.runAt)
@@ -305,7 +314,7 @@ export async function drain(
   const work = async (): Promise<void> => {
     while (taken < limit && Date.now() < deadline) {
       taken += 1;
-      const { claimed, at } = await claim(1, abandonedAfterMs);
+      const { claimed, at } = await claim(1, abandonedAfterMs, options.kinds);
       const job = claimed[0];
       if (!job) {
         taken -= 1;

@@ -30,9 +30,12 @@ export {
 export {
   setWorkspaceCreatedHandler,
   clearWorkspaceCreatedHandler,
+  setWorkspaceCreatedDelivery,
+  runWorkspaceCreated,
   setPersonalWorkspaceName,
   clearPersonalWorkspaceName,
   type PersonalWorkspaceNamer,
+  type WorkspaceCreatedDelivery,
 } from "./workspace-bootstrap";
 export {
   DEFAULT_WORKSPACE_CEILING,

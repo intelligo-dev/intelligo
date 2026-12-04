@@ -7,8 +7,12 @@ import {
 
 import {
   clearPersonalWorkspaceName,
+  clearWorkspaceCreatedHandler,
   personalWorkspaceName,
+  runWorkspaceCreated,
   setPersonalWorkspaceName,
+  setWorkspaceCreatedDelivery,
+  setWorkspaceCreatedHandler,
   workspaceCreated,
 } from "./workspace-bootstrap";
 
@@ -51,6 +55,83 @@ describe("workspaceCreated", () => {
     workspaceCreated(created, null);
 
     expect(runner).not.toHaveBeenCalled();
+  });
+});
+
+describe("a bootstrap delivered through the product's queue", () => {
+  afterEach(() => {
+    setWorkspaceCreatedDelivery(null);
+    clearWorkspaceCreatedHandler();
+  });
+
+  /** Runs what was handed to the background runner, to its end. */
+  function background() {
+    const runner = vi.fn();
+    setBackgroundTaskRunner(runner);
+    return () => runner.mock.calls[0]![0] as Promise<unknown>;
+  }
+
+  it("hands the workspace to the delivery and does not run the handler itself", async () => {
+    const done = background();
+    const handler = vi.fn(async () => {});
+    const deliver = vi.fn(async () => {});
+    setWorkspaceCreatedHandler(handler);
+    setWorkspaceCreatedDelivery(deliver);
+
+    workspaceCreated(created);
+    await done();
+
+    expect(deliver).toHaveBeenCalledWith(created);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("runs the handler itself when the delivery cannot take it, so a new workspace is never left out", async () => {
+    const done = background();
+    const handler = vi.fn(async () => {});
+    setWorkspaceCreatedHandler(handler);
+    setWorkspaceCreatedDelivery(() => Promise.reject(new Error("queue down")));
+
+    workspaceCreated(created);
+    await done();
+
+    expect(handler).toHaveBeenCalledWith(created);
+  });
+
+  it("delivers nothing when the product bound no handler", () => {
+    const runner = vi.fn();
+    setBackgroundTaskRunner(runner);
+    const deliver = vi.fn(async () => {});
+    setWorkspaceCreatedDelivery(deliver);
+
+    workspaceCreated(created);
+
+    expect(runner).not.toHaveBeenCalled();
+    expect(deliver).not.toHaveBeenCalled();
+  });
+});
+
+describe("runWorkspaceCreated", () => {
+  afterEach(clearWorkspaceCreatedHandler);
+
+  it("runs the bound handler and lets its failure through, for a queue to retry", async () => {
+    setWorkspaceCreatedHandler(() => Promise.reject(new Error("down")));
+    await expect(runWorkspaceCreated(created)).rejects.toThrow("down");
+
+    const handler = vi.fn(async () => {});
+    setWorkspaceCreatedHandler(handler);
+    await runWorkspaceCreated(created);
+    expect(handler).toHaveBeenCalledWith(created);
+  });
+
+  it("refuses a payload that is not a created workspace", async () => {
+    setWorkspaceCreatedHandler(vi.fn(async () => {}));
+    await expect(runWorkspaceCreated({ workspaceId: "ws-1" })).rejects.toThrow(
+      /workspaceId, userId and email/
+    );
+  });
+
+  it("does nothing without a handler", async () => {
+    await expect(runWorkspaceCreated(created)).resolves.toBeUndefined();
   });
 });
 

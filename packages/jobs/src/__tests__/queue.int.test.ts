@@ -51,6 +51,65 @@ d("job queue (integration)", () => {
     expect(seen!.runAt).toBeInstanceOf(Date);
   });
 
+  it("claims only the kinds a drain names, and leaves the rest untouched", async () => {
+    const wanted = await enqueue({ kind: `${kind}.wanted` });
+    const other = await enqueue({ kind: `${kind}.other` });
+    const ran: string[] = [];
+    const handlers = {
+      [`${kind}.wanted`]: async (job: Job) => void ran.push(job.id),
+      [`${kind}.other`]: async (job: Job) => void ran.push(job.id),
+    };
+
+    const result = await drain(handlers, { kinds: [`${kind}.wanted`] });
+
+    expect(ran).toEqual([wanted]);
+    expect(result.claimed).toBe(1);
+    const { rows } = await client.query<{ status: string; attempts: number }>(
+      `SELECT status, attempts FROM jobs WHERE id = $1`,
+      [other]
+    );
+    expect(rows[0]).toEqual({ status: "pending", attempts: 0 });
+    await client.query(`DELETE FROM jobs WHERE id = $1`, [other]);
+  });
+
+  it("starts work at once and runs it again after a failure: enqueue under a key, then drain its kind", async () => {
+    const bootstrap = `${kind}.bootstrap`;
+    let attempts = 0;
+    const handlers = {
+      [bootstrap]: async () => {
+        attempts += 1;
+        if (attempts === 1) throw new Error("billing was down");
+      },
+    };
+    /** What a product binds as a durable delivery. */
+    const deliver = async (workspaceId: string) => {
+      const id = await enqueue({
+        kind: bootstrap,
+        payload: { workspaceId },
+        dedupeKey: workspaceId,
+      });
+      await drain(handlers, { kinds: [bootstrap], limit: 1 });
+      return id;
+    };
+
+    const id = await deliver("ws-bootstrap");
+    // The first attempt ran now, failed, and is waiting to be run again.
+    expect(attempts).toBe(1);
+    expect(await deliver("ws-bootstrap")).toBe(id);
+    expect(attempts).toBe(1);
+
+    // The scheduled drain, once the wait is over.
+    await client.query(`UPDATE jobs SET run_at = now() WHERE id = $1`, [id]);
+    await drain(handlers);
+
+    expect(attempts).toBe(2);
+    const { rows } = await client.query<{ status: string }>(
+      `SELECT status FROM jobs WHERE id = $1`,
+      [id]
+    );
+    expect(rows[0]?.status).toBe("succeeded");
+  });
+
   it("claims a job enqueued now, on any host time zone", async () => {
     await enqueue({ kind: `${kind}.due` });
     const result = await drain({ [`${kind}.due`]: async () => {} });
