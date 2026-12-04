@@ -45,7 +45,9 @@ export async function POST(
 
   const output = await runPartnerTool(actor, tool, parsed.data, {
     conversation:
-      typeof body?.conversation === "string" ? body.conversation.slice(-12_000) : "",
+      typeof body?.conversation === "string"
+        ? body.conversation.slice(-12_000)
+        : "",
     abortSignal: request.signal,
   });
   return Response.json(output, { headers: { "cache-control": "no-store" } });

@@ -13,7 +13,10 @@ export async function GET() {
       todayUsd: summary.todayMicros / 1e6,
       capUsd: summary.caps.totalMicros / 1e6,
       dailyCapUsd: summary.caps.dailyMicros / 1e6,
-      days: summary.days.map((d) => ({ day: d.day, spentUsd: d.spentMicros / 1e6 })),
+      days: summary.days.map((d) => ({
+        day: d.day,
+        spentUsd: d.spentMicros / 1e6,
+      })),
     },
     { headers: { "cache-control": "public, max-age=60, s-maxage=60" } }
   );
