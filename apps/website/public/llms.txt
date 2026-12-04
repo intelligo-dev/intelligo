@@ -56,6 +56,7 @@ Every docs page below is also served as Markdown: the same URL with `.md` append
 - [Deploying](https://intelligo.dev/docs/guides/deploy): Put the app on Vercel with Postgres and pgvector, apply both migration chains on every deploy, and get email, Stripe webhooks and the cron working.
 - [Testing your app](https://intelligo.dev/docs/guides/testing): Run Vitest on an app built on the framework — the server-only stub, why the framework packages are inlined, keeping models out of CI, and what to test.
 - [Reference data](https://intelligo.dev/docs/guides/reference-data): Tables every workspace reads and none owns — holidays, rates, a catalogue of benchmarks — and the script that loads them from outside the app.
+- [Errors and logging](https://intelligo.dev/docs/guides/errors-and-logging): Read one request's log lines together, log a failed Server Action, send every line to your error tracker, and find the run a ticket quotes.
 
 ## Security
 
