@@ -3,7 +3,7 @@
   "frameworkVersion": "1.3.0-next.2",
   "features": {
     "app-scaffold": {
-      "templateVersion": "1.32.0",
+      "templateVersion": "1.33.0",
       "files": [
         {
           "path": "package.json",
@@ -11,7 +11,7 @@
         },
         {
           "path": "next.config.mjs",
-          "hash": "2a0c6cdd145523ab076c95db7cfc92b2100fd4f9518c6c645814f74c2e3850e9"
+          "hash": "2efc3e4a7c2395eaa78aa7fef83f9f1015a7bdef817fae725868da1ea15736cf"
         },
         {
           "path": "tsconfig.json",
