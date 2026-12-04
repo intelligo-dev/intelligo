@@ -373,6 +373,13 @@ export async function upsertMessages(
     /** The run that wrote a reply, and the model it ran on. */
     executionId?: string;
     modelId?: string;
+    /**
+     * Why the reply ended before the model finished it, and the code
+     * that goes with it. Unset for a reply that finished: storing a
+     * message again without one clears what an earlier attempt left.
+     */
+    stopReason?: string;
+    stopCode?: string;
   }>
 ): Promise<void> {
   if (finishedMessages.length === 0) return;
@@ -389,6 +396,8 @@ export async function upsertMessages(
     parts: JSON.stringify(m.parts),
     executionId: m.executionId ?? null,
     modelId: m.modelId ?? null,
+    stopReason: m.stopReason ?? null,
+    stopCode: m.stopReason ? (m.stopCode ?? null) : null,
     createdAt: new Date(baseMs + i),
   }));
 
@@ -408,6 +417,9 @@ export async function upsertMessages(
           // continuation) keeps what first wrote it unless told anew.
           executionId: sql`coalesce(excluded.execution_id, ${messages.executionId})`,
           modelId: sql`coalesce(excluded.model_id, ${messages.modelId})`,
+          // How this writing of the reply ended, not an earlier one's.
+          stopReason: sql`excluded.stop_reason`,
+          stopCode: sql`excluded.stop_code`,
         },
         // A message keeps its role: a user message sent under an
         // assistant message's id must not rewrite what the model said.

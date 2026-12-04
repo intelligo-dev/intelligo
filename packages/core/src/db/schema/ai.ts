@@ -93,6 +93,14 @@ export const messages = pgTable(
      */
     executionId: text("execution_id"),
     modelId: text("model_id"),
+    /**
+     * Why a reply ended before the model finished it (`hold_refused`,
+     * `aborted`), and for a refused hold the port's code. Null for a
+     * reply that finished, and on every row written before the columns
+     * existed.
+     */
+    stopReason: text("stop_reason"),
+    stopCode: text("stop_code"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (table) => [

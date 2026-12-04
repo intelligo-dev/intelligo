@@ -84,6 +84,37 @@ d("conversations service — real DB integration", () => {
     expect(fetched.id).toBe(conv.id);
   });
 
+  it("keeps why a reply ended early, and forgets it when the reply is stored again whole", async () => {
+    const conv = await service.createConversation(actor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+    });
+    const id = `m-stop-${conv.id}`;
+    const stored = async () => {
+      const [row] = await service.getMessages(actor, conv.id);
+      return { stopReason: row?.stopReason, stopCode: row?.stopCode };
+    };
+
+    await service.upsertMessages(conv.id, [
+      {
+        id,
+        role: "assistant",
+        parts: [{ type: "text", text: "Half an ans" }],
+        stopReason: "hold_refused",
+        stopCode: "insufficient_credits",
+      },
+    ]);
+    expect(await stored()).toEqual({
+      stopReason: "hold_refused",
+      stopCode: "insufficient_credits",
+    });
+
+    await service.upsertMessages(conv.id, [
+      { id, role: "assistant", parts: [{ type: "text", text: "An answer." }] },
+    ]);
+    expect(await stored()).toEqual({ stopReason: null, stopCode: null });
+  });
+
   it("getConversation throws not_found for another user's conversation", async () => {
     const conv = await service.createConversation(actor, {
       agentId: "assistant",

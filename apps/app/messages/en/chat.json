@@ -54,7 +54,8 @@
     "stopped": {
       "balance": "This reply stops here: there was not enough credit left for the next step.",
       "spendCap": "This reply stops here: this app has reached its AI spending limit for now.",
-      "other": "This reply stopped before it was finished."
+      "other": "This reply stopped before it was finished.",
+      "interrupted": "This reply was interrupted before it was finished."
     }
   },
   "stub": {

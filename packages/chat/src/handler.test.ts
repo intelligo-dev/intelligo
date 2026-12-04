@@ -78,6 +78,8 @@ type MessageRow = {
   parts: string;
   executionId?: string;
   modelId?: string;
+  stopReason?: string;
+  stopCode?: string;
   createdAt: Date;
 };
 
@@ -135,6 +137,8 @@ vi.mock("@intelligo-dev/core/conversations", () => ({
       parts: unknown[];
       executionId?: string;
       modelId?: string;
+      stopReason?: string;
+      stopCode?: string;
     }>
   ) => {
     store.upserts += 1;
@@ -151,6 +155,8 @@ vi.mock("@intelligo-dev/core/conversations", () => ({
         parts: JSON.stringify(m.parts),
         ...(m.executionId ? { executionId: m.executionId } : {}),
         ...(m.modelId ? { modelId: m.modelId } : {}),
+        ...(m.stopReason ? { stopReason: m.stopReason } : {}),
+        ...(m.stopCode ? { stopCode: m.stopCode } : {}),
         createdAt: new Date(),
       });
     }
@@ -902,6 +908,8 @@ describe("POST streaming", () => {
     expect(JSON.parse(store.messages[1]!.parts)).toEqual(
       expect.arrayContaining([expect.objectContaining({ type: "text" })])
     );
+    // A reply that finished is not marked as cut short.
+    expect(store.messages[1]!.stopReason).toBeUndefined();
     // The reply keeps the run that wrote it and the model it ran on;
     // the reader's own message has neither.
     expect(store.messages[1]).toMatchObject({
@@ -1144,6 +1152,13 @@ describe("POST streaming", () => {
     expect(usage.inputTokens).toBeGreaterThan(0);
     expect(usage.outputTokens).toBeGreaterThan(0);
     expect(fake.fail).not.toHaveBeenCalled();
+    // What was written of the reply is kept, marked as cut short, so it
+    // does not read as a finished answer when the conversation reopens.
+    await vi.waitFor(() =>
+      expect(
+        store.messages.find((m) => m.role === "assistant")?.stopReason
+      ).toBe("aborted")
+    );
   });
 
   it("keeps the reply being regenerated when admission refuses the turn", async () => {
@@ -2176,6 +2191,15 @@ describe("POST streaming", () => {
             holdRefusal: { code: "insufficient_credits", reason: "Not enough" },
           })
         )
+      );
+      // The stored reply says so too, for when the conversation reopens.
+      await vi.waitFor(() =>
+        expect(
+          store.messages.find((m) => m.role === "assistant")
+        ).toMatchObject({
+          stopReason: "hold_refused",
+          stopCode: "insufficient_credits",
+        })
       );
     });
 

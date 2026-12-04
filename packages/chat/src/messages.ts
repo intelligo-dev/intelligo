@@ -5,8 +5,28 @@
 import type { UIMessage } from "ai";
 
 import { ELIDED_FILE_URL, hasElidedFile } from "./elide";
+import type { ChatMessageMetadata } from "./parts";
 
-type MessageRow = { id: string; role: string; parts: string };
+type MessageRow = {
+  id: string;
+  role: string;
+  parts: string;
+  stopReason?: string | null;
+  stopCode?: string | null;
+};
+
+const STOP_REASONS: ReadonlySet<string> = new Set(["hold_refused", "aborted"]);
+
+/** What a stored reply says of how it ended, as the metadata it streamed with. */
+function stopMetadata(row: MessageRow): ChatMessageMetadata | undefined {
+  if (!row.stopReason || !STOP_REASONS.has(row.stopReason)) return undefined;
+  return {
+    stopReason: row.stopReason as NonNullable<
+      ChatMessageMetadata["stopReason"]
+    >,
+    ...(row.stopCode ? { stopCode: row.stopCode } : {}),
+  };
+}
 
 function isChatRole(role: string): role is UIMessage["role"] {
   return role === "system" || role === "user" || role === "assistant";
@@ -24,7 +44,14 @@ export function toUIMessages(rows: ReadonlyArray<MessageRow>): UIMessage[] {
     try {
       const parts = JSON.parse(row.parts) as unknown;
       if (!Array.isArray(parts)) continue;
-      out.push({ id: row.id, role: row.role, parts });
+      const metadata = stopMetadata(row);
+      out.push({
+        id: row.id,
+        role: row.role,
+        parts,
+        // A reply that ended early says so again when it is read back.
+        ...(metadata ? { metadata } : {}),
+      });
     } catch {
       // A corrupt row costs one message, not the conversation.
     }

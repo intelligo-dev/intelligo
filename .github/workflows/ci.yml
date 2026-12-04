@@ -158,7 +158,8 @@ jobs:
       # cache_read_tokens and cache_write_tokens, to usage_records and
       # to executions. 0016 adds nullable execution_id and model_id to
       # messages, and a nullable reason to votes. 0017 adds a nullable
-      # bill_to to usage_records and to executions.
+      # bill_to to usage_records and to executions. 0018 adds nullable
+      # stop_reason and stop_code to messages.
       #
       # Raising it again: confirm `intelligo migrate --check` reports
       # zero pending, then raise FROZEN_AT in the same commit as the
@@ -166,7 +167,7 @@ jobs:
       - name: The migration chain is frozen
         run: |
           set -euo pipefail
-          FROZEN_AT=18
+          FROZEN_AT=19
           entries=$(node -p "require('./packages/core/src/db/migrations/meta/_journal.json').entries.length")
           echo "journal has $entries entries, frozen at $FROZEN_AT"
           if [ "$entries" -gt "$FROZEN_AT" ]; then

@@ -1569,6 +1569,24 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     });
 
     /**
+     * What the stored reply keeps of how it ended, when that was before
+     * the model finished it: a refused hold, with the port's code, or a
+     * reader who stopped it or went away. A reply that finished after
+     * the reader left is not one of these.
+     */
+    const stoppedEarly = (
+      aborted: boolean
+    ): { stopReason?: string; stopCode?: string } => {
+      if (holdRefusal) {
+        return {
+          stopReason: "hold_refused",
+          ...(holdRefusal.code ? { stopCode: holdRefusal.code } : {}),
+        };
+      }
+      return aborted ? { stopReason: "aborted" } : {};
+    };
+
+    /**
      * A model call just finished: count what it spent, write that onto
      * the running execution, and tell `onTurn.step`.
      */
@@ -1861,7 +1879,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         }
       },
       generateId,
-      onFinish: async ({ responseMessage, isContinuation }) => {
+      onFinish: async ({ responseMessage, isContinuation, isAborted }) => {
         writerSlot = null;
         // The run settles itself where its usage becomes known (above).
         // A stream that closed with no usage and no disconnect never
@@ -1900,6 +1918,11 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
                   parts: responseMessage.parts,
                   executionId: run.id,
                   modelId: reportedModelId(),
+                  // Cut off by the stream's own account, or gone before
+                  // the run reported how it ended.
+                  ...stoppedEarly(
+                    isAborted || (request.signal.aborted && !captured)
+                  ),
                 },
               ])
             );
