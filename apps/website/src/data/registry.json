@@ -3146,6 +3146,21 @@
           "target": "components/chat/renderers/resolve.ts"
         },
         {
+          "path": "base/chat/components/canvas/types.ts",
+          "type": "registry:component",
+          "target": "components/chat/canvas/types.ts"
+        },
+        {
+          "path": "base/chat/components/canvas/kinds.tsx",
+          "type": "registry:component",
+          "target": "components/chat/canvas/kinds.tsx"
+        },
+        {
+          "path": "base/chat/components/canvas/resolve.ts",
+          "type": "registry:component",
+          "target": "components/chat/canvas/resolve.ts"
+        },
+        {
           "path": "base/chat/components/canvas/text-editor.tsx",
           "type": "registry:component",
           "target": "components/chat/canvas/text-editor.tsx"

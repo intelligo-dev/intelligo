@@ -18,7 +18,7 @@ import { EditorView } from "@codemirror/view";
 import { basicSetup } from "codemirror";
 import { useTheme } from "next-themes";
 
-import type { CanvasContentProps } from "@showcase/lib/chat-canvas-config";
+import type { CanvasContentProps } from "./types";
 
 function languageFor(title: string) {
   const extension = title.split(".").pop()?.toLowerCase() ?? "";

@@ -25,7 +25,7 @@ import {
 import { EditorState, type Transaction } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 
-import type { CanvasContentProps } from "@/lib/chat-canvas-config";
+import type { CanvasContentProps } from "./types";
 
 function headingRule(level: number) {
   return textblockTypeInputRule(

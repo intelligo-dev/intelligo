@@ -18,7 +18,10 @@ import { ChevronRightIcon, FileTextIcon } from "lucide-react";
 
 import { ShimmerText } from "@/components/ui/ai-shimmer-text";
 import { Link } from "@/i18n/navigation";
-import { extensionOf, resolveCanvasKind } from "@/lib/chat-canvas-config";
+import {
+  extensionOf,
+  resolveCanvasKind,
+} from "@/components/chat/canvas/resolve";
 import { cn } from "@/lib/utils";
 
 type ArtifactStream = { id: string; content: string } | null;
