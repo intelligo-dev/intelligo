@@ -26,6 +26,7 @@
 
 import type { ComponentType } from "react";
 
+import { ChatHistory } from "@/components/chat/chat-history";
 import { BudgetBanner } from "@/components/shell/budget-banner";
 import { HeaderExtras } from "@/components/shell/header-extras";
 
@@ -53,4 +54,5 @@ export interface ShellConfig {
 export const shellConfig: ShellConfig = {
   bannerTop: BudgetBanner,
   headerRight: HeaderExtras,
+  sidebarContent: ChatHistory,
 };
