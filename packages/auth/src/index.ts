@@ -4,6 +4,7 @@
 
 export { auth, configureAuth } from "./server";
 export type { AuthExtension, ConfiguredAuth } from "./server";
+export { passwordProblem, type PasswordRule } from "./request-rules";
 export {
   getAuthSession,
   requireAuth,
@@ -141,6 +142,11 @@ export {
   preferredLanguageSchema,
   type UpdateProfileInput,
 } from "./profile/schemas";
+export {
+  createAccountSecurityService,
+  type AccountSecurityService,
+  type AccountSession,
+} from "./profile/security";
 
 export {
   createOnboardingService,

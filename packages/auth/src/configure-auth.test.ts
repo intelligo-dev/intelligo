@@ -109,11 +109,13 @@ describe("configureAuth", () => {
 
   it("passes the product's request hooks on", async () => {
     const { auth, configureAuth } = await load();
-    const before = vi.fn();
+    const after = vi.fn();
 
-    configureAuth({ hooks: { before } });
+    configureAuth({ hooks: { after } });
 
-    expect(auth.options.hooks?.before).toBe(before);
+    expect(auth.options.hooks?.after).toBe(after);
+    // `before` is the framework's rules, which call the product's own.
+    expect(auth.options.hooks?.before).toEqual(expect.any(Function));
   });
 
   it("refuses to be configured once the instance has served, in production", async () => {

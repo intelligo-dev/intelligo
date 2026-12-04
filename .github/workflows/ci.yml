@@ -339,6 +339,7 @@ jobs:
             packages/admin/src/__tests__ \
             packages/auth/src/raw-organization-paths.int.test.ts \
             packages/auth/src/rate-limit.int.test.ts \
+            packages/auth/src/request-rules.int.test.ts \
             packages/auth/src/account-deletion.int.test.ts \
             packages/auth/src/membership.int.test.ts \
             packages/auth/src/prune.int.test.ts \

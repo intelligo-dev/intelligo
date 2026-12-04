@@ -41,6 +41,11 @@ import {
   SERVICE_ONLY_ORGANIZATION_PATHS,
   SESSION_LIFETIME,
 } from "./request-hardening";
+import {
+  passwordProblem,
+  requestRules,
+  type PasswordRule,
+} from "./request-rules";
 import { databaseHooks, type CreateOrganization } from "./server-hooks";
 import { FRAMEWORK_PLUGIN_IDS, frameworkPlugins } from "./server-plugins";
 import { resolveTrustedOrigins } from "./trusted-origins";
@@ -83,8 +88,16 @@ export interface AuthExtension<
   session?: NonNullable<BetterAuthOptions["session"]>;
   /** Fields of the product's own on the user. */
   user?: { additionalFields?: Fields };
-  /** Better-Auth's request hooks; the framework sets none of its own. */
+  /**
+   * Better-Auth's request hooks. `before` runs after the framework's own
+   * rules have passed the request.
+   */
   hooks?: BetterAuthOptions["hooks"];
+  /**
+   * The product's password rule, in place of the framework's: why a new
+   * password is refused, or null. Held on sign-up, reset and change.
+   */
+  passwordRule?: PasswordRule;
 }
 
 /**
@@ -236,7 +249,13 @@ function buildAuth<
 
     databaseHooks: databaseHooks(APP_URL, createOrganization),
 
-    hooks: extension.hooks,
+    hooks: {
+      ...extension.hooks,
+      before: requestRules(
+        extension.passwordRule ?? passwordProblem,
+        extension.hooks?.before
+      ),
+    },
 
     plugins: [
       ...frameworkPlugins(APP_URL),

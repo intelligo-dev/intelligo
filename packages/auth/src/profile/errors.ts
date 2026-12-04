@@ -24,6 +24,7 @@ export type ProfileServiceErrorCode =
   | "invalid_input"
   | "provider_error"
   | "reauthentication_required"
+  | "session_not_found"
   | "sole_owner"
   | "not_scheduled"
   | "restore_expired";
