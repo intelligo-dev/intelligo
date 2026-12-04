@@ -80,9 +80,9 @@ function corpus(): string {
     .join("\n");
 }
 
-const text = corpus();
-const named = (name: string) =>
-  new RegExp(`(?<![\\w$])${name.replace(/\$/g, "\\$")}(?![\\w$])`).test(text);
+/** Every identifier the docs hold, so a name is matched whole. */
+const words = new Set(corpus().match(/[\w$]+/g) ?? []);
+const named = (name: string) => words.has(name);
 const exported = exportedValues();
 
 describe("what the packages export is written about", () => {
