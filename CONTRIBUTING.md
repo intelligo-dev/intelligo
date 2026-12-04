@@ -196,13 +196,20 @@ Those are maintainer actions.
 
 A release is a pull request titled `chore(release): X.Y.Z` that bumps
 every published `packages/*/package.json`, writes the version's
-`CHANGELOG.md` section and commits `pnpm sync`'s output. It is
+`CHANGELOG.md` section and commits `pnpm sync`'s output and the API
+reports (`pnpm turbo build --filter='./packages/*' && pnpm api:report`).
+The reports, in `packages/*/api`, list what each entry point exports;
+their diff is the release's change to the public surface, to be read
+against the changelog before it is committed. The pull request is
 squash-merged: the release workflow publishes the commit on `main` that
 set the version, once that commit's own CI run is green. Its "Release
-dry run" check runs everything the publish runs (the suite, the packed
-tarballs, a consumer app outside the monorepo with every registry item,
-the reference app, and `npm publish --dry-run`), so a release that would
-fail does so before it merges.
+dry run" check runs everything the publish runs (the suite, the API
+reports against the build, the packed tarballs, a consumer app outside
+the monorepo with every registry item on a database the packed CLI
+migrates, the reference app, and `npm publish --dry-run`), so a release
+that would fail does so before it merges. The consumer app is also
+built every night and on a pull request that changes a template or the
+registry's item list ("Consumer smoke").
 
 Intelligo publishes on two npm channels. **`latest`** carries stable
 releases; `npm i @intelligo-dev/cli` and every scaffold resolve there,

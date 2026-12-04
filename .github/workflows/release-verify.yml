@@ -70,6 +70,23 @@ jobs:
       release-sha: ${{ steps.check.outputs.release-sha }}
       branch: ${{ steps.branch.outputs.branch }}
 
+    # An empty database for the consumer check below: the packed CLI
+    # migrates it, and a sign-up and a chat turn run against it.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: consumer_smoke
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - name: Check the mode
         env:
@@ -266,6 +283,15 @@ jobs:
       - if: steps.check.outputs.published != 'true'
         run: pnpm turbo build
 
+      # What each entry point exports is written down in
+      # packages/*/api, from the types the build just produced. A
+      # release whose public surface differs from what was committed
+      # stops here: regenerate with `pnpm api:report`, read the diff,
+      # and say in the changelog what changed.
+      - name: The API reports are this release's
+        if: steps.check.outputs.published != 'true'
+        run: node scripts/api-report.mjs --check
+
       # Every package's tests, not only the packed-package check: a
       # release is the one place a red suite must not be argued past.
       # The vocabulary list comes with it, as in CI: a hand-pushed tag
@@ -352,12 +378,17 @@ jobs:
       # What npm will serve, installed the way a consumer installs it:
       # the packed tarballs in an app the packed CLI scaffolds outside
       # this workspace. The bare scaffold and the app with every
-      # registry item each type-check, build and answer; see the
-      # script's header for what each probe proves.
+      # registry item each type-check, build and answer, and on the
+      # service's empty database the packed CLI migrates, a person signs
+      # up and a chat turn runs; see the script's header for what each
+      # probe proves.
       - name: A consumer outside the monorepo
         if: steps.check.outputs.published != 'true'
+        env:
+          SMOKE_DATABASE_URL: postgresql://ci:ci@localhost:5432/consumer_smoke
         run: |
           set -euo pipefail
+          psql "$SMOKE_DATABASE_URL" -c 'CREATE EXTENSION IF NOT EXISTS vector;'
           pnpm registry:build
           scripts/consumer-smoke.sh "$RUNNER_TEMP/consumer-smoke"
 

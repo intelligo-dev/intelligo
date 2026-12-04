@@ -31,7 +31,8 @@
     "db:migrate": "tsx packages/cli/src/bin.ts migrate",
     "db:studio": "pnpm --filter @intelligo-dev/core db:studio",
     "db:check": "pnpm --filter @intelligo-dev/core db:check",
-    "app:regenerate": "bash scripts/regenerate-reference-app.sh"
+    "app:regenerate": "bash scripts/regenerate-reference-app.sh",
+    "api:report": "node scripts/api-report.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",
