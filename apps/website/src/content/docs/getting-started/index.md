@@ -33,16 +33,13 @@ Every one of these is yours from the first commit. Intelligo never overwrites th
 
 ## Configure the environment
 
-```bash
-cp .env.example .env.local
-```
-
-Two values are required before the app boots:
+`create` wrote `.env.local` for you: a copy of `.env.example` with a `BETTER_AUTH_SECRET` generated for this app. One value is left before the app boots:
 
 ```ini title=".env.local"
 DATABASE_URL=postgres://…
-BETTER_AUTH_SECRET=…   # any long random string
 ```
+
+An app created inside a pnpm workspace gets no file of its own, because it reads the workspace root's `.env.local`. There, copy `.env.example` yourself and set both `DATABASE_URL` and `BETTER_AUTH_SECRET` (any long random string: `openssl rand -base64 32`).
 
 `NEXT_PUBLIC_APP_URL` defaults to `http://localhost:3000`. Stripe keys, `CRON_SECRET` and `PLATFORM_ADMIN_EMAILS` can wait until you need billing, maintenance or the admin console.
 

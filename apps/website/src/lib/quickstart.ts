@@ -25,7 +25,7 @@ export const QUICKSTART = [
       "",
       "Next",
       "  cd my-app",
-      "  cp .env.example .env.local   # then fill it in",
+      "  # set DATABASE_URL in .env.local (BETTER_AUTH_SECRET is generated)",
       "  pnpm dev",
       "",
       "5 page(s) installed.",
@@ -34,7 +34,7 @@ export const QUICKSTART = [
   {
     title: "Migrate",
     cmd: "pnpm db:migrate",
-    note: "After DATABASE_URL and BETTER_AUTH_SECRET are in .env.local. The framework's schema, applied in one transaction — then drizzle-kit for the tables you add.",
+    note: "After DATABASE_URL is in .env.local. The framework's schema, applied in one transaction — then drizzle-kit for the tables you add.",
     out: [
       "✓ Applied 19 migration(s):",
       "    0000_baseline",

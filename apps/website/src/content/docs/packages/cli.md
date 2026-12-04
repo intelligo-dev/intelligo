@@ -104,8 +104,12 @@ billing product and the default page title. The scaffold carries its own
 `.gitignore`. Under pnpm, an app outside any workspace also gets a
 `pnpm-workspace.yaml` that declines the dependency build scripts pnpm 11 would
 stop the install over and allows the shadcn CLI's `pnpm add` at the root (with
-an `.npmrc` saying the same to pnpm 9). An app created inside a pnpm workspace
-gets neither; its `next.config.mjs` reads the workspace root's `.env.local` and
+an `.npmrc` saying the same to pnpm 9). An app outside any workspace, under
+any package manager, also gets a `.env.local`: its `.env.example` with a
+`BETTER_AUTH_SECRET` generated for it, readable by its owner alone, never
+written over a file that is there and not recorded in the manifest. An app
+created inside a pnpm workspace
+gets none of these; its `next.config.mjs` reads the workspace root's `.env.local` and
 `.env` instead, as `doctor` and `migrate` do. When another package in that workspace already
 has the app's name (a root named after the product, say), the app's package is
 `@<scope>/<directory>` instead, the scope being the root's scope or name.
