@@ -1,0 +1,118 @@
+{
+  "name": "Idea Partner",
+  "meta": {
+    "title": "Idea Partner — pressure-test your AI SaaS idea",
+    "description": "A skeptical AI co-founder: sourced idea cards, unit economics on real model prices, and the commands to build it. Open source, with its own bill in public."
+  },
+  "nav": {
+    "gallery": "Gallery",
+    "spend": "The bill",
+    "pricing": "Pricing",
+    "source": "Source",
+    "signIn": "Sign in",
+    "openApp": "Open your ideas"
+  },
+  "cta": {
+    "validateYours": "Validate your idea",
+    "source": "Read the source"
+  },
+  "hero": {
+    "eyebrow": "For indie hackers deciding what to build",
+    "title": "Find out if your AI SaaS idea is worth a weekend — before you spend one.",
+    "body": "Describe the idea and talk it through. A skeptical partner pushes on who pays and why you win, checks who already sells it, and — when you ask — writes a scored card: evidence tagged as fact or assumption, what one customer costs you in model time, and the exact commands to start building."
+  },
+  "built": {
+    "title": "This is a full SaaS, built in the open",
+    "body": "Sign-up, workspaces, teams, plans, metered credits, usage, an admin console — {items} registry pages from Intelligo {version}, used as installed. The product code is the agent and its tools."
+  },
+  "steps": {
+    "talk": {
+      "title": "Talk it through",
+      "body": "One question at a time, as clickable cards. Who pays, how they cope today, why you can win."
+    },
+    "evidence": {
+      "title": "Evidence over praise",
+      "body": "Competitors and prices from a live web search, with sources. Anything unsourced is marked an assumption."
+    },
+    "economics": {
+      "title": "Real unit economics",
+      "body": "Cost per action and per customer, priced on the same model registry this app bills itself by."
+    },
+    "build": {
+      "title": "A plan you can run",
+      "body": "The registry pages to install, the seams to edit, and a PLAN.md to hand to your coding agent."
+    }
+  },
+  "gallery": {
+    "title": "Cards from the gallery",
+    "body": "Ideas founders chose to share, featured by hand. Open one to see the whole card.",
+    "all": "All",
+    "empty": "The gallery is warming up — the first cards appear once founders share them.",
+    "close": "Close",
+    "cost": "Cost to write",
+    "openCard": "Open the card"
+  },
+  "bill": {
+    "title": "The bill is public too",
+    "body": "Every model call this demo makes is metered, capped and published: today's spend, the total, and the rules that stop it at the cap.",
+    "cta": "See the bill"
+  },
+  "spend": {
+    "title": "The bill",
+    "description": "What this demo has cost in model time, read from the same ledger that meters every workspace.",
+    "meterTitle": "Model spend so far",
+    "ofCap": "{spent} of {cap}",
+    "today": "Today: {spent} of {cap}",
+    "total": "Spent in total",
+    "todayLabel": "Spent today",
+    "remaining": "Left in the budget",
+    "dailyCap": "Daily cap {cap}, resets at midnight UTC",
+    "totalCap": "Total cap {cap}",
+    "rulesTitle": "How it stays under the cap",
+    "rules": {
+      "model": "Every turn runs on {model} at ${input} per million input tokens and ${output} per million output tokens.",
+      "hold": "Before a turn runs, its worst case — every step writing the model's full output — is held against the daily and total caps. A turn that would cross either is refused; when it finishes, the hold becomes what it actually cost.",
+      "allowance": "Each workspace has its own monthly allowance of {allowance} in credits, at a 4× margin over model cost — the same metering a product built on Intelligo bills its customers with.",
+      "search": "Web searches are limited to {limit} a day across everyone; each is booked at {fee} for its search results on top of its tokens.",
+      "stop": "At either cap the partner stops answering until the cap resets. Nothing here is billed to a card: plans run in Stripe's test mode."
+    },
+    "daysTitle": "By day",
+    "noDays": "Nothing spent yet.",
+    "day": "Day (UTC)",
+    "spent": "Spent"
+  },
+  "shared": {
+    "cost": "Writing this card cost {cost} in model time",
+    "ctaTitle": "Have an idea of your own?",
+    "ctaBody": "Three questions, a sourced card, real unit economics and a build plan. Free."
+  },
+  "report": {
+    "open": "Report",
+    "title": "Report this card",
+    "body": "Tell the operator what is wrong with it. Reports are reviewed by hand.",
+    "reasons": {
+      "spam": "Spam or advertising",
+      "abuse": "Abusive or hateful",
+      "personal_data": "Someone's personal data",
+      "other": "Something else"
+    },
+    "notePlaceholder": "Anything that helps (optional)",
+    "cancel": "Cancel",
+    "submit": "Send report",
+    "sent": "Thanks — the report was sent."
+  },
+  "plans": {
+    "title": "Pricing",
+    "description": "Free covers a few ideas a month. Pro adds room for more ideas, public cards and co-founders.",
+    "perMonth": "${price}/mo",
+    "free": "Free",
+    "manage": "Choose in the app",
+    "testMode": "This is a demo: checkout runs in Stripe's test mode, so no card is ever charged. Use 4242 4242 4242 4242 with any future date. Model time is the same on every plan."
+  },
+  "footer": {
+    "builtWith": "Built on <link>Intelligo</link>, the open-source framework for AI SaaS.",
+    "terms": "Terms",
+    "privacy": "Privacy",
+    "acceptableUse": "Acceptable use"
+  }
+}
