@@ -1,27 +1,21 @@
 "use client";
 
 /**
- * The composer, and the ways of filling it.
- *
- * It sits directly under the hero rather than pinned to the foot of the
- * page: the question and the box that answers it belong together, and
- * with the composer stuck to the bottom the eye had to cross an empty
- * page to get from one to the other.
- *
- * It composes the same primitives the `chat` item's composer does, so
- * the home page behaves like the surface it hands off to: Enter sends
- * and Shift+Enter breaks a line (IME-safe), the textarea grows with its
- * content, and dictation appends to the draft.
+ * The composer, and the starter chips that fill it. Uses the same
+ * primitives as the `chat` item's composer: Enter sends, Shift+Enter
+ * breaks a line (IME-safe), dictation appends to the draft.
  *
  * Both affordances — the composer and the starter cards — mint a
- * client-side UUID and navigate to `${chatBasePath}/${id}?query=…`; the
- * chat panel sends that as the first turn. Nothing is written here, so
- * an abandoned prompt leaves no empty conversation behind.
+ * client-side UUID, leave the prompt in `sessionStorage` under
+ * `chat:handoff:<id>` and navigate to `${chatBasePath}/${id}`; the chat
+ * thread sends it as the first turn. The prompt stays out of the URL,
+ * the history and the server's logs; only where storage is unavailable
+ * does it travel as `?query=`, which the chat puts in its composer for
+ * the reader to send. Nothing is written to the server here,
+ * so an abandoned prompt leaves no empty conversation behind.
  *
- * No attachments, deliberately: the handoff to the chat surface is a
- * URL, which carries text and nothing else, so a file picked here would
- * be dropped by the navigation that follows. Attachments belong to the
- * conversation, one navigation later.
+ * No attachments: the handoff carries text only, so a file picked here
+ * would be dropped.
  */
 
 import { useState } from "react";
@@ -51,7 +45,18 @@ export function PromptBar() {
 
   function start(prompt: string) {
     const id = crypto.randomUUID();
-    router.push(`${chatBasePath}/${id}?query=${encodeURIComponent(prompt)}`);
+    let handedOver = false;
+    try {
+      sessionStorage.setItem(`chat:handoff:${id}`, prompt);
+      handedOver = true;
+    } catch {
+      // Storage is unavailable: the prompt rides in the URL instead.
+    }
+    router.push(
+      handedOver
+        ? `${chatBasePath}/${id}`
+        : `${chatBasePath}/${id}?query=${encodeURIComponent(prompt)}`,
+    );
   }
 
   return (
@@ -93,8 +98,6 @@ export function PromptBar() {
       </PromptInput>
 
       {starters.length > 0 ? (
-        // Chips, not cards: under the composer these are one more way to
-        // fill it, and at card weight they competed with it for the eye.
         <div className="mt-3 flex flex-wrap justify-center gap-2">
           {starters.map((starter, index) => (
             <button

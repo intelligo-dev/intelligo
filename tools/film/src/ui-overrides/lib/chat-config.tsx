@@ -60,5 +60,5 @@ export interface ChatConfig {
 }
 
 export const chatConfig: ChatConfig = {
-  agent: { id: "contract-copilot", name: "Contract Copilot", icon: "📄" },
+  agent: { id: "idea-partner", name: "Idea Partner", icon: "💡" },
 };

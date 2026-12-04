@@ -1,11 +1,13 @@
 {
+  "skipToContent": "Skip to content",
   "sidebar": {
+    "label": "Main navigation",
+    "toggle": "Toggle sidebar",
+    "close": "Close sidebar",
     "nav": {
       "dashboard": "Dashboard",
       "chat": "Chat",
-      "artifacts": "Artifacts",
-      "teamSettings": "Team settings",
-      "workspaceSettings": "Workspace settings"
+      "artifacts": "Artifacts"
     }
   },
   "userMenu": {
@@ -20,6 +22,7 @@
     "signOut": "Sign out"
   },
   "workspaceSwitcher": {
-    "workspacesLabel": "Workspaces"
+    "workspacesLabel": "Workspaces",
+    "switchFailed": "Couldn't switch workspace. Please try again."
   }
 }
