@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { Client } from "pg";
 
 /**
@@ -92,6 +92,53 @@ export async function send(page: Page, text: string): Promise<void> {
     await expect(button).toBeEnabled({ timeout: 1_000 });
   }).toPass({ timeout: 20_000 });
   await button.click();
+}
+
+/**
+ * Fills a form whose button stays disabled until its fields have
+ * values. Text typed before the page has hydrated is dropped, so the
+ * fields are filled again until the button enables.
+ */
+export async function fillUntilEnabled(
+  fields: [field: Locator, value: string][],
+  button: Locator
+): Promise<void> {
+  await expect(async () => {
+    for (const [field, value] of fields) await field.fill(value);
+    await expect(button).toBeEnabled({ timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
+/**
+ * A time zone where today is another day than it is for this process,
+ * and so for the app it started: a page that writes a date once on the
+ * server and again in the browser shows two different days there.
+ * The two candidates are twenty-five hours apart, so one always differs.
+ */
+export function zoneOnAnotherDay(): string {
+  const day = (timeZone?: string) =>
+    new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+  return ["Pacific/Pago_Pago", "Pacific/Kiritimati"].find(
+    (zone) => day(zone) !== day()
+  )!;
+}
+
+/**
+ * What React reports when a page does not match what the server sent.
+ * Call before the page is opened; read `errors` after it has settled.
+ */
+export function hydrationErrors(page: Page): { errors: string[] } {
+  const seen = { errors: [] as string[] };
+  const note = (text: string) => {
+    if (/hydrat|Minified React error #(418|423|425)/i.test(text)) {
+      seen.errors.push(text.slice(0, 200));
+    }
+  };
+  page.on("pageerror", (error) => note(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") note(message.text());
+  });
+  return seen;
 }
 
 /** Runs `fn` with a connection to the app's database, then closes it. */

@@ -7,7 +7,7 @@
  */
 
 import { useTransition } from "react";
-import { useFormatter, useNow, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
 import { revokeOtherSessions, revokeSession } from "@/actions/security";
@@ -15,19 +15,25 @@ import { Button } from "@/components/ui/button";
 import { describeUserAgent } from "@/lib/user-agent";
 import { useRouter } from "@/i18n/navigation";
 
+/**
+ * A session as the list shows it. The two times arrive as text the
+ * server wrote: formatted here they would be written once on the
+ * server's clock and zone and again on the browser's, and the page
+ * would not match itself.
+ */
 export interface SessionListItem {
   id: string;
   current: boolean;
-  createdAt: string;
-  lastActiveAt: string;
+  /** When it was last active, relative to now: "2 hours ago". */
+  lastActive: string;
+  /** The day it signed in. */
+  signedIn: string;
   ipAddress: string | null;
   userAgent: string | null;
 }
 
 export function SessionList({ sessions }: { sessions: SessionListItem[] }) {
   const t = useTranslations("security-settings");
-  const format = useFormatter();
-  const now = useNow();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const others = sessions.filter((session) => !session.current);
@@ -75,17 +81,8 @@ export function SessionList({ sessions }: { sessions: SessionListItem[] }) {
               <p className="text-sm text-muted-foreground">
                 {[
                   session.ipAddress,
-                  t("sessions.lastActive", {
-                    when: format.relativeTime(
-                      new Date(session.lastActiveAt),
-                      now
-                    ),
-                  }),
-                  t("sessions.signedIn", {
-                    date: format.dateTime(new Date(session.createdAt), {
-                      dateStyle: "medium",
-                    }),
-                  }),
+                  t("sessions.lastActive", { when: session.lastActive }),
+                  t("sessions.signedIn", { date: session.signedIn }),
                 ]
                   .filter(Boolean)
                   .join(" · ")}

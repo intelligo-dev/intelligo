@@ -8,7 +8,7 @@
  */
 
 import { useTransition } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
 import { revokeSharedConversation } from "@/actions/workspace";
@@ -18,7 +18,8 @@ import { useRouter } from "@/i18n/navigation";
 export interface SharedConversationItem {
   id: string;
   title: string | null;
-  updatedAt: string;
+  /** The day it last changed, as the server wrote it. */
+  updated: string;
   sharedBy: string | null;
 }
 
@@ -28,7 +29,6 @@ export function SharedConversations({
   conversations: SharedConversationItem[];
 }) {
   const t = useTranslations("workspace-settings");
-  const format = useFormatter();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -59,9 +59,7 @@ export function SharedConversations({
               {[
                 conversation.sharedBy &&
                   t("shared.by", { name: conversation.sharedBy }),
-                format.dateTime(new Date(conversation.updatedAt), {
-                  dateStyle: "medium",
-                }),
+                conversation.updated,
               ]
                 .filter(Boolean)
                 .join(" · ")}

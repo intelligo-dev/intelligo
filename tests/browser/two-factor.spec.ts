@@ -1,7 +1,13 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 import { totpCode } from "../../packages/auth/src/totp-code";
-import { PASSWORD, clearRateLimits, signUp, uniqueEmail } from "./support";
+import {
+  PASSWORD,
+  clearRateLimits,
+  fillUntilEnabled,
+  signUp,
+  uniqueEmail,
+} from "./support";
 
 /**
  * Two-step sign-in, from setting an authenticator up to signing in with
@@ -42,8 +48,12 @@ test.describe("two-step sign-in", () => {
     await page.goto("/settings/security");
     await expect(page.getByText("Two-step sign-in is off.")).toBeVisible();
 
-    await page.getByLabel("Your password").fill(PASSWORD);
-    await page.getByRole("button", { name: "Set up" }).click();
+    const setUp = page.getByRole("button", { name: "Set up" });
+    await fillUntilEnabled(
+      [[page.getByLabel("Your password"), PASSWORD]],
+      setUp
+    );
+    await setUp.click();
 
     key = (await page.getByTestId("two-factor-key").innerText()).trim();
     backupCodes = await page
@@ -118,8 +128,12 @@ test.describe("two-step sign-in", () => {
   }) => {
     await page.goto("/settings/security");
     await expect(page.getByText("Two-step sign-in is on.")).toBeVisible();
-    await page.getByLabel("Your password").fill(PASSWORD);
-    await page.getByRole("button", { name: "Turn off" }).click();
+    const turnOff = page.getByRole("button", { name: "Turn off" });
+    await fillUntilEnabled(
+      [[page.getByLabel("Your password"), PASSWORD]],
+      turnOff
+    );
+    await turnOff.click();
     await expect(
       page.getByText("Two-step sign-in is off.").first()
     ).toBeVisible();

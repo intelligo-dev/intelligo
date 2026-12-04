@@ -1,6 +1,13 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { PASSWORD, signIn, signUp, uniqueEmail } from "./support";
+import {
+  PASSWORD,
+  hydrationErrors,
+  signIn,
+  signUp,
+  uniqueEmail,
+  zoneOnAnotherDay,
+} from "./support";
 
 /**
  * An account's own security page: it lists where the account is signed
@@ -93,5 +100,33 @@ test.describe("security settings", () => {
     await other.goto("/dashboard");
     await expect(other).toHaveURL(/\/login/);
     await signIn(other, { email, password: NEW_PASSWORD });
+  });
+
+  test("matches what the server sent in a browser on another day's clock, and keeps what was typed", async ({
+    browser,
+  }) => {
+    // The list shows a day and a time ago. Written in the browser too,
+    // they would read differently here, React would throw the page away
+    // to draw it again, and a password typed meanwhile would go with it.
+    const far = await browser.newContext({ timezoneId: zoneOnAnotherDay() });
+    const visitor = await far.newPage();
+    await signIn(visitor, { email, password: NEW_PASSWORD });
+    const seen = hydrationErrors(visitor);
+    // And its clock runs ahead of the server's, as a slow load makes it:
+    // "a few seconds ago" there is minutes ago here.
+    await visitor.clock.install({ time: new Date(Date.now() + 5 * 60_000) });
+
+    await visitor.goto("/settings/security");
+    await visitor.getByLabel("Current password").fill(NEW_PASSWORD);
+    await expect(
+      visitor.getByRole("listitem").filter({ hasText: "This device" })
+    ).toHaveCount(1);
+    await visitor.waitForLoadState("networkidle");
+
+    expect(seen.errors).toEqual([]);
+    await expect(visitor.getByLabel("Current password")).toHaveValue(
+      NEW_PASSWORD
+    );
+    await far.close();
   });
 });

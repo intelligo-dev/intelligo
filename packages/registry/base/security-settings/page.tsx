@@ -5,7 +5,7 @@
  */
 
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getFormatter, getTranslations } from "next-intl/server";
 
 import {
   Card,
@@ -32,6 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function SecuritySettingsPage() {
   const t = await getTranslations("security-settings");
+  const format = await getFormatter();
   const [sessions, twoFactorEnabled] = await Promise.all([
     accountSecurity.listSessions(),
     accountSecurity.twoFactorEnabled(),
@@ -76,8 +77,11 @@ export default async function SecuritySettingsPage() {
             sessions={sessions.map((session) => ({
               id: session.id,
               current: session.current,
-              createdAt: session.createdAt.toISOString(),
-              lastActiveAt: session.lastActiveAt.toISOString(),
+              // Written here, once: see `SessionListItem`.
+              lastActive: format.relativeTime(session.lastActiveAt),
+              signedIn: format.dateTime(session.createdAt, {
+                dateStyle: "medium",
+              }),
               ipAddress: session.ipAddress,
               userAgent: session.userAgent,
             }))}
