@@ -99,7 +99,12 @@ d("job queue (integration)", () => {
     expect(attempts).toBe(1);
 
     // The scheduled drain, once the wait is over.
-    await client.query(`UPDATE jobs SET run_at = now() WHERE id = $1`, [id]);
+    // A minute back, not `now()`: the queue compares `run_at` with this
+    // process's clock, which may be behind the database's.
+    await client.query(
+      `UPDATE jobs SET run_at = now() - interval '1 minute' WHERE id = $1`,
+      [id]
+    );
     await drain(handlers);
 
     expect(attempts).toBe(2);
