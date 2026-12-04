@@ -2847,6 +2847,80 @@
       ]
     },
     {
+      "name": "security-settings",
+      "type": "registry:block",
+      "title": "Security Settings",
+      "description": "Change the password while signed in, and see and end the sessions an account is signed in from, backed by the framework's account security service.",
+      "registryDependencies": [
+        "@intelligo/button",
+        "card",
+        "@intelligo/input",
+        "label",
+        "skeleton",
+        "@intelligo/page-header"
+      ],
+      "dependencies": [
+        "@intelligo-dev/auth",
+        "@intelligo-dev/core",
+        "@intelligo-dev/next",
+        "sonner",
+        "server-only",
+        "next-intl"
+      ],
+      "files": [
+        {
+          "path": "base/security-settings/page.tsx",
+          "type": "registry:page",
+          "target": "app/[locale]/(app)/settings/security/page.tsx"
+        },
+        {
+          "path": "base/security-settings/loading.tsx",
+          "type": "registry:page",
+          "target": "app/[locale]/(app)/settings/security/loading.tsx"
+        },
+        {
+          "path": "base/security-settings/error.tsx",
+          "type": "registry:page",
+          "target": "app/[locale]/(app)/settings/security/error.tsx"
+        },
+        {
+          "path": "base/security-settings/actions.ts",
+          "type": "registry:file",
+          "target": "actions/security.ts"
+        },
+        {
+          "path": "base/security-settings/lib/account-security.ts",
+          "type": "registry:file",
+          "target": "lib/account-security.ts"
+        },
+        {
+          "path": "base/security-settings/lib/user-agent.ts",
+          "type": "registry:file",
+          "target": "lib/user-agent.ts"
+        },
+        {
+          "path": "base/security-settings/components/change-password-form.tsx",
+          "type": "registry:component",
+          "target": "components/security/change-password-form.tsx"
+        },
+        {
+          "path": "base/security-settings/components/session-list.tsx",
+          "type": "registry:component",
+          "target": "components/security/session-list.tsx"
+        },
+        {
+          "path": "base/security-settings/messages/en.json",
+          "type": "registry:file",
+          "target": "messages/en/security-settings.json"
+        },
+        {
+          "path": "base/security-settings/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/security-settings.json"
+        }
+      ]
+    },
+    {
       "name": "chat",
       "type": "registry:block",
       "title": "Chat",

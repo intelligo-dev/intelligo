@@ -50,6 +50,7 @@ export const FRAMEWORK_GUARDS: ReadonlySet<string> = new Set([
   "@/lib/team#team",
   "@/lib/workspace#workspace",
   "@/lib/profile#profile",
+  "@/lib/account-security#accountSecurity",
   "@/lib/onboarding-profile#profile",
   "@/lib/onboarding#onboarding",
 ]);

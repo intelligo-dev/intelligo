@@ -159,6 +159,19 @@ export const authClient = createIntelligoAuthClient({
 });
 ```
 
+### Passwords and sessions
+
+The instance holds the password rule on every path that sets one: sign-up, reset and change take a password of 8 to 128 characters with an upper-case letter, a lower-case one and a number, whatever form or client sent it. A product with another rule passes it to `configureAuth`:
+
+```ts title="lib/auth.ts"
+export const auth = configureAuth({
+  passwordRule: (password) =>
+    password.length < 14 ? "A password is at least 14 characters." : null,
+});
+```
+
+The `security-settings` block is the page for a signed-in person: change the password, which signs the account out everywhere else, and see and end the sessions it is signed in from. Its list comes from `createAccountSecurityService()`, whose `listSessions`, `revokeSession` and `revokeOtherSessions` each resolve the caller and look a session up among the caller's own. An admin acting as a user reads the list and can end nothing: the password, the email, the account's deletion and its sessions are the owner's.
+
 ## Invitations and the team service
 
 `createTeamService(ports)` owns membership: `inviteMember`, `cancelInvitation`, `removeMember`, `updateMemberRole`, `acceptInvitation`, `rejectInvitation` and the lists. Each method authorizes itself. What the auth package must not know arrives as a port, bound in a file you own:

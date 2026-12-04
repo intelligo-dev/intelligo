@@ -268,6 +268,21 @@ From 1.3.0:
   picker is open, and no longer sends the message.
 - **Closing the canvas with an unsaved edit asks first**: save, discard
   or keep editing.
+- **The Better-Auth instance is built on first use**, not when
+  `@intelligo-dev/auth` loads. A test that rebuilds it under another
+  environment (`vi.resetModules()` and a fresh `import`) also clears the
+  registry ref it is kept in:
+  `createRegistryRef("auth/instance", null).set(null)` from
+  `@intelligo-dev/core/registry`.
+- **The server holds the password rule.** A new password on sign-up,
+  reset and change needs 8 to 128 characters with an upper-case letter,
+  a lower-case one and a number, which the installed forms already
+  asked for. A product whose own form asks for something else gives its
+  rule to `configureAuth({ passwordRule })`. Passwords already set are
+  not checked.
+- **An admin acting as a user cannot change that user's password or
+  email, delete the account or end its sessions.** Those endpoints
+  answer 403 to an impersonated session.
 
 ## 6. Optional: what 1.3.0 adds
 
@@ -280,6 +295,16 @@ From 1.3.0:
 - Work the deployment gives away: `billTo: "platform"` on
   `executions.begin` and on `runWithExecution`. The workspace's balance
   is neither checked nor charged, and a spend cap still counts the run.
+- Your own Better-Auth plugins, session settings and user fields:
+  `configureAuth({ plugins, tables, session, user, hooks })` in a
+  `lib/auth.ts` the composition root imports, and
+  `createIntelligoAuthClient({ plugins })` for the client half.
+- A security page: `pnpm exec shadcn add @intelligo/security-settings`
+  installs `/settings/security`, where a person changes their password
+  and sees and ends the sessions their account is signed in from. Add
+  its tab to `lib/settings-nav.ts` (`value: "security"`, `href:
+"/settings/security"`, `titleKey: "settings-shell.tabs.security"`) and
+  the `tabs.security` key to the `settings-shell` messages.
 - A runtime that falls back to another model: the agent's
   `fallbackModelIds`, and `turn.answeredBy` for the one that answered.
 - Three more response headers, which a new app sends (app-scaffold

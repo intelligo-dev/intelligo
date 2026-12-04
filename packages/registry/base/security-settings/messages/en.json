@@ -1,0 +1,45 @@
+{
+  "page": {
+    "title": "Security",
+    "description": "Your password, and where your account is signed in."
+  },
+  "password": {
+    "title": "Password",
+    "description": "Changing it signs your account out everywhere else.",
+    "currentLabel": "Current password",
+    "newLabel": "New password",
+    "confirmLabel": "Confirm new password",
+    "hint": "At least 8 characters, with an upper-case letter, a lower-case letter and a number.",
+    "submit": "Change password",
+    "submitting": "Changing password…",
+    "changed": "Your password was changed, and your other sessions were signed out.",
+    "errors": {
+      "weak": "The new password needs at least 8 characters, with an upper-case letter, a lower-case letter and a number.",
+      "mismatch": "The two new passwords do not match.",
+      "same": "The new password is the one you have now.",
+      "wrongCurrent": "The current password is not right.",
+      "noPassword": "This account signs in through a provider and has no password to change.",
+      "tooMany": "Too many attempts. Wait a moment and try again."
+    }
+  },
+  "sessions": {
+    "title": "Where you're signed in",
+    "description": "Each browser or device your account is signed in from. End any you don't recognise, then change your password.",
+    "browserOnSystem": "{browser} on {system}",
+    "unknownDevice": "Unknown device",
+    "current": "This device",
+    "lastActive": "Active {when}",
+    "signedIn": "Signed in {date}",
+    "end": "Sign out",
+    "ended": "That session was signed out.",
+    "endOthers": "Sign out everywhere else",
+    "endedOthers": "Every other session was signed out.",
+    "onlyThis": "This is the only place your account is signed in."
+  },
+  "errors": {
+    "forbidden": "Only the account's owner can do this.",
+    "sessionNotFound": "That session is not one of yours, or has already ended.",
+    "currentSession": "This is the session you are using. Sign out to end it.",
+    "somethingWentWrong": "Something went wrong. Please try again."
+  }
+}

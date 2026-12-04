@@ -586,6 +586,7 @@ pnpm exec shadcn add @intelligo/onboarding
 pnpm exec shadcn add @intelligo/dashboard
 pnpm exec shadcn add @intelligo/artifacts
 pnpm exec shadcn add @intelligo/privacy-settings
+pnpm exec shadcn add @intelligo/security-settings
 pnpm exec shadcn add @intelligo/chat
 pnpm exec shadcn add @intelligo/chat-panel
 pnpm exec shadcn add @intelligo/chat-widget
@@ -619,6 +620,7 @@ pnpm exec shadcn add @intelligo/admin-console
 | [dashboard](/blocks/dashboard) | [route-error](/blocks/route-error) | `i18n/navigation` | — |
 | [artifacts](/blocks/artifacts) | [route-error](/blocks/route-error) | `i18n/navigation` | — |
 | [privacy-settings](/blocks/privacy-settings) | [route-error](/blocks/route-error) | — | — |
+| [security-settings](/blocks/security-settings) | [route-error](/blocks/route-error) | `i18n/navigation` | — |
 | [chat](/blocks/chat) | [route-error](/blocks/route-error) | `hooks/use-mobile`, `i18n/navigation`, `i18n/routing`, `lib/intelligo`, `lib/utils` | — |
 | [chat-panel](/blocks/chat-panel) | [chat](/blocks/chat) | `lib/utils` | — |
 | [chat-widget](/blocks/chat-widget) | [chat](/blocks/chat) | `i18n/navigation`, `lib/utils` | — |
@@ -4913,6 +4915,19 @@ export const authClient = createIntelligoAuthClient({
 });
 ```
 
+### Passwords and sessions
+
+The instance holds the password rule on every path that sets one: sign-up, reset and change take a password of 8 to 128 characters with an upper-case letter, a lower-case one and a number, whatever form or client sent it. A product with another rule passes it to `configureAuth`:
+
+```ts title="lib/auth.ts"
+export const auth = configureAuth({
+  passwordRule: (password) =>
+    password.length < 14 ? "A password is at least 14 characters." : null,
+});
+```
+
+The `security-settings` block is the page for a signed-in person: change the password, which signs the account out everywhere else, and see and end the sessions it is signed in from. Its list comes from `createAccountSecurityService()`, whose `listSessions`, `revokeSession` and `revokeOtherSessions` each resolve the caller and look a session up among the caller's own. An admin acting as a user reads the list and can end nothing: the password, the email, the account's deletion and its sessions are the owner's.
+
 ## Invitations and the team service
 
 `createTeamService(ports)` owns membership: `inviteMember`, `cancelInvitation`, `removeMember`, `updateMemberRole`, `acceptInvitation`, `rejectInvitation` and the lists. Each method authorizes itself. What the auth package must not know arrives as a port, bound in a file you own:
@@ -5965,6 +5980,21 @@ From 1.3.0:
   picker is open, and no longer sends the message.
 - **Closing the canvas with an unsaved edit asks first**: save, discard
   or keep editing.
+- **The Better-Auth instance is built on first use**, not when
+  `@intelligo-dev/auth` loads. A test that rebuilds it under another
+  environment (`vi.resetModules()` and a fresh `import`) also clears the
+  registry ref it is kept in:
+  `createRegistryRef("auth/instance", null).set(null)` from
+  `@intelligo-dev/core/registry`.
+- **The server holds the password rule.** A new password on sign-up,
+  reset and change needs 8 to 128 characters with an upper-case letter,
+  a lower-case one and a number, which the installed forms already
+  asked for. A product whose own form asks for something else gives its
+  rule to `configureAuth({ passwordRule })`. Passwords already set are
+  not checked.
+- **An admin acting as a user cannot change that user's password or
+  email, delete the account or end its sessions.** Those endpoints
+  answer 403 to an impersonated session.
 
 ## 6. Optional: what 1.3.0 adds
 
@@ -5977,6 +6007,16 @@ From 1.3.0:
 - Work the deployment gives away: `billTo: "platform"` on
   `executions.begin` and on `runWithExecution`. The workspace's balance
   is neither checked nor charged, and a spend cap still counts the run.
+- Your own Better-Auth plugins, session settings and user fields:
+  `configureAuth({ plugins, tables, session, user, hooks })` in a
+  `lib/auth.ts` the composition root imports, and
+  `createIntelligoAuthClient({ plugins })` for the client half.
+- A security page: `pnpm exec shadcn add @intelligo/security-settings`
+  installs `/settings/security`, where a person changes their password
+  and sees and ends the sessions their account is signed in from. Add
+  its tab to `lib/settings-nav.ts` (`value: "security"`, `href:
+"/settings/security"`, `titleKey: "settings-shell.tabs.security"`) and
+  the `tabs.security` key to the `settings-shell` messages.
 - A runtime that falls back to another model: the agent's
   `fallbackModelIds`, and `turn.answeredBy` for the one that answered.
 - Three more response headers, which a new app sends (app-scaffold

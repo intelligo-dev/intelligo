@@ -52,6 +52,8 @@ const GUARDED_SERVICES: Record<string, string> = {
     "createWorkspaceService: every method resolves the actor with requireAuth, requireWorkspace or requireRole",
   "@/lib/profile#profile":
     "createProfileService: every method resolves the user with requireAuth",
+  "@/lib/account-security#accountSecurity":
+    "createAccountSecurityService: every method resolves the user with requireAuth, and looks a session up among the caller's own",
   "@/lib/onboarding-profile#profile":
     "createProfileService: every method resolves the user with requireAuth",
   "@/lib/onboarding#onboarding":

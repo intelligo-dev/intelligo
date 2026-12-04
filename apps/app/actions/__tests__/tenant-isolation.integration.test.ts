@@ -159,6 +159,9 @@ function form(fields: Record<string, string>): FormData {
  */
 const TEAM_REFUSAL = /forbidden|invitationNotFound|providerError/;
 
+/** The account security service's: the id is not among the caller's sessions. */
+const SECURITY_REFUSAL = /sessionNotFound/;
+
 const succeeded = (value: unknown) =>
   (value as { success?: unknown } | null)?.success === true;
 
@@ -476,6 +479,20 @@ const CASES: Record<string, Case> = {
     kind: "self",
     why: "deletes the caller's own account",
     destructive: true,
+  },
+
+  "security#revokeSession": {
+    kind: "swap",
+    // The id is looked up among the caller's own sessions: another
+    // account's id, of any kind, ends nothing.
+    calls: (v) => [
+      { args: [v.owner.userId], refusal: SECURITY_REFUSAL },
+      { args: [v.workspaceId], refusal: SECURITY_REFUSAL },
+    ],
+  },
+  "security#revokeOtherSessions": {
+    kind: "self",
+    why: "ends the caller's own other sessions",
   },
 
   "team#inviteMember": {

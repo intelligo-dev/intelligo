@@ -54,6 +54,24 @@ export async function signUp(
 }
 
 /**
+ * Signs an existing account in: the page ends on the dashboard. The
+ * sign-in count is emptied first, for the reason `signUp` gives.
+ */
+export async function signIn(
+  page: Page,
+  account: { email: string; password: string }
+): Promise<void> {
+  await withDatabase((client) =>
+    client.query(`DELETE FROM rate_limits WHERE key LIKE '%/sign-in/%'`)
+  );
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(account.email);
+  await page.getByLabel("Password", { exact: true }).fill(account.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/dashboard/);
+}
+
+/**
  * Types into the composer and sends. Text typed before the page has
  * hydrated is dropped, so it types again until the send button enables.
  */
