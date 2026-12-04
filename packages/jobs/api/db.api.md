@@ -6,9 +6,9 @@
 
 ## const
 
-- `jobs`: `PgTableWithColumns<{ name: "jobs"; schema: undefined; columns: { id: import("drizzle-orm/pg-core").PgColumn<{ name: "id"; tableName: "jobs"; dataType: "string"; columnType: "PgText"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: true; isAutoincrement: false; hasRuntimeDefault: false… (5006 characters, sha256 6b1de41649ee)`
+- `jobs`: `PgTableWithColumns<{ columns: { attempts: import("drizzle-orm/pg-core").PgColumn<{ baseColumn: never; columnType: "PgInteger"; data: number; dataType: "number"; driverParam: number | string; enumValues: undefined; generated: undefined; hasDefault: true; hasRuntimeDefault: false; identity: undefined; isAutoincrement: fa… (5006 characters, sha256 e368325ee045)`
 
 ## type
 
-- `InsertJob`: `{ id: string; kind: string; workspaceId?: string | null | undefined; payload?: Record<string, unknown> | null | undefined; status?: string | undefined; attempts?: number | undefined; maxAttempts?: number | undefined; runAt?: Date | undefined; startedAt?: Date | null | undefined; finishedAt?: Date | null | undefined; la… (427 characters, sha256 54ed9ac80828)`
-- `Job`: `{ id: string; workspaceId: string | null; kind: string; payload: Record<string, unknown> | null; status: string; attempts: number; maxAttempts: number; runAt: Date; startedAt: Date | null; finishedAt: Date | null; lastError: string | null; createdAt: Date; dedupeKey: string | null; }`
+- `InsertJob`: `{ attempts?: number | undefined; createdAt?: Date | undefined; dedupeKey?: null | string | undefined; finishedAt?: Date | null | undefined; id: string; kind: string; lastError?: null | string | undefined; maxAttempts?: number | undefined; payload?: Record<string, unknown> | null | undefined; runAt?: Date | undefined; s… (427 characters, sha256 8a843061e55d)`
+- `Job`: `{ attempts: number; createdAt: Date; dedupeKey: null | string; finishedAt: Date | null; id: string; kind: string; lastError: null | string; maxAttempts: number; payload: Record<string, unknown> | null; runAt: Date; startedAt: Date | null; status: string; workspaceId: null | string; }`

@@ -6,23 +6,23 @@
 
 ## function
 
-- `createNotification`: `(params: CreateNotificationParams, options?: { tx?: DbExecutor; }) => Promise<{ type: string; id: string; createdAt: Date; title: string; metadata: string | null; userId: string; workspaceId: string | null; message: string; isRead: boolean; } & { metadata: Record<string, unknown> | null; }>`
+- `createNotification`: `(params: CreateNotificationParams, options?: { tx?: DbExecutor; }) => Promise<{ createdAt: Date; id: string; isRead: boolean; message: string; metadata: null | string; title: string; type: string; userId: string; workspaceId: null | string; } & { metadata: Record<string, unknown> | null; }>`
 - `getNotificationCount`: `(userId: string) => Promise<number>`
-- `getNotifications`: `(userId: string, limit?: number) => Promise<({ id: string; userId: string; workspaceId: string | null; type: string; title: string; message: string; isRead: boolean; metadata: string | null; createdAt: Date; } & { metadata: Record<string, unknown> | null; })[]>`
-- `getUnreadNotifications`: `(userId: string, limit?: number) => Promise<({ id: string; userId: string; workspaceId: string | null; type: string; title: string; message: string; isRead: boolean; metadata: string | null; createdAt: Date; } & { metadata: Record<string, unknown> | null; })[]>`
+- `getNotifications`: `(userId: string, limit?: number) => Promise<({ createdAt: Date; id: string; isRead: boolean; message: string; metadata: null | string; title: string; type: string; userId: string; workspaceId: null | string; } & { metadata: Record<string, unknown> | null; })[]>`
+- `getUnreadNotifications`: `(userId: string, limit?: number) => Promise<({ createdAt: Date; id: string; isRead: boolean; message: string; metadata: null | string; title: string; type: string; userId: string; workspaceId: null | string; } & { metadata: Record<string, unknown> | null; })[]>`
 - `markAllAsRead`: `(userId: string) => Promise<void>`
 - `markAsRead`: `(notificationId: string, userId: string) => Promise<void>`
 - `pruneNotifications`: `(olderThan: Date) => Promise<number>`
-- `triggerPaymentFailedNotification`: `(params: { userId: string; userEmail: string; workspaceId: string; workspaceName: string; amount: string; }) => Promise<void>`
-- `triggerQuotaNotification`: `(params: { userId: string; userEmail: string; workspaceId: string; workspaceName: string; percentageUsed: number; used: Money; allowance: Money; isExceeded: boolean; }) => Promise<void>`
-- `triggerTeamMemberJoinedNotification`: `(params: { userId: string; workspaceId: string; memberName: string; memberEmail: string; }) => Promise<void>`
-- `triggerTrialNotification`: `(params: { userId: string; userEmail: string; workspaceId: string; workspaceName: string; creditsRemaining: number; totalCredits: number; percentageRemaining: number; isDepleted: boolean; }) => Promise<void>`
+- `triggerPaymentFailedNotification`: `(params: { amount: string; userEmail: string; userId: string; workspaceId: string; workspaceName: string; }) => Promise<void>`
+- `triggerQuotaNotification`: `(params: { allowance: Money; isExceeded: boolean; percentageUsed: number; used: Money; userEmail: string; userId: string; workspaceId: string; workspaceName: string; }) => Promise<void>`
+- `triggerTeamMemberJoinedNotification`: `(params: { memberEmail: string; memberName: string; userId: string; workspaceId: string; }) => Promise<void>`
+- `triggerTrialNotification`: `(params: { creditsRemaining: number; isDepleted: boolean; percentageRemaining: number; totalCredits: number; userEmail: string; userId: string; workspaceId: string; workspaceName: string; }) => Promise<void>`
 
 ## interface
 
-- `CreateNotificationParams`: `{ message, metadata, title, type, userId, workspaceId }`
+- `CreateNotificationParams`: `{ message, metadata, title, type, userId, workspaceId; }`
 
 ## type
 
-- `BuiltInNotificationType`: `"quota_warning_80" | "quota_warning_100" | "trial_warning_20" | "trial_depleted" | "payment_failed" | "team_member_joined" | "subscription_confirmed" | "workspace_invitation"`
-- `NotificationType`: `BuiltInNotificationType | (string & {})`
+- `BuiltInNotificationType`: `"payment_failed" | "quota_warning_100" | "quota_warning_80" | "subscription_confirmed" | "team_member_joined" | "trial_depleted" | "trial_warning_20" | "workspace_invitation"`
+- `NotificationType`: `(string & {}) | BuiltInNotificationType`

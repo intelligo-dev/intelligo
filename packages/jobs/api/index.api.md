@@ -8,22 +8,22 @@
 
 - `drain`: `(handlers: Record<string, JobHandler>, options?: DrainOptions) => Promise<DrainResult>`
 - `enqueue`: `(input: EnqueueInput, options?: { tx?: DbExecutor; }) => Promise<string>`
-- `listFailedJobs`: `(limit?: number) => Promise<{ id: string; workspaceId: string | null; kind: string; payload: Record<string, unknown> | null; status: string; attempts: number; maxAttempts: number; runAt: Date; startedAt: Date | null; finishedAt: Date | null; lastError: string | null; createdAt: Date; dedupeKey: string | null; }[]>`
+- `listFailedJobs`: `(limit?: number) => Promise<{ attempts: number; createdAt: Date; dedupeKey: null | string; finishedAt: Date | null; id: string; kind: string; lastError: null | string; maxAttempts: number; payload: Record<string, unknown> | null; runAt: Date; startedAt: Date | null; status: string; workspaceId: null | string; }[]>`
 - `pruneJobs`: `(before: Date, options?: { failedBefore?: Date; }) => Promise<number>`
 - `retryFailedJobs`: `(options?: { kind?: string; limit?: number; }) => Promise<number>`
 - `retryJob`: `(id: string) => Promise<boolean>`
 
 ## const
 
-- `jobs`: `PgTableWithColumns<{ name: "jobs"; schema: undefined; columns: { id: import("drizzle-orm/pg-core").PgColumn<{ name: "id"; tableName: "jobs"; dataType: "string"; columnType: "PgText"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: true; isAutoincrement: false; hasRuntimeDefault: false… (5006 characters, sha256 6b1de41649ee)`
+- `jobs`: `PgTableWithColumns<{ columns: { attempts: import("drizzle-orm/pg-core").PgColumn<{ baseColumn: never; columnType: "PgInteger"; data: number; dataType: "number"; driverParam: number | string; enumValues: undefined; generated: undefined; hasDefault: true; hasRuntimeDefault: false; identity: undefined; isAutoincrement: fa… (5006 characters, sha256 e368325ee045)`
 - `postgresJobQueue`: `JobQueue`
 
 ## type
 
-- `DrainOptions`: `{ limit?: number; deadlineMs?: number; untilEmpty?: boolean; concurrency?: number; abandonedAfterMs?: number; kinds?: readonly string[]; }`
-- `DrainResult`: `{ claimed: number; succeeded: number; failed: number; unhandled: string[]; deferred: number; }`
-- `EnqueueInput`: `{ kind: string; payload?: Record<string, unknown>; workspaceId?: string | null; runAt?: Date; maxAttempts?: number; dedupeKey?: string; }`
-- `InsertJob`: `{ id: string; kind: string; workspaceId?: string | null | undefined; payload?: Record<string, unknown> | null | undefined; status?: string | undefined; attempts?: number | undefined; maxAttempts?: number | undefined; runAt?: Date | undefined; startedAt?: Date | null | undefined; finishedAt?: Date | null | undefined; la… (427 characters, sha256 54ed9ac80828)`
-- `Job`: `{ id: string; workspaceId: string | null; kind: string; payload: Record<string, unknown> | null; status: string; attempts: number; maxAttempts: number; runAt: Date; startedAt: Date | null; finishedAt: Date | null; lastError: string | null; createdAt: Date; dedupeKey: string | null; }`
+- `DrainOptions`: `{ abandonedAfterMs?: number; concurrency?: number; deadlineMs?: number; kinds?: readonly string[]; limit?: number; untilEmpty?: boolean; }`
+- `DrainResult`: `{ claimed: number; deferred: number; failed: number; succeeded: number; unhandled: string[]; }`
+- `EnqueueInput`: `{ dedupeKey?: string; kind: string; maxAttempts?: number; payload?: Record<string, unknown>; runAt?: Date; workspaceId?: null | string; }`
+- `InsertJob`: `{ attempts?: number | undefined; createdAt?: Date | undefined; dedupeKey?: null | string | undefined; finishedAt?: Date | null | undefined; id: string; kind: string; lastError?: null | string | undefined; maxAttempts?: number | undefined; payload?: Record<string, unknown> | null | undefined; runAt?: Date | undefined; s… (427 characters, sha256 8a843061e55d)`
+- `Job`: `{ attempts: number; createdAt: Date; dedupeKey: null | string; finishedAt: Date | null; id: string; kind: string; lastError: null | string; maxAttempts: number; payload: Record<string, unknown> | null; runAt: Date; startedAt: Date | null; status: string; workspaceId: null | string; }`
 - `JobHandler`: `(job: Job, signal: AbortSignal) => Promise<void>`
-- `JobQueue`: `{ enqueue(input: EnqueueInput): Promise<string>; drain(handlers: Record<string, JobHandler>, options?: { limit?: number; }): Promise<DrainResult>; }`
+- `JobQueue`: `{ drain(handlers: Record<string, JobHandler>, options?: { limit?: number; }): Promise<DrainResult>; enqueue(input: EnqueueInput): Promise<string>; }`

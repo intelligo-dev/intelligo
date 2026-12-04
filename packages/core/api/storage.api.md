@@ -15,14 +15,14 @@
 
 ## class
 
-- `StorageUnavailableError`: `{ code, message, name, stack }`
+- `StorageUnavailableError`: `{ code, message, name, stack; }`
 
 ## interface
 
-- `StorageAdapter`: `{ delete, get, getSignedUrl, put }`
+- `StorageAdapter`: `{ delete, get, getSignedUrl, put; }`
 
 ## type
 
-- `SignedUrlOptions`: `{ expiresInSeconds?: number; disposition?: "inline" | "attachment"; filename?: string; }`
-- `StorageBody`: `Uint8Array<ArrayBufferLike> | Blob | ReadableStream<Uint8Array<ArrayBufferLike>>`
-- `StorageObject`: `{ key: string; contentType: string; size?: number; }`
+- `SignedUrlOptions`: `{ disposition?: "attachment" | "inline"; expiresInSeconds?: number; filename?: string; }`
+- `StorageBody`: `Blob | ReadableStream<Uint8Array<ArrayBufferLike>> | Uint8Array<ArrayBufferLike>`
+- `StorageObject`: `{ contentType: string; key: string; size?: number; }`

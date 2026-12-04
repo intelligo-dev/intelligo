@@ -44,7 +44,7 @@
 
 ## class
 
-- `BillingNotConfiguredError`: `{ code, message, name, stack }`
+- `BillingNotConfiguredError`: `{ code, message, name, stack; }`
 
 ## type
 
@@ -54,5 +54,5 @@
 - `ProductPlanMap`: `{ [x: string]: PlanConfig; }`
 - `RateLimitMap`: `{ [x: string]: number; }`
 - `TeamMemberLimitMap`: `{ [x: string]: number; }`
-- `TrialConfig`: `{ initialCredits: number; grant: Money | null; durationDays: number; warningThreshold: number; reminderDaysBeforeExpiry: number; planSlug?: string; }`
+- `TrialConfig`: `{ durationDays: number; grant: Money | null; initialCredits: number; planSlug?: string; reminderDaysBeforeExpiry: number; warningThreshold: number; }`
 - `UpgradeMessageMap`: `{ [x: string]: Record<string, string>; }`

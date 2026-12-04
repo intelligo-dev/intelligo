@@ -9,18 +9,18 @@
 - `clearVote`: `(actor: ConversationActor, params: { chatId: string; messageId: string; }) => Promise<MessageOrigin>`
 - `conversationSharing`: `() => ConversationSharing`
 - `conversationSharingFor`: `(workspaceId: string) => Promise<ConversationSharing>`
-- `createConversation`: `(actor: ConversationActor, params: { agentId: string; modelId: string; id?: string; title?: string | null; }) => Promise<Conversation>`
+- `createConversation`: `(actor: ConversationActor, params: { agentId: string; id?: string; modelId: string; title?: null | string; }) => Promise<Conversation>`
 - `deleteAllConversations`: `(actor: ConversationActor) => Promise<{ deletedCount: number; }>`
 - `deleteConversation`: `(actor: ConversationActor, id: string) => Promise<void>`
-- `deleteTrailingMessages`: `(actor: ConversationActor, params: { id: string; inclusive?: boolean; conversationId?: string; }) => Promise<{ deletedCount: number; }>`
+- `deleteTrailingMessages`: `(actor: ConversationActor, params: { conversationId?: string; id: string; inclusive?: boolean; }) => Promise<{ deletedCount: number; }>`
 - `getConversation`: `(actor: ConversationActor, id: string) => Promise<Conversation>`
-- `getConversationHistory`: `(actor: ConversationActor, params: { limit: number; endingBefore?: string; }) => Promise<{ chats: Conversation[]; hasMore: boolean; }>`
+- `getConversationHistory`: `(actor: ConversationActor, params: { endingBefore?: string; limit: number; }) => Promise<{ chats: Conversation[]; hasMore: boolean; }>`
 - `getMessage`: `(actor: ConversationActor, conversationId: string, messageId: string) => Promise<Message | null>`
 - `getMessages`: `(actor: ConversationActor, conversationId: string) => Promise<Message[]>`
 - `getMessagesByIds`: `(actor: ConversationActor, conversationId: string, ids: readonly string[]) => Promise<Message[]>`
-- `getPublicConversation`: `(ref: string, options?: { readerUserId?: string | null; }) => Promise<{ id: string; title: string | null; agentId: string; createdAt: Date; updatedAt: Date; }>`
-- `getPublicMessages`: `(ref: string, options?: { readerUserId?: string | null; conversation?: { id: string; }; limit?: number; }) => Promise<Message[]>`
-- `getRecentMessages`: `(actor: ConversationActor, conversationId: string, options: { limit: number; before?: string; }) => Promise<{ messages: Message[]; hasEarlier: boolean; }>`
+- `getPublicConversation`: `(ref: string, options?: { readerUserId?: null | string; }) => Promise<{ agentId: string; createdAt: Date; id: string; title: null | string; updatedAt: Date; }>`
+- `getPublicMessages`: `(ref: string, options?: { conversation?: { id: string; }; limit?: number; readerUserId?: null | string; }) => Promise<Message[]>`
+- `getRecentMessages`: `(actor: ConversationActor, conversationId: string, options: { before?: string; limit: number; }) => Promise<{ hasEarlier: boolean; messages: Message[]; }>`
 - `getVotes`: `(actor: ConversationActor, chatId: string) => Promise<Vote[]>`
 - `isConversationServiceError`: `(error: unknown) => error is ConversationServiceError`
 - `listConversations`: `(actor: ConversationActor, options?: { limit?: number; offset?: number; }) => Promise<Array<Pick<Conversation, "id" | "title" | "agentId" | "updatedAt" | "metadata">>>`
@@ -30,12 +30,12 @@
 - `setConversationSharing`: `(mode: ConversationSharing) => void`
 - `setConversationSharingResolver`: `(resolve: ConversationSharingResolver | null) => void`
 - `setConversationVisibility`: `(actor: ConversationActor, id: string, visibility: ConversationVisibility) => Promise<Conversation>`
-- `shareRef`: `(row: { id: string; shareToken: string | null; }) => string`
+- `shareRef`: `(row: { id: string; shareToken: null | string; }) => string`
 - `unshareConversation`: `(workspaceId: string, id: string) => Promise<boolean>`
 - `updateConversationMetadata`: `(actor: ConversationActor, id: string, patch: Record<string, unknown>) => Promise<Conversation>`
 - `updateMessage`: `(actor: ConversationActor, params: { id: string; parts: unknown; }) => Promise<Message>`
-- `upsertMessages`: `(conversationId: string, finishedMessages: Array<{ id: string; role: string; parts: unknown[]; executionId?: string; modelId?: string; stopReason?: string; stopCode?: string; }>) => Promise<void>`
-- `voteMessage`: `(actor: ConversationActor, params: { chatId: string; messageId: string; type: "up" | "down"; reason?: string; }) => Promise<MessageOrigin>`
+- `upsertMessages`: `(conversationId: string, finishedMessages: Array<{ executionId?: string; id: string; modelId?: string; parts: unknown[]; role: string; stopCode?: string; stopReason?: string; }>) => Promise<void>`
+- `voteMessage`: `(actor: ConversationActor, params: { chatId: string; messageId: string; reason?: string; type: "down" | "up"; }) => Promise<MessageOrigin>`
 
 ## const
 
@@ -43,24 +43,24 @@
 
 ## class
 
-- `ConversationServiceError`: `{ cause, code, message, name, stack }`
+- `ConversationServiceError`: `{ cause, code, message, name, stack; }`
 
 ## interface
 
-- `SharedConversation`: `{ id, sharedBy, title, updatedAt }`
+- `SharedConversation`: `{ id, sharedBy, title, updatedAt; }`
 
 ## type
 
-- `Conversation`: `{ id: string; createdAt: Date; updatedAt: Date; userId: string; metadata: unknown; workspaceId: string; title: string | null; agentId: string; modelId: string | null; visibility: string; shareToken: string | null; }`
-- `ConversationActor`: `{ workspaceId: string; userId: string; }`
+- `Conversation`: `{ agentId: string; createdAt: Date; id: string; metadata: unknown; modelId: null | string; shareToken: null | string; title: null | string; updatedAt: Date; userId: string; visibility: string; workspaceId: string; }`
+- `ConversationActor`: `{ userId: string; workspaceId: string; }`
 - `ConversationMetadata`: `{ [key: string]: unknown; conversationSummary?: string; productContext?: Record<string, unknown>; }`
-- `ConversationServiceErrorCode`: `"not_found" | "forbidden" | "invalid_input" | "sharing_off" | "database_error"`
-- `ConversationSharing`: `"public" | "workspace" | "off"`
+- `ConversationServiceErrorCode`: `"database_error" | "forbidden" | "invalid_input" | "not_found" | "sharing_off"`
+- `ConversationSharing`: `"off" | "public" | "workspace"`
 - `ConversationSharingResolver`: `(workspaceId: string) => ConversationSharing | Promise<ConversationSharing>`
 - `ConversationVisibility`: `"private" | "public"`
-- `InsertConversation`: `{ id: string; userId: string; workspaceId: string; agentId: string; createdAt?: Date | undefined; updatedAt?: Date | undefined; metadata?: unknown; title?: string | null | undefined; modelId?: string | null | undefined; visibility?: string | undefined; shareToken?: string | null | undefined; }`
-- `InsertMessage`: `{ id: string; role: string; conversationId: string; parts: string; createdAt?: Date | undefined; executionId?: string | null | undefined; modelId?: string | null | undefined; content?: string | null | undefined; attachments?: string | null | undefined; toolInvocations?: string | null | undefined; tokenCount?: number | … (417 characters, sha256 d6ff0d1632c1)`
-- `InsertVote`: `{ chatId: string; messageId: string; isUpvoted: boolean; reason?: string | null | undefined; }`
-- `Message`: `{ id: string; createdAt: Date; role: string; executionId: string | null; conversationId: string; modelId: string | null; content: string | null; parts: string; attachments: string | null; toolInvocations: string | null; tokenCount: number | null; stopReason: string | null; stopCode: string | null; }`
-- `MessageOrigin`: `{ agentId: string; modelId: string | null; executionId: string | null; }`
-- `Vote`: `{ chatId: string; messageId: string; isUpvoted: boolean; reason: string | null; }`
+- `InsertConversation`: `{ agentId: string; createdAt?: Date | undefined; id: string; metadata?: unknown; modelId?: null | string | undefined; shareToken?: null | string | undefined; title?: null | string | undefined; updatedAt?: Date | undefined; userId: string; visibility?: string | undefined; workspaceId: string; }`
+- `InsertMessage`: `{ attachments?: null | string | undefined; content?: null | string | undefined; conversationId: string; createdAt?: Date | undefined; executionId?: null | string | undefined; id: string; modelId?: null | string | undefined; parts: string; role: string; stopCode?: null | string | undefined; stopReason?: null | string | … (417 characters, sha256 e5145819b4ba)`
+- `InsertVote`: `{ chatId: string; isUpvoted: boolean; messageId: string; reason?: null | string | undefined; }`
+- `Message`: `{ attachments: null | string; content: null | string; conversationId: string; createdAt: Date; executionId: null | string; id: string; modelId: null | string; parts: string; role: string; stopCode: null | string; stopReason: null | string; tokenCount: null | number; toolInvocations: null | string; }`
+- `MessageOrigin`: `{ agentId: string; executionId: null | string; modelId: null | string; }`
+- `Vote`: `{ chatId: string; isUpvoted: boolean; messageId: string; reason: null | string; }`

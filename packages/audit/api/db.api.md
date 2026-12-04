@@ -6,9 +6,9 @@
 
 ## const
 
-- `auditEvents`: `PgTableWithColumns<{ name: "audit_events"; schema: undefined; columns: { id: import("drizzle-orm/pg-core").PgColumn<{ name: "id"; tableName: "audit_events"; dataType: "string"; columnType: "PgText"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: true; isAutoincrement: false; hasRunti… (4391 characters, sha256 ac1bbc66b785)`
+- `auditEvents`: `PgTableWithColumns<{ columns: { action: import("drizzle-orm/pg-core").PgColumn<{ baseColumn: never; columnType: "PgText"; data: string; dataType: "string"; driverParam: string; enumValues: [string, ...string[]]; generated: undefined; hasDefault: false; hasRuntimeDefault: false; identity: undefined; isAutoincrement: fal… (4391 characters, sha256 e5ccfdb455f1)`
 
 ## type
 
-- `AuditEvent`: `{ workspaceId: string | null; action: string; resourceKind: string; resourceId: string | null; id: string; actorId: string | null; actorEmail: string | null; actorKind: string; outcome: string; metadata: Record<string, unknown> | null; createdAt: Date; }`
-- `InsertAuditEvent`: `{ action: string; resourceKind: string; id: string; workspaceId?: string | null | undefined; resourceId?: string | null | undefined; actorId?: string | null | undefined; actorEmail?: string | null | undefined; actorKind?: string | undefined; outcome?: string | undefined; metadata?: Record<string, unknown> | null | unde… (358 characters, sha256 359f00b0d319)`
+- `AuditEvent`: `{ action: string; actorEmail: null | string; actorId: null | string; actorKind: string; createdAt: Date; id: string; metadata: Record<string, unknown> | null; outcome: string; resourceId: null | string; resourceKind: string; workspaceId: null | string; }`
+- `InsertAuditEvent`: `{ action: string; actorEmail?: null | string | undefined; actorId?: null | string | undefined; actorKind?: string | undefined; createdAt?: Date | undefined; id: string; metadata?: Record<string, unknown> | null | undefined; outcome?: string | undefined; resourceId?: null | string | undefined; resourceKind: string; work… (358 characters, sha256 9f340693a856)`

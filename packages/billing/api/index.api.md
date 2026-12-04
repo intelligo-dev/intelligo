@@ -11,10 +11,10 @@
 - `cancelWorkspaceSubscription`: `(workspaceId: string) => Promise<void>`
 - `checkFeatureQuota`: `(userId: string, workspaceId: string, plan: string, action: QuotaAction) => Promise<FeatureQuotaResult>`
 - `checkNotificationTriggers`: `(workspaceId: string) => Promise<QuotaNotification[]>`
-- `checkPlanLimit`: `(workspaceId: string, limitKey: keyof QueryPlanLimits, currentUsage: number) => Promise<{ allowed: boolean; limit: number; current: number; message?: string; }>`
+- `checkPlanLimit`: `(workspaceId: string, limitKey: keyof QueryPlanLimits, currentUsage: number) => Promise<{ allowed: boolean; current: number; limit: number; message?: string; }>`
 - `checkQuota`: `(workspaceId: string, options?: { modelId?: string; requestId?: string; }) => Promise<QuotaCheckResult>`
-- `checkRateLimit`: `{ (workspaceId: string, planSlug: string, endpoint?: string): Promise<RateLimitResult>; (subject: string, options: RateLimitOptions): Promise<RateLimitResult>; }`
-- `checkTeamMemberLimit`: `(workspaceId: string, currentMemberCount: number) => Promise<{ allowed: boolean; limit: number; current: number; }>`
+- `checkRateLimit`: `{ (subject: string, options: RateLimitOptions): Promise<RateLimitResult>; (workspaceId: string, planSlug: string, endpoint?: string): Promise<RateLimitResult>; }`
+- `checkTeamMemberLimit`: `(workspaceId: string, currentMemberCount: number) => Promise<{ allowed: boolean; current: number; limit: number; }>`
 - `checkTrialAbuse`: `(email: string, ipAddress?: string) => Promise<{ allowed: boolean; reason?: string; }>`
 - `cleanupExpiredReservations`: `() => Promise<number>`
 - `cleanupRateLimitEntries`: `() => Promise<number>`
@@ -31,15 +31,15 @@
 - `creditBundleOffer`: `(bundle: CreditBundle) => Promise<LocalPaymentOffer>`
 - `creditWorkspace`: `(workspaceId: string, amount: Money, options: CreditOptions) => Promise<CreditResult>`
 - `currentPaymentMode`: `() => string`
-- `deductTrialCredits`: `(workspaceId: string, tokens: number) => Promise<{ success: boolean; newBalance: number; }>`
+- `deductTrialCredits`: `(workspaceId: string, tokens: number) => Promise<{ newBalance: number; success: boolean; }>`
 - `definePlans`: `<const P extends Record<string, PlanConfig>>(plans: P & { [K in keyof P]: { slug: K; }; }) => P`
 - `dispatchStripeEvent`: `(event: Stripe.Event) => Promise<void>`
-- `ensureBillingSettingsRow`: `(config?: { currency: string; usdRateMicros: number; marginBp: number; }) => Promise<void>`
-- `ensureFreeSubscription`: `(workspaceId: string) => Promise<{ id: string; createdAt: Date; updatedAt: Date; status: string; workspaceId: string; planId: string; stripeCustomerId: string | null; stripeSubscriptionId: string | null; billingMode: string; currentPeriodStart: Date | null; currentPeriodEnd: Date | null; cancelAtPeriodEnd: boolean; } |… (331 characters, sha256 8523375485af)`
+- `ensureBillingSettingsRow`: `(config?: { currency: string; marginBp: number; usdRateMicros: number; }) => Promise<void>`
+- `ensureFreeSubscription`: `(workspaceId: string) => Promise<{ billingMode: string; cancelAtPeriodEnd: boolean; createdAt: Date; currentPeriodEnd: Date | null; currentPeriodStart: Date | null; id: string; planId: string; status: string; stripeCustomerId: null | string; stripeSubscriptionId: null | string; updatedAt: Date; workspaceId: string; } |… (331 characters, sha256 27a671653fbe)`
 - `ensurePlanRows`: `(productSlug?: string) => Promise<void>`
-- `estimateQuota`: `(workspaceId: string, options?: { modelId?: string; amount?: Money; providerCost?: Money; }) => Promise<QuotaEstimate>`
+- `estimateQuota`: `(workspaceId: string, options?: { amount?: Money; modelId?: string; providerCost?: Money; }) => Promise<QuotaEstimate>`
 - `estimateQuotaForModels`: `(workspaceId: string, modelIds: readonly string[]) => Promise<Record<string, QuotaEstimate>>`
-- `extendReservation`: `(workspaceId: string, options: { modelId?: string; workload?: Workload; requestId: string; billTo?: ExecutionPayer; }) => Promise<HoldExtensionResult>`
+- `extendReservation`: `(workspaceId: string, options: { billTo?: ExecutionPayer; modelId?: string; requestId: string; workload?: Workload; }) => Promise<HoldExtensionResult>`
 - `findSettlementByRequestId`: `(workspaceId: string, requestId: string) => Promise<{ charged?: Money; } | null>`
 - `forPlans`: `<P extends Record<string, PlanConfig>>(_plans: P) => { features: <const F extends Record<string, readonly PlanSlugOf<P>[]>>(features: F) => F; values: <V>(values: { [K in PlanSlugOf<P>]?: V; }) => Record<string, V>; }`
 - `getBillingOverview`: `(input: GetBillingOverviewInput) => Promise<BillingOverview>`
@@ -48,34 +48,34 @@
 - `getCurrentPeriodEnd`: `(now?: Date) => Date`
 - `getCurrentPeriodKey`: `(now?: Date) => string`
 - `getCurrentPeriodStart`: `(now?: Date) => Date`
-- `getMockPayment`: `(invoiceId: string) => { status: PaymentStatus; amount: number; userId: string; planSlug: string; createdAt: Date; } | null`
+- `getMockPayment`: `(invoiceId: string) => { amount: number; createdAt: Date; planSlug: string; status: PaymentStatus; userId: string; } | null`
 - `getOrCreateStripeCustomer`: `(workspaceId: string, email: string, name: string, preferredLanguage?: string) => Promise<string>`
 - `getPaymentProvider`: `() => PaymentProvider`
 - `getPaymentProviderFor`: `(mode: string) => PaymentProvider`
 - `getPlanBySlug`: `(slug: string, productSlug: string) => PlanConfig | null`
-- `getQuotaThresholds`: `(workspaceId: string) => Promise<{ percentage: number; warningThreshold: boolean; criticalThreshold: boolean; usedMicros: number; limitMicros: import("@intelligo-dev/core/money").Micros; }>`
+- `getQuotaThresholds`: `(workspaceId: string) => Promise<{ criticalThreshold: boolean; limitMicros: import("@intelligo-dev/core/money").Micros; percentage: number; usedMicros: number; warningThreshold: boolean; }>`
 - `getRegisteredProductSlugs`: `() => string[]`
 - `getSpendSummary`: `(options?: { days?: number; now?: Date; }) => Promise<SpendSummary>`
 - `getStripe`: `() => Stripe`
 - `getTrialConfig`: `(productSlug?: string) => TrialConfig`
 - `getTrialPlanSlug`: `(productSlug?: string) => string`
 - `getTrialStatus`: `(workspaceId: string) => Promise<TrialStatus>`
-- `getUsageSummary`: `(workspaceId: string, options?: { startDate?: Date; endDate?: Date; }) => Promise<UsageSummary>`
+- `getUsageSummary`: `(workspaceId: string, options?: { endDate?: Date; startDate?: Date; }) => Promise<UsageSummary>`
 - `getUserQuotaStats`: `(userId: string, workspaceId: string, plan: string, actions: readonly QuotaAction[]) => Promise<Record<string, FeatureQuotaResult>>`
-- `getWorkspaceBilling`: `(workspaceId: string, reader?: BillingReader) => Promise<{ subscription: null; plan: { id: string; name: string; slug: string; description: string | null; priceMonthly: number; priceYearly: number; stripePriceIdMonthly: string | null; stripePriceIdYearly: string | null; features: string; limits: string; isActive: boole… (1319 characters, sha256 1539ca42ddb3)`
-- `getWorkspaceCreditBalance`: `(workspaceId: string, reader?: BillingReader) => Promise<{ balanceMicros: number; totalPurchasedMicros: number; totalUsedMicros: number; currency: string | null; }>`
+- `getWorkspaceBilling`: `(workspaceId: string, reader?: BillingReader) => Promise<{ billingMode: "subscription"; creditBalance: { balanceMicros: number; currency: null | string; totalPurchasedMicros: number; totalUsedMicros: number; }; plan: null | { createdAt: Date; description: null | string; features: string; id: string; isActive: boolean; … (1319 characters, sha256 b23407eb88e3)`
+- `getWorkspaceCreditBalance`: `(workspaceId: string, reader?: BillingReader) => Promise<{ balanceMicros: number; currency: null | string; totalPurchasedMicros: number; totalUsedMicros: number; }>`
 - `getWorkspacePlan`: `(workspaceId: string) => Promise<string>`
 - `getWorkspacePlanLimits`: `(workspaceId: string) => Promise<QueryPlanLimits>`
 - `getWorkspacePlanSlug`: `(workspaceId: string, reader?: BillingReader) => Promise<string>`
-- `getWorkspaceSubscription`: `(workspaceId: string, reader?: BillingReader) => Promise<{ subscription: { id: string; workspaceId: string; planId: string; stripeCustomerId: string | null; stripeSubscriptionId: string | null; status: string; billingMode: string; currentPeriodStart: Date | null; currentPeriodEnd: Date | null; cancelAtPeriodEnd: boolea… (677 characters, sha256 526697ec6463)`
+- `getWorkspaceSubscription`: `(workspaceId: string, reader?: BillingReader) => Promise<{ plan: null | { createdAt: Date; description: null | string; features: string; id: string; isActive: boolean; limits: string; name: string; priceMonthly: number; priceYearly: number; slug: string; sortOrder: number; stripePriceIdMonthly: null | string; stripePri… (677 characters, sha256 3b5ad6aaa4df)`
 - `grantPlan`: `(input: GrantPlanInput) => Promise<GrantPlanResult>`
 - `handleCheckoutAsyncPaymentFailed`: `(session: Stripe.Checkout.Session) => Promise<void>`
 - `handleCheckoutAsyncPaymentSucceeded`: `(session: Stripe.Checkout.Session) => Promise<void>`
 - `handleCheckoutCompleted`: `(session: Stripe.Checkout.Session) => Promise<void>`
 - `handleInvoicePaid`: `(invoice: Stripe.Invoice) => Promise<void>`
 - `handleInvoicePaymentFailed`: `(invoice: Stripe.Invoice) => Promise<void>`
-- `handlePaymentFailedEmail`: `(params: { userId: string; userEmail: string; workspaceId: string; workspaceName: string; amount: string; }) => Promise<void>`
-- `handleSubscriptionConfirmedEmail`: `(params: { userEmail: string; workspaceName: string; planName: string; amount: string; dashboardUrl?: string; }) => Promise<void>`
+- `handlePaymentFailedEmail`: `(params: { amount: string; userEmail: string; userId: string; workspaceId: string; workspaceName: string; }) => Promise<void>`
+- `handleSubscriptionConfirmedEmail`: `(params: { amount: string; dashboardUrl?: string; planName: string; userEmail: string; workspaceName: string; }) => Promise<void>`
 - `handleSubscriptionDeleted`: `(subscription: Stripe.Subscription) => Promise<void>`
 - `handleSubscriptionUpdated`: `(delivered: Stripe.Subscription) => Promise<void>`
 - `hasActiveTrial`: `(workspaceId: string) => Promise<boolean>`
@@ -90,107 +90,107 @@
 - `mockCompletePayment`: `(invoiceId: string) => boolean`
 - `openLocalInvoice`: `(input: OpenLocalInvoiceInput) => Promise<CreatePaymentResult>`
 - `planIdForPrice`: `(priceId: string | undefined) => string | null`
-- `processExpiredPlanGrants`: `() => Promise<{ expired: number; errors: string[]; }>`
-- `processTrialExpirations`: `(options?: { reminderLimit?: number; reminderBudgetMs?: number; }) => Promise<{ remindersSent: number; expired: number; errors: string[]; }>`
-- `provisionTrialCredits`: `(params: { workspaceId: string; email: string; ipAddress?: string; }) => Promise<TrialCredit | null>`
+- `processExpiredPlanGrants`: `() => Promise<{ errors: string[]; expired: number; }>`
+- `processTrialExpirations`: `(options?: { reminderBudgetMs?: number; reminderLimit?: number; }) => Promise<{ errors: string[]; expired: number; remindersSent: number; }>`
+- `provisionTrialCredits`: `(params: { email: string; ipAddress?: string; workspaceId: string; }) => Promise<TrialCredit | null>`
 - `recordFeatureUsage`: `(userId: string, workspaceId: string, action: QuotaAction, costUsd?: number) => Promise<void>`
-- `recordFixedCharge`: `(params: { workspaceId: string; userId?: string | null; capability: string; requestId: string; amount: Money; model?: string | null; inputTokens?: number; outputTokens?: number; totalTokens?: number; providerCost?: Money; billTo?: ExecutionPayer; metadata?: Record<string, unknown>; }) => Promise<SettlementOutcome>`
+- `recordFixedCharge`: `(params: { amount: Money; billTo?: ExecutionPayer; capability: string; inputTokens?: number; metadata?: Record<string, unknown>; model?: null | string; outputTokens?: number; providerCost?: Money; requestId: string; totalTokens?: number; userId?: null | string; workspaceId: string; }) => Promise<SettlementOutcome>`
 - `recordTokenUsage`: `(params: RecordUsageParams) => Promise<SettlementOutcome>`
-- `refundCharge`: `(workspaceId: string, requestId: string, options: { reason: string; amount?: Money; actorId?: string | null; }) => Promise<CreditResult>`
+- `refundCharge`: `(workspaceId: string, requestId: string, options: { actorId?: null | string; amount?: Money; reason: string; }) => Promise<CreditResult>`
 - `registerActionLabels`: `(productSlug: string, labels: ActionLabelMap) => void`
 - `registerProductPlans`: `(productSlug: string, plans: ProductPlanMap) => void`
 - `registerSpendCap`: `(cap: SpendCap) => void`
 - `registerUpgradeMessages`: `(productSlug: string, messages: UpgradeMessageMap) => void`
 - `releaseReservation`: `(requestId: string, workspaceId?: string) => Promise<void>`
 - `requireFeature`: `(workspaceId: string, feature: string) => Promise<void>`
-- `reserveQuota`: `(workspaceId: string, options: { modelId?: string; amount?: Money; workload?: Workload; requestId: string; providerCost?: Money; billTo?: ExecutionPayer; }) => Promise<QuotaAdmission>`
+- `reserveQuota`: `(workspaceId: string, options: { amount?: Money; billTo?: ExecutionPayer; modelId?: string; providerCost?: Money; requestId: string; workload?: Workload; }) => Promise<QuotaAdmission>`
 - `resetMonthlyQuota`: `(workspaceId: string) => Promise<void>`
+- `setWorkspaceLockTimeout`: `(ms: number | null) => void`
 - `settleLocalInvoice`: `(input: SettleLocalInvoiceInput) => Promise<LocalPaymentStatus>`
 - `settlePendingLocalInvoices`: `(input: SettlePendingLocalInvoicesInput) => Promise<SettlePendingLocalInvoicesResult>`
-- `setWorkspaceLockTimeout`: `(ms: number | null) => void`
 - `subscriptionEntitles`: `(status: string) => boolean`
-- `subscriptionPeriod`: `(subscription: Stripe.Subscription) => { start: number; end: number; } | null`
+- `subscriptionPeriod`: `(subscription: Stripe.Subscription) => { end: number; start: number; } | null`
 - `toStripeLocale`: `(locale: string | null | undefined) => string`
 - `updateBillingSettings`: `(update: BillingSettingsUpdate) => Promise<ResolvedBillingSettings>`
 
 ## const
 
-- `creditBundleSchema`: `z.ZodUnion<readonly [z.ZodObject<{ id: z.ZodString; name: z.ZodString; grant: z.ZodObject<{ amount: z.ZodNumber; currency: z.ZodString; }, z.core.$strip>; price: z.ZodObject<{ amount: z.ZodNumber; currency: z.ZodString; }, z.core.$strip>; }, z.core.$strip>, z.ZodObject<{ id: z.ZodString; name: z.ZodString; credits: z.Z… (372 characters, sha256 470d1c50da37)`
 - `DEFAULT_RATE_LIMIT_ENDPOINT`: `"chat"`
 - `DEFAULT_REQUESTS_PER_MINUTE`: `10`
 - `DEFAULT_TRIAL_PLAN_SLUG`: `"pro"`
 - `NO_TRIAL`: `TrialConfig`
 - `RESERVATION_TTL_MS`: `number`
+- `creditBundleSchema`: `z.ZodUnion<readonly [z.ZodObject<{ grant: z.ZodObject<{ amount: z.ZodNumber; currency: z.ZodString; }, z.core.$strip>; id: z.ZodString; name: z.ZodString; price: z.ZodObject<{ amount: z.ZodNumber; currency: z.ZodString; }, z.core.$strip>; }, z.core.$strip>, z.ZodObject<{ credits: z.ZodNumber; id: z.ZodString; name: z.Z… (372 characters, sha256 a0b0ed2f08d0)`
 
 ## class
 
-- `BillingNotConfiguredError`: `{ code, message, name, stack }`
-- `BillingServiceError`: `{ code, message, name, stack }`
-- `BillingSettingsError`: `{ code, message, name, stack }`
-- `ChargeError`: `{ code, message, name, stack }`
-- `FeatureNotAvailableError`: `{ code, currentPlan, feature, message, name, requiredPlans, stack }`
-- `PlanLimitsError`: `{ code, message, name, planId, stack }`
+- `BillingNotConfiguredError`: `{ code, message, name, stack; }`
+- `BillingServiceError`: `{ code, message, name, stack; }`
+- `BillingSettingsError`: `{ code, message, name, stack; }`
+- `ChargeError`: `{ code, message, name, stack; }`
+- `FeatureNotAvailableError`: `{ code, currentPlan, feature, message, name, requiredPlans, stack; }`
+- `PlanLimitsError`: `{ code, message, name, planId, stack; }`
 
 ## interface
 
-- `CreatePaymentResult`: `{ deeplinks, expiresAt, invoiceId, qrCode }`
-- `FeatureQuotaResult`: `{ action, allowed, limit, nearingLimit, percentage, remaining, upgradeMessage, used }`
-- `PaymentCheckResult`: `{ amount, invoiceId, paidAt, status }`
-- `PaymentProvider`: `{ callbackResponse, cancelPayment, checkPayment, createPayment, currency, invoiceIdFromCallback }`
-- `PlanConfig`: `{ aiModelLabel, description, features, limits, monthlyAllowance, name, priceMonthly, priceOneTime, priceYearly, slug, stripePriceIdMonthly, stripePriceIdYearly, targetAudience }`
+- `CreatePaymentResult`: `{ deeplinks, expiresAt, invoiceId, qrCode; }`
+- `FeatureQuotaResult`: `{ action, allowed, limit, nearingLimit, percentage, remaining, upgradeMessage, used; }`
+- `PaymentCheckResult`: `{ amount, invoiceId, paidAt, status; }`
+- `PaymentProvider`: `{ callbackResponse, cancelPayment, checkPayment, createPayment, currency, invoiceIdFromCallback; }`
+- `PlanConfig`: `{ aiModelLabel, description, features, limits, monthlyAllowance, name, priceMonthly, priceOneTime, priceYearly, slug, stripePriceIdMonthly, stripePriceIdYearly, targetAudience; }`
 
 ## type
 
-- `BillingOverview`: `BillingOverviewMember | BillingOverviewAdmin | BillingOverviewOwner`
-- `BillingOverviewAdmin`: `{ role: "admin"; planName: string | null; planSlug: string; }`
-- `BillingOverviewMember`: `{ role: "member"; planName: string | null; planSlug: string; status: string; }`
-- `BillingOverviewOwner`: `{ role: "owner"; planName: string | null; planSlug: string; subscription: { status: string; currentPeriodEnd: Date | null; cancelAtPeriodEnd: boolean; stripeCustomerId: string | null; } | null; creditBalance: Money | null; billingMode: "subscription" | "credit"; }`
-- `BillingRole`: `"member" | "admin" | "owner"`
-- `BillingServiceErrorCode`: `"currency_mismatch" | "invalid_plan" | "checkout_unavailable" | "invalid_bundle" | "no_billing_account" | "session_not_found" | "provider_error" | "payment_not_found" | "payment_mismatch" | "subscription_active"`
-- `BillingSettingsErrorCode`: `"empty_update" | "invalid_rate" | "invalid_margin"`
-- `BillingSettingsUpdate`: `{ currency?: string; usdRateMicros?: number; marginBp?: number; }`
-- `ChargeErrorCode`: `"invalid_amount" | "currency_mismatch" | "charge_not_found" | "refund_exceeds_charge"`
+- `BillingOverview`: `BillingOverviewAdmin | BillingOverviewMember | BillingOverviewOwner`
+- `BillingOverviewAdmin`: `{ planName: null | string; planSlug: string; role: "admin"; }`
+- `BillingOverviewMember`: `{ planName: null | string; planSlug: string; role: "member"; status: string; }`
+- `BillingOverviewOwner`: `{ billingMode: "credit" | "subscription"; creditBalance: Money | null; planName: null | string; planSlug: string; role: "owner"; subscription: null | { cancelAtPeriodEnd: boolean; currentPeriodEnd: Date | null; status: string; stripeCustomerId: null | string; }; }`
+- `BillingRole`: `"admin" | "member" | "owner"`
+- `BillingServiceErrorCode`: `"checkout_unavailable" | "currency_mismatch" | "invalid_bundle" | "invalid_plan" | "no_billing_account" | "payment_mismatch" | "payment_not_found" | "provider_error" | "session_not_found" | "subscription_active"`
+- `BillingSettingsErrorCode`: `"empty_update" | "invalid_margin" | "invalid_rate"`
+- `BillingSettingsUpdate`: `{ currency?: string; marginBp?: number; usdRateMicros?: number; }`
+- `ChargeErrorCode`: `"charge_not_found" | "currency_mismatch" | "invalid_amount" | "refund_exceeds_charge"`
 - `CheckoutSessionResult`: `{ url: string; }`
-- `CheckoutSessionStatus`: `"expired" | "complete" | "open"`
-- `CheckoutSessionSummary`: `{ status: CheckoutSessionStatus; isSubscriptionActive: boolean; planName: string | null; billingInterval: "month" | "year" | null; customerEmail: string | null; }`
-- `CreateBillingPortalInput`: `{ workspaceId: string; returnUrl: string; }`
-- `CreateCreditCheckoutInput`: `{ workspaceId: string; userId: string; bundle: { id: string; name: string; grant: { amount: number; currency: string; }; price: { amount: number; currency: string; }; } | { id: string; name: string; credits: number; priceUsd: number; }; successUrl: string; cancelUrl: string; }`
-- `CreateSubscriptionCheckoutInput`: `{ workspaceId: string; userId: string; planSlug: string; interval: "monthly" | "yearly"; productSlug: string; successUrl: string; cancelUrl: string; locale?: string | undefined; returnUrl?: string | undefined; }`
-- `CreditBundle`: `{ id: string; name: string; grant: { amount: number; currency: string; }; price: { amount: number; currency: string; }; } | { id: string; name: string; credits: number; priceUsd: number; }`
-- `CreditOptions`: `{ reason: string; requestId: string; actorId?: string | null; }`
+- `CheckoutSessionStatus`: `"complete" | "expired" | "open"`
+- `CheckoutSessionSummary`: `{ billingInterval: "month" | "year" | null; customerEmail: null | string; isSubscriptionActive: boolean; planName: null | string; status: CheckoutSessionStatus; }`
+- `CreateBillingPortalInput`: `{ returnUrl: string; workspaceId: string; }`
+- `CreateCreditCheckoutInput`: `{ bundle: { credits: number; id: string; name: string; priceUsd: number; } | { grant: { amount: number; currency: string; }; id: string; name: string; price: { amount: number; currency: string; }; }; cancelUrl: string; successUrl: string; userId: string; workspaceId: string; }`
+- `CreateSubscriptionCheckoutInput`: `{ cancelUrl: string; interval: "monthly" | "yearly"; locale?: string | undefined; planSlug: string; productSlug: string; returnUrl?: string | undefined; successUrl: string; userId: string; workspaceId: string; }`
+- `CreditBundle`: `{ credits: number; id: string; name: string; priceUsd: number; } | { grant: { amount: number; currency: string; }; id: string; name: string; price: { amount: number; currency: string; }; }`
+- `CreditOptions`: `{ actorId?: null | string; reason: string; requestId: string; }`
 - `CreditResult`: `{ credited: Money; replayed: boolean; }`
 - `FeatureKey`: `string`
-- `GetBillingOverviewInput`: `{ workspaceId: string; role: "member" | "admin" | "owner"; }`
+- `GetBillingOverviewInput`: `{ role: "admin" | "member" | "owner"; workspaceId: string; }`
 - `GetCheckoutSessionInput`: `{ sessionId: string; workspaceId: string; }`
-- `GrantPlanInput`: `{ workspaceId: string; planSlug: string; reason: string; actorId?: string | null; endsAt?: Date | null; days?: number; }`
-- `GrantPlanResult`: `{ planId: string; previousPlanId: string | null; endsAt: Date | null; }`
-- `HoldExtensionResult`: `{ allowed: boolean; code?: QuotaRefusalCode | "hold_not_active"; reason?: string; estimated?: Money; retryAt?: Date; usingTrialCredits: boolean; }`
-- `LocalPaymentGrant`: `{ plan: string; days?: number; } | { credits: Money; }`
-- `LocalPaymentOffer`: `{ price: Money; grant: LocalPaymentGrant; description?: string; }`
-- `LocalPaymentStatus`: `"pending" | "paid" | "failed"`
-- `OpenLocalInvoiceInput`: `{ workspaceId: string; userId: string; reference: string; price: Money; description?: string; grant?: LocalPaymentGrant; }`
-- `PaymentStatus`: `"expired" | "pending" | "paid" | "failed"`
-- `PlanLimits`: `{ [x: string]: string | number | boolean | undefined; }`
+- `GrantPlanInput`: `{ actorId?: null | string; days?: number; endsAt?: Date | null; planSlug: string; reason: string; workspaceId: string; }`
+- `GrantPlanResult`: `{ endsAt: Date | null; planId: string; previousPlanId: null | string; }`
+- `HoldExtensionResult`: `{ allowed: boolean; code?: "hold_not_active" | QuotaRefusalCode; estimated?: Money; reason?: string; retryAt?: Date; usingTrialCredits: boolean; }`
+- `LocalPaymentGrant`: `{ credits: Money; } | { days?: number; plan: string; }`
+- `LocalPaymentOffer`: `{ description?: string; grant: LocalPaymentGrant; price: Money; }`
+- `LocalPaymentStatus`: `"failed" | "paid" | "pending"`
+- `OpenLocalInvoiceInput`: `{ description?: string; grant?: LocalPaymentGrant; price: Money; reference: string; userId: string; workspaceId: string; }`
+- `PaymentStatus`: `"expired" | "failed" | "paid" | "pending"`
+- `PlanLimits`: `{ [x: string]: boolean | number | string | undefined; }`
 - `PlanSlug`: `string`
-- `PlanSlugOf`: `keyof P extends string ? string & keyof P : never`
-- `QueryPlanLimits`: `{ tokens: number; conversations: number; teamMembers: number; workspaces: number; documents: number; chatMessages?: number; assessments?: number; reports?: number; }`
+- `PlanSlugOf`: `keyof P : never & keyof P extends string ? string`
+- `QueryPlanLimits`: `{ assessments?: number; chatMessages?: number; conversations: number; documents: number; reports?: number; teamMembers: number; tokens: number; workspaces: number; }`
 - `QuotaAction`: `string`
-- `QuotaAdmission`: `(QuotaCheckResult & { allowed: true; reservedRequestId: string; }) | (QuotaCheckResult & { allowed: false; code: QuotaRefusalCode; })`
-- `QuotaCheckResult`: `{ allowed: boolean; code?: QuotaRefusalCode; reason?: string; billingMode: "subscription" | "credit"; usage: { used: number; limit: number; percentage: number; }; creditBalance?: Money; estimated?: Money; remaining?: Money; usingTrialCredits: boolean; graceActive: boolean; reservedRequestId?: string; retryAt?: Date; }`
-- `QuotaEstimate`: `{ allowed: boolean; code?: QuotaRefusalCode | undefined; reason?: string | undefined; billingMode: "subscription" | "credit"; usage: { used: number; limit: number; percentage: number; }; creditBalance?: Money | undefined; estimated?: Money | undefined; remaining?: Money | undefined; usingTrialCredits: boolean; graceAct… (363 characters, sha256 d84354290264)`
-- `QuotaNotification`: `{ type: "quota_warning_80" | "quota_warning_100" | "trial_warning_20" | "trial_depleted"; workspaceId: string; message: string; data: Record<string, unknown>; }`
-- `QuotaRefusalCode`: `"insufficient_credits" | "allowance_depleted" | "billing_not_configured" | "unknown_model" | "spend_cap_reached" | "workspace_busy"`
-- `RateLimitOptions`: `{ endpoint?: string; windowMs?: number; limit?: number; planSlug?: string; }`
+- `QuotaAdmission`: `(QuotaCheckResult & { allowed: false; code: QuotaRefusalCode; }) | (QuotaCheckResult & { allowed: true; reservedRequestId: string; })`
+- `QuotaCheckResult`: `{ allowed: boolean; billingMode: "credit" | "subscription"; code?: QuotaRefusalCode; creditBalance?: Money; estimated?: Money; graceActive: boolean; reason?: string; remaining?: Money; reservedRequestId?: string; retryAt?: Date; usage: { limit: number; percentage: number; used: number; }; usingTrialCredits: boolean; }`
+- `QuotaEstimate`: `{ allowed: boolean; billingMode: "credit" | "subscription"; code?: QuotaRefusalCode | undefined; creditBalance?: Money | undefined; estimated?: Money | undefined; graceActive: boolean; reason?: string | undefined; remaining?: Money | undefined; retryAt?: Date | undefined; usage: { limit: number; percentage: number; use… (363 characters, sha256 dd4d9aeadbc4)`
+- `QuotaNotification`: `{ data: Record<string, unknown>; message: string; type: "quota_warning_100" | "quota_warning_80" | "trial_depleted" | "trial_warning_20"; workspaceId: string; }`
+- `QuotaRefusalCode`: `"allowance_depleted" | "billing_not_configured" | "insufficient_credits" | "spend_cap_reached" | "unknown_model" | "workspace_busy"`
+- `RateLimitOptions`: `{ endpoint?: string; limit?: number; planSlug?: string; windowMs?: number; }`
 - `RateLimitResult`: `{ allowed: boolean; limit: number; remaining: number; resetAt: Date; retryAfterSeconds?: number; }`
-- `RecordUsageParams`: `{ workspaceId: string; userId: string | null; model: string; agent: string; inputTokens: number; outputTokens: number; totalTokens: number; cacheReadTokens?: number; cacheWriteTokens?: number; metadata?: Record<string, unknown>; usingTrialCredits?: boolean; billTo?: "workspace" | "platform"; requestId?: string; }`
-- `ResolvedBillingSettings`: `{ currency: CurrencyCode; usdRateMicros: number; marginBp: number; }`
-- `SettleLocalInvoiceInput`: `{ invoiceId: string; workspaceId: string; fulfil: (payment: Payment) => LocalPaymentGrant | Promise<LocalPaymentGrant>; recheckFailed?: boolean; }`
-- `SettlementOutcome`: `{ charged: Money; plan: Money; topup: Money; trial: Money; replayed: boolean; }`
-- `SettlePendingLocalInvoicesInput`: `{ fulfil: SettleLocalInvoiceInput["fulfil"]; invoiceId?: string; openedBefore?: Date; openedAfter?: Date; limit?: number; deadlineMs?: number; }`
-- `SettlePendingLocalInvoicesResult`: `Record<LocalPaymentStatus, number> & { errors: string[]; deferred: number; }`
+- `RecordUsageParams`: `{ agent: string; billTo?: "platform" | "workspace"; cacheReadTokens?: number; cacheWriteTokens?: number; inputTokens: number; metadata?: Record<string, unknown>; model: string; outputTokens: number; requestId?: string; totalTokens: number; userId: null | string; usingTrialCredits?: boolean; workspaceId: string; }`
+- `ResolvedBillingSettings`: `{ currency: CurrencyCode; marginBp: number; usdRateMicros: number; }`
+- `SettleLocalInvoiceInput`: `{ fulfil: (payment: Payment) => LocalPaymentGrant | Promise<LocalPaymentGrant>; invoiceId: string; recheckFailed?: boolean; workspaceId: string; }`
+- `SettlePendingLocalInvoicesInput`: `{ deadlineMs?: number; fulfil: SettleLocalInvoiceInput["fulfil"]; invoiceId?: string; limit?: number; openedAfter?: Date; openedBefore?: Date; }`
+- `SettlePendingLocalInvoicesResult`: `Record<LocalPaymentStatus, number> & { deferred: number; errors: string[]; }`
+- `SettlementOutcome`: `{ charged: Money; plan: Money; replayed: boolean; topup: Money; trial: Money; }`
 - `SpendCap`: `{ dailyUsd?: number; totalUsd?: number; }`
-- `SpendSummary`: `{ caps: { daily: Money | null; total: Money | null; }; today: Money; total: Money; held: Money; days: { day: string; providerCost: Money; }[]; }`
-- `StripeWebhookOptions`: `{ secret?: string; onEvent?: (event: Stripe.Event) => Promise<void>; }`
-- `TrialConfig`: `{ initialCredits: number; grant: Money | null; durationDays: number; warningThreshold: number; reminderDaysBeforeExpiry: number; planSlug?: string; }`
-- `TrialStatus`: `{ hasTrialCredits: boolean; status: "active" | "depleted" | "converted" | "expired" | "none"; creditsRemaining: number; creditsUsed: number; initialCredits: number; percentageRemaining: number; warningTriggered: boolean; trialEndDate: Date | null; daysRemaining: number; isExpired: boolean; }`
-- `UsageSummary`: `{ currentPeriod: { tokensUsed: number; requestCount: number; limit: number; percentage: number; }; byModel: Array<{ model: string; totalTokens: number; requestCount: number; }>; byAgent: Array<{ agent: string; totalTokens: number; requestCount: number; }>; daily: Array<{ date: string; totalTokens: number; requestCount:… (334 characters, sha256 532a4ec16b3a)`
+- `SpendSummary`: `{ caps: { daily: Money | null; total: Money | null; }; days: { day: string; providerCost: Money; }[]; held: Money; today: Money; total: Money; }`
+- `StripeWebhookOptions`: `{ onEvent?: (event: Stripe.Event) => Promise<void>; secret?: string; }`
+- `TrialConfig`: `{ durationDays: number; grant: Money | null; initialCredits: number; planSlug?: string; reminderDaysBeforeExpiry: number; warningThreshold: number; }`
+- `TrialStatus`: `{ creditsRemaining: number; creditsUsed: number; daysRemaining: number; hasTrialCredits: boolean; initialCredits: number; isExpired: boolean; percentageRemaining: number; status: "active" | "converted" | "depleted" | "expired" | "none"; trialEndDate: Date | null; warningTriggered: boolean; }`
+- `UsageSummary`: `{ byAgent: Array<{ agent: string; requestCount: number; totalTokens: number; }>; byModel: Array<{ model: string; requestCount: number; totalTokens: number; }>; currentPeriod: { limit: number; percentage: number; requestCount: number; tokensUsed: number; }; daily: Array<{ date: string; requestCount: number; totalTokens:… (334 characters, sha256 698a4f66c183)`

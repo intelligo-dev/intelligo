@@ -18,4 +18,4 @@
 
 ## type
 
-- `WorkspaceRole`: `"owner" | "admin" | "member"`
+- `WorkspaceRole`: `"admin" | "member" | "owner"`

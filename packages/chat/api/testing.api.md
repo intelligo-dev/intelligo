@@ -11,6 +11,6 @@
 
 ## type
 
-- `StubLanguageModelOptions`: `{ modelId: string; reply: (lastUserText: string, prompt: StubPrompt) => string | Promise<string>; toolCall?: (lastUserText: string, prompt: StubPrompt) => StubToolCall | null | Promise<StubToolCall | null>; chunkDelayInMs?: number; allowInProduction?: boolean; }`
-- `StubPrompt`: `readonly { role: string; content: unknown; }[]`
-- `StubToolCall`: `{ toolName: string; input: Record<string, unknown>; }`
+- `StubLanguageModelOptions`: `{ allowInProduction?: boolean; chunkDelayInMs?: number; modelId: string; reply: (lastUserText: string, prompt: StubPrompt) => string | Promise<string>; toolCall?: (lastUserText: string, prompt: StubPrompt) => StubToolCall | Promise<StubToolCall | null> | null; }`
+- `StubPrompt`: `readonly { content: unknown; role: string; }[]`
+- `StubToolCall`: `{ input: Record<string, unknown>; toolName: string; }`

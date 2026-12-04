@@ -6,7 +6,7 @@
 
 ## function
 
-- `classifyDocumentTitle`: `(title: string) => { productSlug: string | null; agentLabel: string; }`
+- `classifyDocumentTitle`: `(title: string) => { agentLabel: string; productSlug: null | string; }`
 - `clearDocumentPatternRegistry`: `() => void`
 - `deleteDocumentVersions`: `(actor: DocumentActor, id: string, timestamp: string) => Promise<DocumentListItem[]>`
 - `getDocument`: `(actor: DocumentActor, id: string) => Promise<DocumentListItem>`
@@ -16,20 +16,20 @@
 - `isProductDocument`: `(title: string, productSlug?: string) => boolean`
 - `listRegisteredDocumentPatterns`: `() => readonly DocumentPatternEntry[]`
 - `registerDocumentPatterns`: `(entry: DocumentPatternEntry) => void`
-- `saveDocument`: `(actor: DocumentActor, params: { id: string; title: string; content: string; kind: string; conversationId?: string; }) => Promise<DocumentListItem>`
+- `saveDocument`: `(actor: DocumentActor, params: { content: string; conversationId?: string; id: string; kind: string; title: string; }) => Promise<DocumentListItem>`
 
 ## const
 
-- `DOCUMENT_LIMITS`: `{ readonly idChars: 128; readonly titleChars: 200; readonly contentChars: 2000000; readonly versions: 100; }`
+- `DOCUMENT_LIMITS`: `{ readonly contentChars: 2000000; readonly idChars: 128; readonly titleChars: 200; readonly versions: 100; }`
 
 ## class
 
-- `DocumentServiceError`: `{ cause, code, message, name, stack }`
+- `DocumentServiceError`: `{ cause, code, message, name, stack; }`
 
 ## type
 
-- `DocumentActor`: `{ workspaceId: string; userId: string; }`
-- `DocumentFilter`: `{ type?: "all" | "report" | "text" | "code" | "sheet" | "image"; }`
-- `DocumentListItem`: `{ id: string; title: string; kind: string; createdAt: string; agentLabel: string; content: string | null; conversationId: string | null; }`
-- `DocumentPatternEntry`: `{ productSlug: string; agentLabel: string; patterns: string[]; }`
-- `DocumentServiceErrorCode`: `"not_found" | "forbidden" | "invalid_input" | "database_error"`
+- `DocumentActor`: `{ userId: string; workspaceId: string; }`
+- `DocumentFilter`: `{ type?: "all" | "code" | "image" | "report" | "sheet" | "text"; }`
+- `DocumentListItem`: `{ agentLabel: string; content: null | string; conversationId: null | string; createdAt: string; id: string; kind: string; title: string; }`
+- `DocumentPatternEntry`: `{ agentLabel: string; patterns: string[]; productSlug: string; }`
+- `DocumentServiceErrorCode`: `"database_error" | "forbidden" | "invalid_input" | "not_found"`

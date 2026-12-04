@@ -9,16 +9,16 @@
 - `assertChargeable`: `(amount: Money, currency: string) => void`
 - `checkQuota`: `(workspaceId: string, options?: { modelId?: string; requestId?: string; }) => Promise<QuotaCheckResult>`
 - `cleanupExpiredReservations`: `() => Promise<number>`
-- `estimateQuota`: `(workspaceId: string, options?: { modelId?: string; amount?: Money; providerCost?: Money; }) => Promise<QuotaEstimate>`
+- `estimateQuota`: `(workspaceId: string, options?: { amount?: Money; modelId?: string; providerCost?: Money; }) => Promise<QuotaEstimate>`
 - `estimateQuotaForModels`: `(workspaceId: string, modelIds: readonly string[]) => Promise<Record<string, QuotaEstimate>>`
-- `extendReservation`: `(workspaceId: string, options: { modelId?: string; workload?: Workload; requestId: string; billTo?: ExecutionPayer; }) => Promise<HoldExtensionResult>`
+- `extendReservation`: `(workspaceId: string, options: { billTo?: ExecutionPayer; modelId?: string; requestId: string; workload?: Workload; }) => Promise<HoldExtensionResult>`
 - `findSettlementByRequestId`: `(workspaceId: string, requestId: string) => Promise<{ charged?: Money; } | null>`
-- `getQuotaThresholds`: `(workspaceId: string) => Promise<{ percentage: number; warningThreshold: boolean; criticalThreshold: boolean; usedMicros: number; limitMicros: import("@intelligo-dev/core/money").Micros; }>`
-- `getUsageSummary`: `(workspaceId: string, options?: { startDate?: Date; endDate?: Date; }) => Promise<UsageSummary>`
-- `recordFixedCharge`: `(params: { workspaceId: string; userId?: string | null; capability: string; requestId: string; amount: Money; model?: string | null; inputTokens?: number; outputTokens?: number; totalTokens?: number; providerCost?: Money; billTo?: ExecutionPayer; metadata?: Record<string, unknown>; }) => Promise<SettlementOutcome>`
+- `getQuotaThresholds`: `(workspaceId: string) => Promise<{ criticalThreshold: boolean; limitMicros: import("@intelligo-dev/core/money").Micros; percentage: number; usedMicros: number; warningThreshold: boolean; }>`
+- `getUsageSummary`: `(workspaceId: string, options?: { endDate?: Date; startDate?: Date; }) => Promise<UsageSummary>`
+- `recordFixedCharge`: `(params: { amount: Money; billTo?: ExecutionPayer; capability: string; inputTokens?: number; metadata?: Record<string, unknown>; model?: null | string; outputTokens?: number; providerCost?: Money; requestId: string; totalTokens?: number; userId?: null | string; workspaceId: string; }) => Promise<SettlementOutcome>`
 - `recordTokenUsage`: `(params: RecordUsageParams) => Promise<SettlementOutcome>`
 - `releaseReservation`: `(requestId: string, workspaceId?: string) => Promise<void>`
-- `reserveQuota`: `(workspaceId: string, options: { modelId?: string; amount?: Money; workload?: Workload; requestId: string; providerCost?: Money; billTo?: ExecutionPayer; }) => Promise<QuotaAdmission>`
+- `reserveQuota`: `(workspaceId: string, options: { amount?: Money; billTo?: ExecutionPayer; modelId?: string; providerCost?: Money; requestId: string; workload?: Workload; }) => Promise<QuotaAdmission>`
 - `resetMonthlyQuota`: `(workspaceId: string) => Promise<void>`
 
 ## const
@@ -27,11 +27,11 @@
 
 ## type
 
-- `HoldExtensionResult`: `{ allowed: boolean; code?: QuotaRefusalCode | "hold_not_active"; reason?: string; estimated?: Money; retryAt?: Date; usingTrialCredits: boolean; }`
-- `QuotaAdmission`: `(QuotaCheckResult & { allowed: true; reservedRequestId: string; }) | (QuotaCheckResult & { allowed: false; code: QuotaRefusalCode; })`
-- `QuotaCheckResult`: `{ allowed: boolean; code?: QuotaRefusalCode; reason?: string; billingMode: "subscription" | "credit"; usage: { used: number; limit: number; percentage: number; }; creditBalance?: Money; estimated?: Money; remaining?: Money; usingTrialCredits: boolean; graceActive: boolean; reservedRequestId?: string; retryAt?: Date; }`
-- `QuotaEstimate`: `{ allowed: boolean; code?: QuotaRefusalCode | undefined; reason?: string | undefined; billingMode: "subscription" | "credit"; usage: { used: number; limit: number; percentage: number; }; creditBalance?: Money | undefined; estimated?: Money | undefined; remaining?: Money | undefined; usingTrialCredits: boolean; graceAct… (363 characters, sha256 d84354290264)`
-- `QuotaRefusalCode`: `"insufficient_credits" | "allowance_depleted" | "billing_not_configured" | "unknown_model" | "spend_cap_reached" | "workspace_busy"`
-- `RecordUsageParams`: `{ workspaceId: string; userId: string | null; model: string; agent: string; inputTokens: number; outputTokens: number; totalTokens: number; cacheReadTokens?: number; cacheWriteTokens?: number; metadata?: Record<string, unknown>; usingTrialCredits?: boolean; billTo?: "workspace" | "platform"; requestId?: string; }`
-- `SettlementOutcome`: `{ charged: Money; plan: Money; topup: Money; trial: Money; replayed: boolean; }`
-- `UsageSummary`: `{ currentPeriod: { tokensUsed: number; requestCount: number; limit: number; percentage: number; }; byModel: Array<{ model: string; totalTokens: number; requestCount: number; }>; byAgent: Array<{ agent: string; totalTokens: number; requestCount: number; }>; daily: Array<{ date: string; totalTokens: number; requestCount:… (334 characters, sha256 532a4ec16b3a)`
+- `HoldExtensionResult`: `{ allowed: boolean; code?: "hold_not_active" | QuotaRefusalCode; estimated?: Money; reason?: string; retryAt?: Date; usingTrialCredits: boolean; }`
+- `QuotaAdmission`: `(QuotaCheckResult & { allowed: false; code: QuotaRefusalCode; }) | (QuotaCheckResult & { allowed: true; reservedRequestId: string; })`
+- `QuotaCheckResult`: `{ allowed: boolean; billingMode: "credit" | "subscription"; code?: QuotaRefusalCode; creditBalance?: Money; estimated?: Money; graceActive: boolean; reason?: string; remaining?: Money; reservedRequestId?: string; retryAt?: Date; usage: { limit: number; percentage: number; used: number; }; usingTrialCredits: boolean; }`
+- `QuotaEstimate`: `{ allowed: boolean; billingMode: "credit" | "subscription"; code?: QuotaRefusalCode | undefined; creditBalance?: Money | undefined; estimated?: Money | undefined; graceActive: boolean; reason?: string | undefined; remaining?: Money | undefined; retryAt?: Date | undefined; usage: { limit: number; percentage: number; use… (363 characters, sha256 dd4d9aeadbc4)`
+- `QuotaRefusalCode`: `"allowance_depleted" | "billing_not_configured" | "insufficient_credits" | "spend_cap_reached" | "unknown_model" | "workspace_busy"`
+- `RecordUsageParams`: `{ agent: string; billTo?: "platform" | "workspace"; cacheReadTokens?: number; cacheWriteTokens?: number; inputTokens: number; metadata?: Record<string, unknown>; model: string; outputTokens: number; requestId?: string; totalTokens: number; userId: null | string; usingTrialCredits?: boolean; workspaceId: string; }`
+- `SettlementOutcome`: `{ charged: Money; plan: Money; replayed: boolean; topup: Money; trial: Money; }`
+- `UsageSummary`: `{ byAgent: Array<{ agent: string; requestCount: number; totalTokens: number; }>; byModel: Array<{ model: string; requestCount: number; totalTokens: number; }>; currentPeriod: { limit: number; percentage: number; requestCount: number; tokensUsed: number; }; daily: Array<{ date: string; requestCount: number; totalTokens:… (334 characters, sha256 698a4f66c183)`

@@ -32,7 +32,7 @@
 
 ## class
 
-- `MoneyError`: `{ code, message, name, stack }`
+- `MoneyError`: `{ code, message, name, stack; }`
 
 ## type
 

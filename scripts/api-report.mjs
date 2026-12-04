@@ -93,9 +93,79 @@ function kindOf(symbol) {
   return "const";
 }
 
+const OPEN = "({[<";
+const CLOSE = ")}]>";
+
+/** Splits at `separator` where no bracket is open. `=>` closes nothing. */
+function splitTop(text, separator) {
+  const parts = [];
+  let depth = 0;
+  let from = 0;
+  for (let at = 0; at < text.length; at += 1) {
+    const char = text[at];
+    if (OPEN.includes(char)) depth += 1;
+    else if (CLOSE.includes(char) && !(char === ">" && text[at - 1] === "=")) {
+      depth -= 1;
+    } else if (depth === 0 && char === separator) {
+      parts.push(text.slice(from, at));
+      from = at + 1;
+    }
+  }
+  parts.push(text.slice(from));
+  return parts.map((part) => part.trim()).filter(Boolean);
+}
+
+const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** The index of the brace that closes the one at `open`. */
+function closingBrace(text, open) {
+  let depth = 0;
+  for (let at = open; at < text.length; at += 1) {
+    if (text[at] === "{") depth += 1;
+    else if (text[at] === "}" && (depth -= 1) === 0) return at;
+  }
+  return -1;
+}
+
+/**
+ * A printed type in one order whatever machine printed it. The compiler
+ * lists an object's members and a union's parts in the order it met
+ * them, which follows how the declarations were built and is not the
+ * same on every machine; a report has to be. Members and parts are
+ * sorted, at every depth.
+ */
+function canonical(text) {
+  for (const operator of ["|", "&"]) {
+    const parts = splitTop(text, operator);
+    if (parts.length > 1) {
+      return parts.map(canonical).sort(byCodeUnit).join(` ${operator} `);
+    }
+  }
+  let out = "";
+  let at = 0;
+  while (at < text.length) {
+    const open = text.indexOf("{", at);
+    const close = open === -1 ? -1 : closingBrace(text, open);
+    if (close === -1) break;
+    const members = splitTop(text.slice(open + 1, close), ";")
+      .map((member) => {
+        const [name, ...rest] = splitTop(member, ":");
+        if (rest.length === 0) return canonical(member);
+        // The name may hold a colon of its own: `[key: string]`.
+        const type = member.slice(name.length).replace(/^\s*:/, "").trim();
+        return `${name}: ${canonical(type)}`;
+      })
+      .sort(byCodeUnit);
+    out += text.slice(at, open);
+    out += members.length ? `{ ${members.join("; ")}; }` : "{}";
+    at = close + 1;
+  }
+  return out + text.slice(at);
+}
+
 /** A type as text, on one line; a long one is cut and its hash kept. */
 function printed(text) {
-  const oneLine = text.replace(/\s+/g, " ").trim();
+  const oneLine = canonical(text.replace(/\s+/g, " ").trim());
   if (oneLine.length <= MAX_TYPE) return oneLine;
   const hash = createHash("sha256").update(oneLine).digest("hex").slice(0, 12);
   return `${oneLine.slice(0, MAX_TYPE)}… (${oneLine.length} characters, sha256 ${hash})`;
@@ -164,7 +234,7 @@ function report(packageName, subpath, checker, sourceFile) {
     .sort(
       (a, b) =>
         KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) ||
-        a.name.localeCompare(b.name, "en")
+        byCodeUnit(a.name, b.name)
     );
 
   const specifier =
@@ -205,6 +275,7 @@ function readOrNull(file) {
 }
 
 const stale = [];
+const differences = [];
 const missingBuild = [];
 let written = 0;
 
@@ -231,9 +302,19 @@ for (const pkg of publishedPackages()) {
     const content = report(pkg.name, entry.subpath, checker, sourceFile);
     const target = path.join(apiDir, fileNameOf(entry.subpath));
     expected.add(path.basename(target));
-    if (readOrNull(target) === content) continue;
+    const committed = readOrNull(target);
+    if (committed === content) continue;
     if (CHECK) {
       stale.push(path.relative(ROOT, target));
+      // The first line that differs, so the run's log says what changed.
+      const was = (committed ?? "").split("\n");
+      const now = content.split("\n");
+      const line = now.findIndex((text, index) => text !== was[index]);
+      if (line !== -1) {
+        differences.push(
+          `${path.relative(ROOT, target)}:${line + 1}\n    committed: ${(was[line] ?? "(nothing)").slice(0, 600)}\n    built:     ${now[line].slice(0, 600)}`
+        );
+      }
     } else {
       mkdirSync(apiDir, { recursive: true });
       writeFileSync(target, content);
@@ -261,7 +342,7 @@ if (missingBuild.length > 0) {
 if (CHECK) {
   if (stale.length > 0) {
     console.error(
-      `api-report: the public API changed and these reports were not regenerated:\n  ${stale.join("\n  ")}\nRun \`pnpm api:report\` and commit the result.`
+      `api-report: the public API changed and these reports were not regenerated:\n  ${stale.join("\n  ")}\n\n${differences.join("\n")}\n\nRun \`pnpm api:report\` and commit the result.`
     );
     process.exit(1);
   }

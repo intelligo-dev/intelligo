@@ -6,7 +6,7 @@
 
 ## function
 
-- `actionFailure`: `(scope: string, error: unknown, message: string) => { success: false; error: string; }`
+- `actionFailure`: `(scope: string, error: unknown, message: string) => { error: string; success: false; }`
 
 ## const
 
@@ -15,4 +15,4 @@
 
 ## type
 
-- `ActionResult`: `{ success: true; data: T; } | { success: false; error: string; }`
+- `ActionResult`: `{ data: T; success: true; } | { error: string; success: false; }`

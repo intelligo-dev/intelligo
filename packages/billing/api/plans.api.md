@@ -42,17 +42,17 @@
 
 ## class
 
-- `BillingNotConfiguredError`: `{ code, message, name, stack }`
+- `BillingNotConfiguredError`: `{ code, message, name, stack; }`
 
 ## interface
 
-- `PlanConfig`: `{ aiModelLabel, description, features, limits, monthlyAllowance, name, priceMonthly, priceOneTime, priceYearly, slug, stripePriceIdMonthly, stripePriceIdYearly, targetAudience }`
+- `PlanConfig`: `{ aiModelLabel, description, features, limits, monthlyAllowance, name, priceMonthly, priceOneTime, priceYearly, slug, stripePriceIdMonthly, stripePriceIdYearly, targetAudience; }`
 
 ## type
 
-- `PlanLimits`: `{ [x: string]: string | number | boolean | undefined; }`
+- `PlanLimits`: `{ [x: string]: boolean | number | string | undefined; }`
 - `PlanSlug`: `string`
-- `PlanSlugOf`: `keyof P extends string ? string & keyof P : never`
+- `PlanSlugOf`: `keyof P : never & keyof P extends string ? string`
 - `RateLimitMap`: `{ [x: string]: number; }`
 - `TeamMemberLimitMap`: `{ [x: string]: number; }`
-- `TrialConfig`: `{ initialCredits: number; grant: Money | null; durationDays: number; warningThreshold: number; reminderDaysBeforeExpiry: number; planSlug?: string; }`
+- `TrialConfig`: `{ durationDays: number; grant: Money | null; initialCredits: number; planSlug?: string; reminderDaysBeforeExpiry: number; warningThreshold: number; }`

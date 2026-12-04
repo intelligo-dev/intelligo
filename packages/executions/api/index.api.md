@@ -6,64 +6,64 @@
 
 ## function
 
-- `chargeFor`: `(modelId: string, inputTokens: number, outputTokens: number, rate: BillingRate, cache?: CachedInput) => { providerCost: Money; charged: Money; }`
+- `chargeFor`: `(modelId: string, inputTokens: number, outputTokens: number, rate: BillingRate, cache?: CachedInput) => { charged: Money; providerCost: Money; }`
 - `clearModels`: `() => void`
 - `createExecutions`: `(ports?: ExecutionPorts) => { begin: (input: BeginExecutionInput) => Promise<ExecutionRun>; reconcile: (executionId: string, options?: { abandonRunningAfterMs?: number; }) => Promise<ReconcileResult>; }`
 - `estimateWorstCaseCharge`: `(modelId: string, rate: BillingRate, workload?: Workload) => Money`
 - `estimateWorstCaseCost`: `(modelId: string, workload?: Workload) => Money`
-- `findStaleExecutions`: `(olderThan: Date, limit?: number) => Promise<{ id: string; workspaceId: string; userId: string | null; capability: string; requestId: string; status: string; model: string | null; inputTokens: number | null; outputTokens: number | null; totalTokens: number | null; cacheReadTokens: number | null; cacheWriteTokens: numbe… (705 characters, sha256 c2441faadb13)`
-- `getExecutionByRequestId`: `(requestId: string) => Promise<{ id: string; workspaceId: string; userId: string | null; capability: string; requestId: string; status: string; model: string | null; inputTokens: number | null; outputTokens: number | null; totalTokens: number | null; cacheReadTokens: number | null; cacheWriteTokens: number | null; char… (696 characters, sha256 d9498150af96)`
+- `findStaleExecutions`: `(olderThan: Date, limit?: number) => Promise<{ billTo: null | string; cacheReadTokens: null | number; cacheWriteTokens: null | number; capability: string; chargedMicros: null | number; currency: null | string; durationMs: null | number; errorMessage: null | string; finishedAt: Date | null; id: string; inputTokens: null… (705 characters, sha256 375ec6420586)`
+- `getExecutionByRequestId`: `(requestId: string) => Promise<{ billTo: null | string; cacheReadTokens: null | number; cacheWriteTokens: null | number; capability: string; chargedMicros: null | number; currency: null | string; durationMs: null | number; errorMessage: null | string; finishedAt: Date | null; id: string; inputTokens: null | number; las… (696 characters, sha256 7bb6849580b0)`
 - `getModelPricing`: `(modelId: string) => ModelPricing | undefined`
 - `isModelRegistered`: `(modelId: string) => boolean`
 - `isUniqueViolation`: `(error: unknown) => boolean`
-- `listExecutions`: `(options: ListExecutionsOptions) => Promise<{ id: string; workspaceId: string; userId: string | null; capability: string; requestId: string; status: string; model: string | null; inputTokens: number | null; outputTokens: number | null; totalTokens: number | null; cacheReadTokens: number | null; cacheWriteTokens: number… (704 characters, sha256 a5a89a0729a3)`
+- `listExecutions`: `(options: ListExecutionsOptions) => Promise<{ billTo: null | string; cacheReadTokens: null | number; cacheWriteTokens: null | number; capability: string; chargedMicros: null | number; currency: null | string; durationMs: null | number; errorMessage: null | string; finishedAt: Date | null; id: string; inputTokens: null … (704 characters, sha256 7afe8ffad670)`
 - `listModels`: `() => readonly ModelPricing[]`
 - `modelKind`: `(pricing: ModelPricing) => ModelKind`
 - `providerCost`: `(modelId: string, inputTokens: number, outputTokens: number, cache?: CachedInput) => Money`
-- `registeredModelIds`: `() => readonly string[]`
 - `registerModel`: `(pricing: ModelPricing) => void`
 - `registerModels`: `(pricings: readonly ModelPricing[]) => void`
+- `registeredModelIds`: `() => readonly string[]`
 - `requestIdTaken`: `(requestId: string) => ExecutionError`
-- `summarizeExecutions`: `(workspaceId: string, window: { from: Date; to: Date; }, options?: { userId?: string; }) => Promise<{ byStatus: Record<string, { count: number; totalTokens: number; charged: Money[]; }>; totals: { charged: Money[]; count: number; totalTokens: number; }; }>`
-- `summarizeExecutionsByDay`: `(workspaceId: string, window: { from: Date; to: Date; }, options?: { timeZone?: string; userId?: string; }) => Promise<Array<{ date: string; count: number; totalTokens: number; charged: Money[]; }>>`
+- `summarizeExecutions`: `(workspaceId: string, window: { from: Date; to: Date; }, options?: { userId?: string; }) => Promise<{ byStatus: Record<string, { charged: Money[]; count: number; totalTokens: number; }>; totals: { charged: Money[]; count: number; totalTokens: number; }; }>`
+- `summarizeExecutionsByDay`: `(workspaceId: string, window: { from: Date; to: Date; }, options?: { timeZone?: string; userId?: string; }) => Promise<Array<{ charged: Money[]; count: number; date: string; totalTokens: number; }>>`
 
 ## const
 
 - `DEFAULT_MARGIN_BP`: `40000`
 - `DEFAULT_MODELS`: `readonly ModelPricing[]`
-- `executions`: `PgTableWithColumns<{ name: "executions"; schema: undefined; columns: { id: import("drizzle-orm/pg-core").PgColumn<{ name: "id"; tableName: "executions"; dataType: "string"; columnType: "PgText"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: true; isAutoincrement: false; hasRuntimeDe… (9884 characters, sha256 72dfd7b368f6)`
 - `PROVIDER_CURRENCY`: `CurrencyCode`
+- `executions`: `PgTableWithColumns<{ columns: { billTo: import("drizzle-orm/pg-core").PgColumn<{ baseColumn: never; columnType: "PgText"; data: string; dataType: "string"; driverParam: string; enumValues: [string, ...string[]]; generated: undefined; hasDefault: false; hasRuntimeDefault: false; identity: undefined; isAutoincrement: fal… (9884 characters, sha256 308eeb73f798)`
 
 ## class
 
-- `ExecutionError`: `{ code, message, name, stack }`
-- `UnknownModelError`: `{ code, message, modelId, name, stack }`
+- `ExecutionError`: `{ code, message, name, stack; }`
+- `UnknownModelError`: `{ code, message, modelId, name, stack; }`
 
 ## type
 
-- `BeginExecutionInput`: `{ workspaceId: string; userId?: string | null; capability: string; requestId?: string; model?: string; workload?: Workload; stepwise?: boolean; alreadySpent?: boolean; price?: Money; providerCost?: Money; billTo?: ExecutionPayer; metadata?: Record<string, unknown>; }`
-- `BillingRate`: `{ currency: CurrencyCode; usdRateMicros: number; marginBp: number; }`
+- `BeginExecutionInput`: `{ alreadySpent?: boolean; billTo?: ExecutionPayer; capability: string; metadata?: Record<string, unknown>; model?: string; price?: Money; providerCost?: Money; requestId?: string; stepwise?: boolean; userId?: null | string; workload?: Workload; workspaceId: string; }`
+- `BillingRate`: `{ currency: CurrencyCode; marginBp: number; usdRateMicros: number; }`
 - `CachedInput`: `{ cacheReadTokens?: number; cacheWriteTokens?: number; }`
-- `CompleteExecutionInput`: `{ usage?: { inputTokens?: number; outputTokens?: number; totalTokens?: number; cacheReadTokens?: number; cacheWriteTokens?: number; }; model?: string; metadata?: Record<string, unknown>; }`
-- `EntitlementDecision`: `{ allowed: boolean; code?: string; reason?: string; estimated?: Money; usingTrialCredits?: boolean; retryAt?: Date; }`
-- `EntitlementRequest`: `{ workspaceId: string; userId?: string | null; capability: string; requestId: string; billTo?: ExecutionPayer; model?: string; workload?: Workload; price?: Money; providerCost?: Money; }`
-- `Execution`: `{ id: string; workspaceId: string; userId: string | null; capability: string; requestId: string; status: string; model: string | null; inputTokens: number | null; outputTokens: number | null; totalTokens: number | null; cacheReadTokens: number | null; cacheWriteTokens: number | null; chargedMicros: number | null; reser… (657 characters, sha256 794f3593faf3)`
+- `CompleteExecutionInput`: `{ metadata?: Record<string, unknown>; model?: string; usage?: { cacheReadTokens?: number; cacheWriteTokens?: number; inputTokens?: number; outputTokens?: number; totalTokens?: number; }; }`
+- `EntitlementDecision`: `{ allowed: boolean; code?: string; estimated?: Money; reason?: string; retryAt?: Date; usingTrialCredits?: boolean; }`
+- `EntitlementRequest`: `{ billTo?: ExecutionPayer; capability: string; model?: string; price?: Money; providerCost?: Money; requestId: string; userId?: null | string; workload?: Workload; workspaceId: string; }`
+- `Execution`: `{ billTo: null | string; cacheReadTokens: null | number; cacheWriteTokens: null | number; capability: string; chargedMicros: null | number; currency: null | string; durationMs: null | number; errorMessage: null | string; finishedAt: Date | null; id: string; inputTokens: null | number; lastProgressAt: Date | null; metad… (657 characters, sha256 7b2db34ba2fc)`
 - `ExecutionErrorCode`: `"request_id_taken"`
-- `ExecutionPayer`: `"workspace" | "platform"`
-- `ExecutionPorts`: `{ checkEntitlement?: (request: EntitlementRequest) => Promise<EntitlementDecision>; extendHold?: (request: HoldExtensionRequest) => Promise<EntitlementDecision>; settleUsage?: (settlement: UsageSettlement) => Promise<SettlementResult | void>; findSettlement?: (query: SettlementQuery) => Promise<SettlementResult | null>… (408 characters, sha256 24f4b418a73b)`
-- `ExecutionRun`: `{ id: string; requestId: string; allowed: boolean; code?: string; reason?: string; estimated?: Money; retryAt?: Date; usingTrialCredits: boolean; complete(input?: CompleteExecutionInput): Promise<void>; fail(input: { error: unknown; }): Promise<void>; progress?(input: { usage: CompleteExecutionInput["usage"]; }): Promi… (397 characters, sha256 9f4a0626927f)`
+- `ExecutionPayer`: `"platform" | "workspace"`
+- `ExecutionPorts`: `{ checkEntitlement?: (request: EntitlementRequest) => Promise<EntitlementDecision>; extendHold?: (request: HoldExtensionRequest) => Promise<EntitlementDecision>; findSettlement?: (query: SettlementQuery) => Promise<SettlementResult | null>; releaseHold?: (input: { requestId: string; workspaceId: string; }) => Promise<v… (408 characters, sha256 60b9062f5ee6)`
+- `ExecutionRun`: `{ allowed: boolean; code?: string; complete(input?: CompleteExecutionInput): Promise<void>; estimated?: Money; extend?(input: { workload?: Workload; }): Promise<HoldExtension>; fail(input: { error: unknown; }): Promise<void>; id: string; progress?(input: { usage: CompleteExecutionInput["usage"]; }): Promise<void>; reas… (397 characters, sha256 69de0f6d1fc3)`
+- `ExecutionStatus`: `"failed" | "refused" | "running" | "settling" | "succeeded"`
 - `Executions`: `{ begin: (input: BeginExecutionInput) => Promise<ExecutionRun>; reconcile: (executionId: string, options?: { abandonRunningAfterMs?: number; }) => Promise<ReconcileResult>; }`
-- `ExecutionStatus`: `"running" | "settling" | "succeeded" | "failed" | "refused"`
-- `HoldExtension`: `{ allowed: boolean; code?: string; reason?: string; estimated?: Money; retryAt?: Date; usingTrialCredits?: boolean; }`
-- `HoldExtensionRequest`: `{ workspaceId: string; userId?: string | null; capability: string; requestId: string; billTo?: ExecutionPayer; model?: string; workload?: Workload; }`
-- `InsertExecution`: `{ id: string; workspaceId: string; capability: string; requestId: string; userId?: string | null | undefined; status?: string | undefined; model?: string | null | undefined; inputTokens?: number | null | undefined; outputTokens?: number | null | undefined; totalTokens?: number | null | undefined; cacheReadTokens?: numb… (930 characters, sha256 14e26c5541d9)`
-- `ListExecutionsOptions`: `{ workspaceId: string; userId?: string; capability?: string; status?: "running" | "settling" | "succeeded" | "failed" | "refused"; before?: Date; limit?: number; }`
-- `ModelCapabilities`: `{ thinking: boolean; toolCall: boolean; vision: boolean; webSearch: boolean; codeExec: boolean; }`
+- `HoldExtension`: `{ allowed: boolean; code?: string; estimated?: Money; reason?: string; retryAt?: Date; usingTrialCredits?: boolean; }`
+- `HoldExtensionRequest`: `{ billTo?: ExecutionPayer; capability: string; model?: string; requestId: string; userId?: null | string; workload?: Workload; workspaceId: string; }`
+- `InsertExecution`: `{ billTo?: null | string | undefined; cacheReadTokens?: null | number | undefined; cacheWriteTokens?: null | number | undefined; capability: string; chargedMicros?: null | number | undefined; currency?: null | string | undefined; durationMs?: null | number | undefined; errorMessage?: null | string | undefined; finished… (930 characters, sha256 2f62cd0d71a3)`
+- `ListExecutionsOptions`: `{ before?: Date; capability?: string; limit?: number; status?: "failed" | "refused" | "running" | "settling" | "succeeded"; userId?: string; workspaceId: string; }`
+- `ModelCapabilities`: `{ codeExec: boolean; thinking: boolean; toolCall: boolean; vision: boolean; webSearch: boolean; }`
 - `ModelId`: `string`
 - `ModelKind`: `"chat" | "embedding"`
-- `ModelPricing`: `{ id: string; kind?: ModelKind; provider: string; model: string; displayName: string; costPerMInputTokens: number; costPerMOutputTokens: number; costPerMCacheReadInputTokens?: number; costPerMCacheWriteInputTokens?: number; maxOutputTokens: number; capabilities: ModelCapabilities; }`
-- `ReconcileResult`: `{ action: "noop"; status: ExecutionStatus | "missing"; reason?: string; } | { action: "confirmed"; charged?: Money; } | { action: "settled"; charged?: Money; } | { action: "abandoned"; }`
-- `SettlementQuery`: `{ workspaceId: string; requestId: string; }`
+- `ModelPricing`: `{ capabilities: ModelCapabilities; costPerMCacheReadInputTokens?: number; costPerMCacheWriteInputTokens?: number; costPerMInputTokens: number; costPerMOutputTokens: number; displayName: string; id: string; kind?: ModelKind; maxOutputTokens: number; model: string; provider: string; }`
+- `ReconcileResult`: `{ action: "abandoned"; } | { action: "confirmed"; charged?: Money; } | { action: "noop"; reason?: string; status: "missing" | ExecutionStatus; } | { action: "settled"; charged?: Money; }`
+- `SettlementQuery`: `{ requestId: string; workspaceId: string; }`
 - `SettlementResult`: `{ charged?: Money; }`
-- `UsageSettlement`: `{ workspaceId: string; userId?: string | null; requestId: string; capability: string; billTo?: ExecutionPayer; model?: string; inputTokens: number; outputTokens: number; totalTokens: number; cacheReadTokens?: number; cacheWriteTokens?: number; usingTrialCredits: boolean; metadata?: Record<string, unknown>; price?: Mone… (346 characters, sha256 52f127b10edf)`
-- `Workload`: `{ inputTokens?: number; steps?: number; outputTokens?: number; }`
+- `UsageSettlement`: `{ billTo?: ExecutionPayer; cacheReadTokens?: number; cacheWriteTokens?: number; capability: string; inputTokens: number; metadata?: Record<string, unknown>; model?: string; outputTokens: number; price?: Money; providerCost?: Money; requestId: string; totalTokens: number; userId?: null | string; usingTrialCredits: boole… (346 characters, sha256 f910fafd969d)`
+- `Workload`: `{ inputTokens?: number; outputTokens?: number; steps?: number; }`

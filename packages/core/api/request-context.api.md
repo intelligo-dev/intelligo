@@ -19,14 +19,14 @@
 
 ## class
 
-- `RequestContextUnavailableError`: `{ code, message, name, stack }`
+- `RequestContextUnavailableError`: `{ code, message, name, stack; }`
 
 ## interface
 
-- `OriginPolicy`: `{ allowed, appOrigin }`
+- `OriginPolicy`: `{ allowed, appOrigin; }`
 
 ## type
 
 - `BackgroundTaskRunner`: `(task: Promise<unknown>) => void`
-- `OriginCheck`: `{ allowed: true; } | { allowed: false; origin: string | null; }`
+- `OriginCheck`: `{ allowed: false; origin: null | string; } | { allowed: true; }`
 - `RequestContextSource`: `() => Headers | Promise<Headers>`

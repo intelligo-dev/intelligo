@@ -28,5 +28,5 @@
 ## type
 
 - `FingerprintOptions`: `{ conversationIds?: readonly string[]; excludedTables?: Record<string, string>; volatileColumns?: Record<string, { columns: string[]; why: string; }>; }`
-- `TestActor`: `{ userId: string; email: string; cookie: string; }`
-- `TestWorkspace`: `{ prefix: string; canary: string; owner: TestActor; member: TestActor; workspaceId: string; memberWorkspaceId: string; ownerMemberId: string; memberRecordId: string; }`
+- `TestActor`: `{ cookie: string; email: string; userId: string; }`
+- `TestWorkspace`: `{ canary: string; member: TestActor; memberRecordId: string; memberWorkspaceId: string; owner: TestActor; ownerMemberId: string; prefix: string; workspaceId: string; }`

@@ -6,25 +6,25 @@
 
 ## function
 
-- `attachToConversation`: `(actor: AttachmentActor, params: { ids: readonly string[]; conversationId: string; }) => Promise<void>`
-- `createAttachment`: `(actor: AttachmentActor, params: { id?: string; storageKey: string; filename: string; mediaType: string; sizeBytes: number; conversationId?: string | null; extractedText?: string | null; }) => Promise<Attachment>`
+- `attachToConversation`: `(actor: AttachmentActor, params: { conversationId: string; ids: readonly string[]; }) => Promise<void>`
+- `createAttachment`: `(actor: AttachmentActor, params: { conversationId?: null | string; extractedText?: null | string; filename: string; id?: string; mediaType: string; sizeBytes: number; storageKey: string; }) => Promise<Attachment>`
 - `deleteAttachment`: `(actor: AttachmentActor, id: string) => Promise<Attachment>`
 - `getAttachment`: `(actor: AttachmentActor, id: string) => Promise<Attachment>`
 - `getAttachments`: `(actor: AttachmentActor, ids: readonly string[]) => Promise<Attachment[]>`
 - `isAttachmentServiceError`: `(error: unknown) => error is AttachmentServiceError`
-- `listOrphanAttachments`: `(params: { olderThan: Date; limit?: number; }) => Promise<Attachment[]>`
-- `setExtractedText`: `(actor: AttachmentActor, params: { id: string; text: string | null; }) => Promise<void>`
-- `sweepAttachments`: `(params: { storage: StorageAdapter; olderThan: Date; limit?: number; }) => Promise<AttachmentSweepResult>`
+- `listOrphanAttachments`: `(params: { limit?: number; olderThan: Date; }) => Promise<Attachment[]>`
+- `setExtractedText`: `(actor: AttachmentActor, params: { id: string; text: null | string; }) => Promise<void>`
+- `sweepAttachments`: `(params: { limit?: number; olderThan: Date; storage: StorageAdapter; }) => Promise<AttachmentSweepResult>`
 - `unclaimedAttachmentBytes`: `(actor: Pick<AttachmentActor, "workspaceId">) => Promise<number>`
 
 ## class
 
-- `AttachmentServiceError`: `{ code, message, name, stack }`
+- `AttachmentServiceError`: `{ code, message, name, stack; }`
 
 ## type
 
-- `Attachment`: `{ id: string; createdAt: Date; userId: string; workspaceId: string; conversationId: string | null; storageKey: string; filename: string; mediaType: string; sizeBytes: number; extractedText: string | null; }`
-- `AttachmentActor`: `{ workspaceId: string; userId: string; }`
-- `AttachmentServiceErrorCode`: `"not_found" | "forbidden" | "invalid_input" | "database_error"`
-- `AttachmentSweepResult`: `{ orphansDeleted: number; objectsDeleted: number; objectsFailed: number; }`
-- `InsertAttachment`: `{ id: string; userId: string; workspaceId: string; storageKey: string; filename: string; mediaType: string; sizeBytes: number; createdAt?: Date | undefined; conversationId?: string | null | undefined; extractedText?: string | null | undefined; }`
+- `Attachment`: `{ conversationId: null | string; createdAt: Date; extractedText: null | string; filename: string; id: string; mediaType: string; sizeBytes: number; storageKey: string; userId: string; workspaceId: string; }`
+- `AttachmentActor`: `{ userId: string; workspaceId: string; }`
+- `AttachmentServiceErrorCode`: `"database_error" | "forbidden" | "invalid_input" | "not_found"`
+- `AttachmentSweepResult`: `{ objectsDeleted: number; objectsFailed: number; orphansDeleted: number; }`
+- `InsertAttachment`: `{ conversationId?: null | string | undefined; createdAt?: Date | undefined; extractedText?: null | string | undefined; filename: string; id: string; mediaType: string; sizeBytes: number; storageKey: string; userId: string; workspaceId: string; }`
