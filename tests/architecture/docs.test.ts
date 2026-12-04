@@ -14,7 +14,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 import {
@@ -64,6 +64,30 @@ describe("generated docs", () => {
       (f) => docs.isGenerated(f) && !(f in generated)
     );
     expect(orphans, STALE).toEqual([]);
+  });
+
+  it("the upgrading guide is the newest release's migration notes, with the older ones linked", () => {
+    const page = generated["guides/upgrading.md"];
+    expect(page).toBeDefined();
+    const versions = readdirSync(path.join(ROOT, "docs/migrations"))
+      .filter((name) => /^\d/.test(name))
+      .map((name) => name.replace(/\.md$/, ""));
+    const newest = [...versions].sort((a, b) =>
+      b.localeCompare(a, undefined, { numeric: true })
+    )[0]!;
+    const notes = readFileSync(
+      path.join(ROOT, `docs/migrations/${newest}.md`),
+      "utf8"
+    );
+    // Its steps, under their own headings, and none of its title.
+    for (const heading of notes.match(/^## .+$/gm) ?? []) {
+      expect(page, heading).toContain(heading);
+    }
+    expect(page).not.toMatch(/^# /m);
+    expect(page).toContain(`docs/migrations/${newest}.md`);
+    for (const older of versions.filter((v) => v !== newest)) {
+      expect(page, older).toContain(`/docs/migrations/${older}.md)`);
+    }
   });
 
   it("only generated pages carry the generated marker", () => {

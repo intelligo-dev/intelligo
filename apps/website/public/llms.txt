@@ -58,6 +58,7 @@ Every docs page below is also served as Markdown: the same URL with `.md` append
 - [Reference data](https://intelligo.dev/docs/guides/reference-data): Tables every workspace reads and none owns — holidays, rates, a catalogue of benchmarks — and the script that loads them from outside the app.
 - [Errors and logging](https://intelligo.dev/docs/guides/errors-and-logging): Read one request's log lines together, log a failed Server Action, send every line to your error tracker, and find the run a ticket quotes.
 - [Background jobs](https://intelligo.dev/docs/guides/background-jobs): Put work on the Postgres queue, write its handler, drain it from a scheduled route, and retry what failed, with no Redis and no worker to host.
+- [Upgrading](https://intelligo.dev/docs/guides/upgrading): Move an app to the newest release in the order the upgrade is done: packages, database, installed pages, your own files, then the checks.
 
 ## Security
 
