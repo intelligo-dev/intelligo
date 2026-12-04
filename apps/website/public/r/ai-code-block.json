@@ -5,7 +5,7 @@
   "description": "Highlighted code that streams without layout shift: header with filename, language, status and copy action, line numbers, focused lines, light and dark.",
   "dependencies": [
     "shiki@^4.5.0",
-    "lucide-react@^1.52.0"
+    "lucide-react@^1.59.0"
   ],
   "registryDependencies": [
     "@intelligo/copy-button",

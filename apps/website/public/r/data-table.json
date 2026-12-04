@@ -4,7 +4,7 @@
   "title": "Data Table",
   "description": "A list the server pages, sorts and filters — rows with a pinned header and keyboard steps, a toolbar with search, facets and column menu, filter chips and pagination. Controlled: every change is a callback the caller turns into a request.",
   "dependencies": [
-    "lucide-react@^1.52.0"
+    "lucide-react@^1.59.0"
   ],
   "registryDependencies": [
     "badge",

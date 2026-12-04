@@ -4,7 +4,7 @@
   "title": "AI Artifact",
   "description": "A generated document's frame: header, actions and content.",
   "dependencies": [
-    "lucide-react@^1.52.0"
+    "lucide-react@^1.59.0"
   ],
   "registryDependencies": [
     "@intelligo/button",

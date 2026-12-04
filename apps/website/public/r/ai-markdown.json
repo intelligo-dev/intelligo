@@ -4,7 +4,7 @@
   "title": "AI Markdown",
   "description": "Markdown as a model writes it — GFM, highlighted code, CJK emphasis — with maths and diagrams fetched only when the text contains them.",
   "dependencies": [
-    "streamdown@^2.7.0",
+    "streamdown@^2.7.1",
     "@streamdown/code@^1.1.1",
     "@streamdown/math@^1.0.3",
     "@streamdown/mermaid@^1.0.3",

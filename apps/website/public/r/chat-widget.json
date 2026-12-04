@@ -4,7 +4,7 @@
   "title": "Chat Widget",
   "description": "The floating assistant: a launcher in a corner of every page and a compact chat over it, configured in lib/chat-widget-config.tsx. Requires the chat item.",
   "dependencies": [
-    "lucide-react@^1.52.0",
+    "lucide-react@^1.59.0",
     "next-intl@^4.14.9"
   ],
   "registryDependencies": [
@@ -28,6 +28,12 @@
       "content": "{\n  \"trigger\": \"Chat\",\n  \"title\": \"Assistant\",\n  \"close\": \"Close chat\"\n}\n",
       "type": "registry:file",
       "target": "messages/en/chat-widget.json"
+    },
+    {
+      "path": "base/chat-widget/messages/mn.json",
+      "content": "{\n  \"trigger\": \"Чат\",\n  \"title\": \"Туслах\",\n  \"close\": \"Чатыг хаах\"\n}\n",
+      "type": "registry:file",
+      "target": "messages/mn/chat-widget.json"
     }
   ],
   "type": "registry:block"

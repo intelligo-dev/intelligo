@@ -6,7 +6,7 @@
   "dependencies": [
     "@intelligo-dev/auth",
     "@intelligo-dev/billing",
-    "lucide-react@^1.52.0",
+    "lucide-react@^1.59.0",
     "next-intl@^4.14.9"
   ],
   "registryDependencies": [
@@ -48,6 +48,12 @@
       "content": "{\n  \"meta\": {\n    \"title\": \"Billing\"\n  },\n  \"page\": {\n    \"title\": \"Billing\",\n    \"description\": \"Manage {workspaceName}'s plan and payment details.\"\n  },\n  \"freePlan\": \"Free\",\n  \"member\": {\n    \"currentPlan\": \"Current plan: {planName}\",\n    \"note\": \"Only workspace owners can manage billing. Ask an owner to change plans or update payment details.\"\n  },\n  \"admin\": {\n    \"currentPlan\": \"Current plan: {planName}\",\n    \"note\": \"Ask a workspace owner to change plans or manage payment details.\"\n  },\n  \"owner\": {\n    \"currentPlanLabel\": \"Current plan\",\n    \"renews\": \"Renews {date}\",\n    \"viewAllPlans\": \"View all plans\",\n    \"manageSubscription\": \"Manage subscription\",\n    \"creditBalanceLabel\": \"Credit balance\",\n    \"creditsUnit\": \"{count, plural, one {credit} other {credits}}\",\n    \"creditBalanceNote\": \"Credits are used for pay-as-you-go access alongside your plan.\",\n    \"paymentMethodTitle\": \"Payment method & invoices\",\n    \"paymentMethodNote\": \"Manage your payment method and view invoices in the billing portal.\",\n    \"openPortal\": \"Open billing portal\"\n  },\n  \"creditBundles\": {\n    \"buyMore\": \"Buy more credits\",\n    \"currentBalance\": \"Current balance: {balance}\",\n    \"oneTime\": \"{price}, one-time\",\n    \"purchase\": \"Purchase\",\n    \"redirecting\": \"Redirecting…\"\n  },\n  \"portalButton\": {\n    \"manageBilling\": \"Manage billing\",\n    \"redirecting\": \"Redirecting…\"\n  },\n  \"creditsReturn\": {\n    \"success\": \"Thanks for your purchase. Your credits appear here as soon as the payment is confirmed — usually within a minute.\",\n    \"cancelled\": \"Checkout was cancelled. Nothing was charged.\"\n  }\n}\n",
       "type": "registry:file",
       "target": "messages/en/billing-settings.json"
+    },
+    {
+      "path": "base/billing-settings/messages/mn.json",
+      "content": "{\n  \"meta\": {\n    \"title\": \"Төлбөр тооцоо\"\n  },\n  \"page\": {\n    \"title\": \"Төлбөр тооцоо\",\n    \"description\": \"{workspaceName}-н багц болон төлбөрийн мэдээллийг удирдах.\"\n  },\n  \"freePlan\": \"Үнэгүй\",\n  \"member\": {\n    \"currentPlan\": \"Одоогийн багц: {planName}\",\n    \"note\": \"Зөвхөн ажлын орон зайн эзэмшигч төлбөр тооцоог удирдана. Багц солих эсвэл төлбөрийн мэдээлэл шинэчлэхийг эзэмшигчээс хүснэ үү.\"\n  },\n  \"admin\": {\n    \"currentPlan\": \"Одоогийн багц: {planName}\",\n    \"note\": \"Багц солих эсвэл төлбөрийн мэдээллийг удирдахыг ажлын орон зайн эзэмшигчээс хүснэ үү.\"\n  },\n  \"owner\": {\n    \"currentPlanLabel\": \"Одоогийн багц\",\n    \"renews\": \"Сунгагдах огноо: {date}\",\n    \"viewAllPlans\": \"Бүх багцыг харах\",\n    \"manageSubscription\": \"Захиалга удирдах\",\n    \"creditBalanceLabel\": \"Кредитийн үлдэгдэл\",\n    \"creditsUnit\": \"{count, plural, one {кредит} other {кредит}}\",\n    \"creditBalanceNote\": \"Кредитийг багцаас гадна ашигласан хэрээрээ төлөх хэрэглээнд зарцуулна.\",\n    \"paymentMethodTitle\": \"Төлбөрийн хэрэгсэл ба нэхэмжлэх\",\n    \"paymentMethodNote\": \"Төлбөрийн хэрэгслээ удирдаж, нэхэмжлэхүүдээ төлбөр тооцооны порталаас харна уу.\",\n    \"openPortal\": \"Төлбөр тооцооны портал нээх\"\n  },\n  \"creditBundles\": {\n    \"buyMore\": \"Нэмэлт кредит авах\",\n    \"currentBalance\": \"Одоогийн үлдэгдэл: {balance}\",\n    \"oneTime\": \"{price}, нэг удаагийн\",\n    \"purchase\": \"Худалдан авах\",\n    \"redirecting\": \"Шилжүүлж байна…\"\n  },\n  \"portalButton\": {\n    \"manageBilling\": \"Төлбөр тооцоо удирдах\",\n    \"redirecting\": \"Шилжүүлж байна…\"\n  },\n  \"creditsReturn\": {\n    \"success\": \"Худалдан авалт хийсэнд баярлалаа. Төлбөр баталгаажмагц таны кредит энд харагдана — ихэвчлэн нэг минутын дотор.\",\n    \"cancelled\": \"Төлбөр хийх үйлдлийг цуцаллаа. Ямар ч төлбөр гараагүй.\"\n  }\n}\n",
+      "type": "registry:file",
+      "target": "messages/mn/billing-settings.json"
     },
     {
       "path": "base/billing-settings/error.tsx",
