@@ -23,6 +23,12 @@ previous tag of its series.
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-04
+
+- **Upgrade:** recommended — a charged chat turn could lose its question, cached input was priced as fresh, and a failed signup bootstrap was never run again
+- **Breaking:** the chat and upload routes take a write only from the app's own origin or one in `cors.origins`, the server refuses a new password that does not meet the password rule, and the changes of `1.3.0-next.1` and `1.3.0-next.2` apply (steps under Upgrading)
+- **Migrations:** `0010_deployment_spend`, `0011_list_indexes`, `0012_maintenance_runs`, `0013_jobs_dedupe`, `0014_execution_progress`, `0015_cache_token_counts`, `0016_message_origin`, `0017_run_payer`, `0018_message_stop_reason`, `0019_two_factor`
+
 ### Added
 
 - **A product adds its own Better-Auth plugins without replacing the instance.** `configureAuth({ plugins, tables, session, user: { additionalFields }, hooks })` from `@intelligo-dev/auth`, called from the composition root, adds a product's plugins and the tables behind their models, lays its session settings over the framework's, and adds user fields and request hooks. It returns the same instance with the product's plugins in its types. The framework's plugins, database hooks and the `deletedAt` field stay: a plugin that takes one of their ids is refused, and so is a call made after the instance has served in production. `createIntelligoAuthClient({ plugins })` in `@intelligo-dev/auth/client` is the client half. The auth guide has the section.
@@ -172,7 +178,9 @@ previous tag of its series.
 
 ### Upgrading
 
-`docs/migrations/1.3.0.md` is the whole upgrade from 1.2.x, in order.
+`docs/migrations/1.3.0.md` is the whole upgrade from 1.2.x, in order, with the steps of `1.3.0-next.1` and `1.3.0-next.2`.
+
+A product whose own sign-up or reset form accepts a password without an upper-case letter, a lower-case letter and a number, or shorter than 8 characters, gives its rule to `configureAuth({ passwordRule })`: the server now holds every new password to the framework's rule otherwise. Passwords already set are not checked.
 
 A page on another origin that calls the chat route with the reader's cookie (an embedded widget, a client app served from its own host) now needs that origin in `cors.origins`, where before it needed it only to read the answer.
 
