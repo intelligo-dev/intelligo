@@ -71,6 +71,8 @@ import {
   upgradeCheckExitCode,
   upgradeDiff,
 } from "./commands/upgrade-check.js";
+import { gatherUpgradePlan } from "./commands/upgrade-gather.js";
+import { formatUpgradePlan } from "./commands/upgrade-plan.js";
 
 import { itemNames, unknownFlags, wantsHelp } from "./args.js";
 import { commandUsage, usage } from "./usage.js";
@@ -291,7 +293,15 @@ async function runDoctor(rest: readonly string[]): Promise<number> {
 }
 
 async function runUpgrade(rest: readonly string[]): Promise<number> {
-  if (!flagsOk("upgrade", rest, ["--check", "--json", "--diff", "--accept"])) {
+  if (
+    !flagsOk("upgrade", rest, [
+      "--check",
+      "--json",
+      "--diff",
+      "--accept",
+      "--offline",
+    ])
+  ) {
     return 2;
   }
   const target = rest.find((a) => !a.startsWith("--"));
@@ -325,13 +335,19 @@ async function runUpgrade(rest: readonly string[]): Promise<number> {
     return 0;
   }
   if (!rest.includes("--check")) {
-    console.error("Only `upgrade --check` is implemented.");
-    console.error(
-      "Applying an upgrade means re-running `intelligo add` for the " +
-        "features it reports as outdated — deliberately your call, " +
-        "since the files are yours."
+    // The whole plan, read-only: applying a step is the developer's call.
+    const plan = await gatherUpgradePlan({
+      cliVersion: FRAMEWORK_VERSION,
+      offline: rest.includes("--offline"),
+      databaseUrl: process.env.DATABASE_URL,
+      upgrade: upgradeOptions,
+    });
+    console.log(
+      rest.includes("--json")
+        ? JSON.stringify(plan, null, 2)
+        : formatUpgradePlan(plan)
     );
-    return 1;
+    return 0;
   }
   const report = upgradeCheck(upgradeOptions);
   console.log(

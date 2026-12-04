@@ -27,6 +27,7 @@ intelligo doctor                       # what is misconfigured, and why it matte
 intelligo migrate                      # apply the framework chain
 intelligo migrate --check [--json]     # compare the chain with the database, change nothing
 intelligo admin grant <email>          # make a signed-up user a platform admin
+intelligo upgrade [--json] [--offline] # the plan for moving to this CLI's version, in order; changes nothing
 intelligo upgrade --check              # what a template upgrade would change
 intelligo sync [items…]                # install registry pages from this release, seams kept
 intelligo sync --check                 # exit 1 when an installed page drifted from the registry

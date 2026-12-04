@@ -27,6 +27,10 @@ intelligo admin grant <email>  Make a signed-up user a platform admin (--force i
 intelligo admin revoke <email> Take platform admin away and end its sessions (--force in production)
 intelligo add <feature>     Generate consumer-owned source (--force to overwrite;
                             --dry-run lists the files and writes nothing)
+intelligo upgrade           The plan for moving this app to the CLI's version, in
+                            order: packages, database, pages, your files,
+                            deprecations. Changes nothing (--json; --offline
+                            skips the database)
 intelligo upgrade --check   Show what a template upgrade would change (--json)
 intelligo upgrade --diff <path>    How your copy differs from the current template
 intelligo upgrade --accept <path>  Keep your copy; stop reporting it as a conflict
