@@ -83,32 +83,24 @@ because only the application has the handlers. Give the drain a route of its
 own, behind the same `CRON_SECRET`, and schedule it beside maintenance:
 
 ```ts title="app/api/cron/jobs/route.ts"
-import { timingSafeEqual } from "node:crypto";
-
 import { drain } from "@intelligo-dev/jobs";
+import { withCronSecret } from "@intelligo-dev/next/route";
 
 import { composeIntelligo } from "@/lib/intelligo";
 import { handlers } from "@/lib/jobs";
 
 export const maxDuration = 60;
 
-function authorized(request: Request): boolean {
-  const secret = process.env.CRON_SECRET;
-  const header = request.headers.get("authorization") ?? "";
-  if (!secret || secret.length < 32) return false;
-  const expected = Buffer.from(`Bearer ${secret}`);
-  const given = Buffer.from(header);
-  return given.length === expected.length && timingSafeEqual(given, expected);
-}
-
-export async function GET(request: Request) {
-  if (!authorized(request)) return new Response(null, { status: 403 });
+export const GET = withCronSecret(async () => {
   composeIntelligo();
   return Response.json(
     await drain(handlers, { untilEmpty: true, deadlineMs: 45_000 })
   );
-}
+});
 ```
+
+`withCronSecret` answers 401 to a caller without the bearer and 403 to
+everyone while `CRON_SECRET` is unset or shorter than 32 characters.
 
 Recurring work is a handler that enqueues its own next run:
 
