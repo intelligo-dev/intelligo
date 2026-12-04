@@ -76,7 +76,22 @@ d("two-factor sign-in over HTTP (integration)", () => {
       password: PASSWORD,
     });
     expect(response.status).toBe(200);
-    session = cookiesOf(response);
+
+    // A deployment with an email provider signs nobody in until their
+    // address is verified, and one without does at once. Verified here
+    // and signed in, the suite reads the same under both.
+    const { users } = await import("@intelligo-dev/core/db/schema");
+    await db
+      .update(users)
+      .set({ emailVerified: true })
+      .where(eq(users.email, email));
+    const signedIn = await post("/sign-in/email", {
+      email,
+      password: PASSWORD,
+    });
+    expect(signedIn.status).toBe(200);
+    session = cookiesOf(signedIn);
+    expect(session).toMatch(SESSION);
   });
 
   afterAll(async () => {
