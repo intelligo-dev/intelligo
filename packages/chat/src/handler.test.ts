@@ -1630,6 +1630,86 @@ describe("POST streaming", () => {
     );
   });
 
+  describe("a runtime that may answer with another model", () => {
+    const PRO = "google/gemini-2.5-pro";
+    const run = async (options: {
+      fallbackModelIds?: string[];
+      answeredBy?: string;
+    }) => {
+      registerModels(DEFAULT_MODELS);
+      const fake = fakeExecutions();
+      const complete = vi.fn();
+      const { POST } = createChatHandler({
+        executions: fake.executions,
+        model: { defaultId: MODEL_ID },
+        resolveAgent: async () => ({
+          id: "a",
+          systemPrompt: "",
+          ...(options.fallbackModelIds
+            ? { fallbackModelIds: options.fallbackModelIds }
+            : {}),
+        }),
+        onTurn: { complete },
+        streamTurn: (t) => {
+          if (options.answeredBy) t.answeredBy = options.answeredBy;
+          return {
+            stream: uiChunks([{ type: "finish" }]),
+            usage: Promise.resolve({ inputTokens: 10, outputTokens: 4 }),
+          };
+        },
+      });
+      await (await POST(turn("hello"))).text();
+      await vi.waitFor(() => expect(fake.complete).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() => expect(complete).toHaveBeenCalledTimes(1));
+      return { fake, complete };
+    };
+
+    it("holds for the dearest model the agent named, and settles as the one that answered", async () => {
+      const { fake, complete } = await run({
+        fallbackModelIds: [PRO],
+        answeredBy: PRO,
+      });
+
+      expect(fake.begin).toHaveBeenCalledWith(
+        expect.objectContaining({ model: PRO })
+      );
+      expect(fake.complete).toHaveBeenCalledWith(
+        expect.objectContaining({ model: PRO })
+      );
+      expect(complete).toHaveBeenCalledWith(
+        expect.objectContaining({ modelId: PRO })
+      );
+    });
+
+    it("settles as the turn's own model when the runtime names none", async () => {
+      const { fake, complete } = await run({ fallbackModelIds: [PRO] });
+
+      expect(fake.begin).toHaveBeenCalledWith(
+        expect.objectContaining({ model: PRO })
+      );
+      expect(fake.complete).toHaveBeenCalledWith(
+        expect.objectContaining({ model: MODEL_ID })
+      );
+      expect(complete).toHaveBeenCalledWith(
+        expect.objectContaining({ modelId: MODEL_ID })
+      );
+    });
+
+    it("does not settle as a model the agent never named: nothing was held for it", async () => {
+      const { fake, complete } = await run({ answeredBy: PRO });
+
+      expect(fake.begin).toHaveBeenCalledWith(
+        expect.objectContaining({ model: MODEL_ID })
+      );
+      expect(fake.complete).toHaveBeenCalledWith(
+        expect.objectContaining({ model: MODEL_ID })
+      );
+      expect(complete).toHaveBeenCalledWith(
+        expect.objectContaining({ modelId: MODEL_ID })
+      );
+    });
+  });
+
   it("settles usage on another model as that model's own execution", async () => {
     registerModels(DEFAULT_MODELS);
     const fake = fakeExecutions();

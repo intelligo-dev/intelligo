@@ -84,6 +84,7 @@ import {
   fileAccepted,
   parseChatBody,
 } from "./body";
+import { answeringModel, dearestModel } from "./answering-model";
 import { numberCheckStream, onRecord, sourcesOf } from "./number-check";
 import { createNumberReader } from "./numbers";
 import { readJsonUpTo } from "./read-body";
@@ -1096,19 +1097,21 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     // this prompt and, with tools, every step the loop may take. A
     // `streamText` loop is held a step at a time: admission takes the
     // first, and each next step is held before it runs (`holdNextStep`).
-    // A bound runtime runs its own loop, so its whole run is held here.
+    // A bound runtime runs its own loop, so its whole run is held here,
+    // at the dearest of the models it may answer with.
+    const workload = {
+      inputTokens: promptTokens,
+      steps: looped ? maxSteps : 1,
+      ...(stepOutputTokens !== undefined
+        ? { outputTokens: stepOutputTokens }
+        : {}),
+    };
     const run = await config.executions.begin({
       workspaceId: actor.workspaceId,
       userId: actor.userId,
       capability,
-      model: modelId,
-      workload: {
-        inputTokens: promptTokens,
-        steps: looped ? maxSteps : 1,
-        ...(stepOutputTokens !== undefined
-          ? { outputTokens: stepOutputTokens }
-          : {}),
-      },
+      model: dearestModel(modelId, agent.fallbackModelIds, workload),
+      workload,
       ...(looped && !config.streamTurn ? { stepwise: true } : {}),
       metadata,
     });
@@ -1360,6 +1363,40 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
       | undefined;
 
     /**
+     * The model the turn settles as: the one a bound runtime named as
+     * having answered, when the agent declared it, and the turn's own
+     * otherwise. Decided once, at the first settlement or report.
+     */
+    let settledModelId: string | undefined;
+    const answeredModelId = (): string => {
+      if (settledModelId === undefined) {
+        const answered = answeringModel(
+          modelId,
+          turn.answeredBy ?? context.answeredBy,
+          agent.fallbackModelIds
+        );
+        if (answered.ignored !== undefined) {
+          log.warn(
+            "The runtime named a model the agent did not declare; the turn settles as its own",
+            {
+              conversationId: body.id,
+              executionId: run.id,
+              modelId,
+              named: String(answered.ignored),
+            }
+          );
+        }
+        settledModelId = answered.modelId;
+      }
+      return settledModelId;
+    };
+    /** The model a reply is stored and reported under. */
+    const reportedModelId = (): string => {
+      const answered = answeredModelId();
+      return answered !== modelId ? answered : (captured?.modelId ?? modelId);
+    };
+
+    /**
      * Take the usage tools named a model for: the turn's own model
      * folds into `nestedUsage`, every other model is returned for its
      * own execution. Drains the map, so a second call finds nothing and
@@ -1372,7 +1409,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         usage: TokenUsage;
       }> = [];
       for (const entry of namedUsage.values()) {
-        if (entry.model === modelId) {
+        if (entry.model === answeredModelId()) {
           nestedUsage = sumUsage(nestedUsage ?? {}, entry.usage);
           continue;
         }
@@ -1453,9 +1490,10 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
       try {
         await run.complete({
           usage: normalized,
-          // The model admission priced. A runtime may report a
-          // provider-resolved id the registry has no price for.
-          model: modelId,
+          // A model admission priced: the turn's own, or the declared
+          // fallback the runtime named. A runtime may also report a
+          // provider-resolved id, which the registry has no price for.
+          model: answeredModelId(),
           metadata: { ...metadata, aborted: detail.aborted },
         });
       } catch (error) {
@@ -1474,7 +1512,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         events.complete?.({
           turn,
           executionId: run.id,
-          modelId: captured?.modelId ?? modelId,
+          modelId: reportedModelId(),
           usage: normalized,
           aborted: detail.aborted,
           finishReason: captured?.finishReason,
@@ -1519,7 +1557,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     };
 
     const finishMetadata = (usage: TokenUsage): ChatMessageMetadata => ({
-      modelId: captured?.modelId ?? modelId,
+      modelId: reportedModelId(),
       usage: pickUsage(usage),
       finishedAt: new Date().toISOString(),
       ...(holdRefusal
@@ -1861,7 +1899,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
                   role: responseMessage.role,
                   parts: responseMessage.parts,
                   executionId: run.id,
-                  modelId: captured?.modelId ?? modelId,
+                  modelId: reportedModelId(),
                 },
               ])
             );

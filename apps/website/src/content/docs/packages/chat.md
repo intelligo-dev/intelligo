@@ -236,6 +236,30 @@ as `stopCode`, which the `chat` item reads to say whose limit ended the
 reply, and `onTurn.complete` gets `stopReason` and `holdRefusal` with
 that code. A `streamTurn` runtime runs its own loop and is held whole.
 
+A runtime that switches to another model when the first fails declares the
+models it may answer with as the agent's `fallbackModelIds`. Admission then
+holds for the dearest of those and the turn's own model, so the hold covers
+whichever answers, and the runtime names the one that did by setting
+`turn.answeredBy`: the turn is settled at that model's price, and stored and
+reported under it. A model the agent did not declare is ignored with a
+warning, and the turn settles as the model it began on. The transport itself
+retries nothing.
+
+```ts
+resolveAgent: async () => ({
+  id: "support",
+  systemPrompt,
+  modelId: "anthropic/claude-sonnet-4-6",
+  fallbackModelIds: ["openai/gpt-5.4-mini"],
+}),
+streamTurn: (turn, prepared) =>
+  runWithFallback(prepared, {
+    onFallback: (modelId) => {
+      turn.answeredBy = modelId;
+    },
+  }),
+```
+
 `getChatQuotaState({ modelId })` is the same decision as a read, for a
 page that wants to say so before a turn is spent; `getChatQuotaStates({
 modelIds })` reads it once per model a picker offers.

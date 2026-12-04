@@ -109,6 +109,15 @@ export interface ChatTurnContext extends ChatActor {
    */
   executionId?: string;
   requestId?: string;
+  /**
+   * Set by a bound runtime (`streamTurn`) to the registered model that
+   * answered, when it switched from the turn's own to one of the agent's
+   * `fallbackModelIds`. The turn is then settled at that model's price
+   * and stored and reported as answered by it. A model the agent did
+   * not name is ignored with a warning, since nothing was held for it,
+   * and the turn settles as the model it began on.
+   */
+  answeredBy?: string;
 }
 
 /** Where `turn.addUsage` bills the tokens it is handed. */
@@ -139,6 +148,15 @@ export interface ResolvedAgent {
   stopWhen?: StopCondition<ToolSet> | StopCondition<ToolSet>[];
   /** Overrides the request's and the config's model. Must be a registered model id. */
   modelId?: string;
+  /**
+   * Other registered models a bound runtime (`streamTurn`) may answer
+   * this turn with: the ones it switches to when the first fails.
+   * Admission holds for the dearest of these and the turn's own model,
+   * so the hold covers whichever answers; the runtime names the one
+   * that did with `turn.answeredBy`. The transport retries nothing
+   * itself.
+   */
+  fallbackModelIds?: string[];
   maxSteps?: number;
   /** Overrides the config's; `null` disables the gate for this agent. */
   featureKey?: string | null;
