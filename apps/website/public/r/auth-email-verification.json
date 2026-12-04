@@ -5,7 +5,7 @@
   "description": "Post-signup email verification status page with a resend control, backed by the Better-Auth client SDK's sendVerificationEmail action. Reads the ?error=/?email= search params Better-Auth's own /verify-email link handler redirects back with. Requires the auth-login item (provides the shared AuthCard shell); install it first.",
   "dependencies": [
     "@intelligo-dev/auth",
-    "lucide-react@^1.52.0",
+    "lucide-react@^1.59.0",
     "next-intl@^4.14.9"
   ],
   "registryDependencies": [
@@ -33,6 +33,12 @@
       "content": "{\n  \"metadata\": {\n    \"title\": \"Verify your email\",\n    \"description\": \"Confirm your email address.\"\n  },\n  \"verifiedState\": {\n    \"title\": \"Email verified\",\n    \"description\": \"Your email address has been confirmed\",\n    \"message\": \"You're all set — your account is fully active.\",\n    \"dashboardLink\": \"Go to dashboard\"\n  },\n  \"pendingState\": {\n    \"title\": \"Verify your email\",\n    \"description\": \"We've sent a verification link to your email. Click it to activate your account.\"\n  },\n  \"failedState\": {\n    \"title\": \"Verification failed\"\n  },\n  \"backToLogin\": \"Back to login\",\n  \"errors\": {\n    \"INVALID_TOKEN\": \"This verification link is invalid. Request a new one below.\",\n    \"TOKEN_EXPIRED\": \"This verification link has expired. Request a new one below.\",\n    \"USER_NOT_FOUND\": \"We couldn't find an account for this verification link.\",\n    \"UNKNOWN\": \"This verification link could not be used. Request a new one below.\"\n  },\n  \"resend\": {\n    \"emailLabel\": \"Email\",\n    \"submit\": \"Resend verification email\",\n    \"sending\": \"Sending…\",\n    \"sent\": \"Verification email sent\",\n    \"success\": \"Verification email sent. Check your inbox.\",\n    \"errors\": {\n      \"missingEmail\": \"Enter your email address first.\",\n      \"unexpected\": \"Failed to send verification email.\"\n    }\n  }\n}\n",
       "type": "registry:file",
       "target": "messages/en/auth-email-verification.json"
+    },
+    {
+      "path": "base/auth-email-verification/messages/mn.json",
+      "content": "{\n  \"metadata\": {\n    \"title\": \"Имэйлээ баталгаажуулах\",\n    \"description\": \"Имэйл хаягаа баталгаажуулна уу.\"\n  },\n  \"verifiedState\": {\n    \"title\": \"Имэйл баталгаажлаа\",\n    \"description\": \"Таны имэйл хаяг баталгаажлаа\",\n    \"message\": \"Бүх зүйл бэлэн — таны бүртгэл бүрэн идэвхжлээ.\",\n    \"dashboardLink\": \"Хянах самбар руу очих\"\n  },\n  \"pendingState\": {\n    \"title\": \"Имэйлээ баталгаажуулах\",\n    \"description\": \"Бид таны имэйл рүү баталгаажуулах холбоос илгээлээ. Бүртгэлээ идэвхжүүлэхийн тулд түүн дээр дарна уу.\"\n  },\n  \"failedState\": {\n    \"title\": \"Баталгаажуулалт амжилтгүй боллоо\"\n  },\n  \"backToLogin\": \"Нэвтрэх хуудас руу буцах\",\n  \"errors\": {\n    \"INVALID_TOKEN\": \"Энэ баталгаажуулах холбоос буруу байна. Доороос шинээр хүснэ үү.\",\n    \"TOKEN_EXPIRED\": \"Энэ баталгаажуулах холбоосын хугацаа дууссан байна. Доороос шинээр хүснэ үү.\",\n    \"USER_NOT_FOUND\": \"Энэ баталгаажуулах холбоостой бүртгэл олдсонгүй.\",\n    \"UNKNOWN\": \"Энэ баталгаажуулах холбоосыг ашиглах боломжгүй байна. Доороос шинээр хүснэ үү.\"\n  },\n  \"resend\": {\n    \"emailLabel\": \"Имэйл\",\n    \"submit\": \"Баталгаажуулах имэйлийг дахин илгээх\",\n    \"sending\": \"Илгээж байна…\",\n    \"sent\": \"Баталгаажуулах имэйл илгээгдлээ\",\n    \"success\": \"Баталгаажуулах имэйл илгээгдлээ. Ирсэн имэйлээ шалгана уу.\",\n    \"errors\": {\n      \"missingEmail\": \"Эхлээд имэйл хаягаа оруулна уу.\",\n      \"unexpected\": \"Баталгаажуулах имэйлийг илгээж чадсангүй.\"\n    }\n  }\n}\n",
+      "type": "registry:file",
+      "target": "messages/mn/auth-email-verification.json"
     }
   ],
   "type": "registry:block"

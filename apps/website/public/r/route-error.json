@@ -4,7 +4,7 @@
   "title": "Route Error States",
   "description": "The app's error surfaces: a shared RouteError component every error.tsx renders, message-based error classification, an (app) group boundary, a translated 404, and a dependency-free global-error. Error reporting goes through the lib/error-reporting.ts seam (a no-op until you bind a reporter), so no SDK enters the registry. Items that ship an error.tsx depend on this one - install it first.",
   "dependencies": [
-    "lucide-react@^1.52.0",
+    "lucide-react@^1.59.0",
     "next-intl@^4.14.9"
   ],
   "registryDependencies": [
@@ -59,6 +59,12 @@
       "content": "{\n  \"generic\": \"Something went wrong. Try again, and if it keeps happening, contact support.\",\n  \"network\": \"We couldn't reach the server. Check your connection and try again.\",\n  \"timeout\": \"That took too long to respond. Try again in a moment.\",\n  \"server\": \"The server had a problem handling that. We've been notified — try again shortly.\",\n  \"conversation\": \"We couldn't load this conversation. Try again, or start a new one.\",\n  \"payment\": \"We couldn't confirm your payment here. If you were charged, it will still be applied — check your billing settings.\",\n  \"retry\": \"Try again\",\n  \"goToDashboard\": \"Go to dashboard\",\n  \"goHome\": \"Go home\",\n  \"goToChat\": \"Back to chat\",\n  \"goToPricing\": \"Back to plans\",\n  \"goToLogin\": \"Back to sign in\",\n  \"goToBilling\": \"Go to billing settings\",\n  \"notFound\": {\n    \"title\": \"Page not found\",\n    \"description\": \"The page you're looking for doesn't exist or has moved.\"\n  }\n}\n",
       "type": "registry:file",
       "target": "messages/en/route-error.json"
+    },
+    {
+      "path": "base/route-error/messages/mn.json",
+      "content": "{\n  \"generic\": \"Алдаа гарлаа. Дахин оролдоно уу, хэрэв давтагдсаар байвал тусламжийн багтай холбогдоно уу.\",\n  \"network\": \"Сервертэй холбогдож чадсангүй. Интернэт холболтоо шалгаад дахин оролдоно уу.\",\n  \"timeout\": \"Хариу ирэхэд хэт удаж байна. Хэсэг хугацааны дараа дахин оролдоно уу.\",\n  \"server\": \"Сервер үүнийг боловсруулахад алдаа гарлаа. Бидэнд мэдэгдэл ирсэн — удахгүй дахин оролдоно уу.\",\n  \"conversation\": \"Энэ харилцан яриаг ачаалж чадсангүй. Дахин оролдох эсвэл шинээр эхлүүлнэ үү.\",\n  \"payment\": \"Таны төлбөрийг энд баталгаажуулж чадсангүй. Хэрэв танаас төлбөр суутгагдсан бол энэ нь хэрэгжих болно — төлбөр тооцооны тохиргоогоо шалгана уу.\",\n  \"retry\": \"Дахин оролдох\",\n  \"goToDashboard\": \"Хянах самбар руу очих\",\n  \"goHome\": \"Нүүр хуудас руу буцах\",\n  \"goToChat\": \"Чат руу буцах\",\n  \"goToPricing\": \"Багцууд руу буцах\",\n  \"goToLogin\": \"Нэвтрэх хуудас руу буцах\",\n  \"goToBilling\": \"Төлбөр тооцооны тохиргоо руу очих\",\n  \"notFound\": {\n    \"title\": \"Хуудас олдсонгүй\",\n    \"description\": \"Таны хайж буй хуудас байхгүй эсвэл шилжсэн байна.\"\n  }\n}\n",
+      "type": "registry:file",
+      "target": "messages/mn/route-error.json"
     }
   ],
   "type": "registry:block"

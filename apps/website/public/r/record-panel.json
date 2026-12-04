@@ -4,7 +4,7 @@
   "title": "Record Panel",
   "description": "One record of a list opened beside it in a sheet — title, previous and next with the arrow keys or J and K, a link to its full page, actions and a pinned footer.",
   "dependencies": [
-    "lucide-react@^1.52.0"
+    "lucide-react@^1.59.0"
   ],
   "registryDependencies": [
     "@intelligo/button",
