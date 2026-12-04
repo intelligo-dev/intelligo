@@ -28,7 +28,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
-    "./edge": "./src/edge.ts"
+    "./edge": "./src/edge.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "type-check": "tsc --noEmit",
@@ -79,6 +80,10 @@
       "./edge": {
         "types": "./src/edge.ts",
         "default": "./dist/edge.js"
+      },
+      "./testing": {
+        "types": "./src/testing.ts",
+        "default": "./dist/testing.js"
       }
     }
   },

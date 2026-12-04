@@ -112,6 +112,53 @@ A table scoped to a workspace or a user needs a real `users` row and a real `org
 
 Point `TEST_DATABASE_URL` at a database of its own, migrated with `intelligo migrate`, never at the app's `DATABASE_URL`: the fixtures write and delete. Name these files `*.integration.test.ts` and keep them out of `pnpm test`'s default run with an `exclude` in `vitest.config.ts`, so a plain test run needs no database.
 
+## Another workspace cannot reach it
+
+The check the framework runs on its own actions is yours to run on the ones you write: act as one workspace on another's ids, and assert that nothing of the other's came back and none of its rows moved. `@intelligo-dev/auth/testing` makes the two workspaces the way people make them (a sign-up through Better-Auth, a member who accepted an invitation), so each actor has a session cookie a guard accepts.
+
+```ts title="actions/__tests__/orders.integration.test.ts"
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  asActor,
+  createTestWorkspace,
+  dropTestWorkspaces,
+  fingerprintRows,
+  leaks,
+  type TestWorkspace,
+} from "@intelligo-dev/auth/testing";
+import { closeTestClient, useTestDatabase } from "@intelligo-dev/core/testing";
+
+describe.skipIf(!process.env.TEST_DATABASE_URL)("orders", () => {
+  let mine: TestWorkspace;
+  let theirs: TestWorkspace;
+
+  beforeAll(async () => {
+    useTestDatabase();
+    const run = Date.now();
+    mine = await createTestWorkspace(`mine-${run}`);
+    theirs = await createTestWorkspace(`theirs-${run}`);
+  });
+  afterAll(async () => {
+    await dropTestWorkspaces([mine, theirs]);
+    await closeTestClient();
+  });
+
+  it("does not list another workspace's orders", async () => {
+    const { listOrders } = await import("@/actions/orders");
+    const before = await fingerprintRows(theirs);
+
+    const outcome = await asActor(mine.owner, () =>
+      listOrders(theirs.workspaceId)
+    );
+
+    expect(leaks(outcome, theirs, [theirs.workspaceId])).toEqual([]);
+    expect(await fingerprintRows(theirs)).toEqual(before);
+  });
+});
+```
+
+`useTestDatabase()` points the framework at `TEST_DATABASE_URL` and refuses a production process. `leaks` looks for the other workspace's canary and ids in whatever the call answered; put `theirs.canary` in the free-text fields of the rows you seed for it. `fingerprintRows` hashes every row reachable from the workspace in every table that names a workspace, a user or a conversation, your own tables included, so a write that should not have happened shows as a changed hash. It proves what these calls did, not that every query in the app is scoped.
+
 ## Driving the chat from a script
 
 An eval or a smoke scenario talks to `/api/chat` the way the browser does. Sign in with Better-Auth's `POST /api/auth/sign-in/email`, sending an `Origin` header equal to `NEXT_PUBLIC_APP_URL` (the CSRF check refuses a request without one), and keep the session cookie it sets. Post each turn to `/api/chat` with that cookie and the same `Origin`, in the body the AI SDK's `DefaultChatTransport` sends: `{ id, messages, trigger: "submit-message" }`, where `id` is the conversation and `messages` ends with the new user `UIMessage` (the transport reads the earlier turns from what it stored). The answer is the AI SDK's UI message stream: the SDK's stream reader turns it into the assistant message with its text, tool and `data-*` parts. The turn's token usage is on the message's `metadata.usage`.

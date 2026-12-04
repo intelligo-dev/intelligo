@@ -111,6 +111,13 @@ can.
 | `/request-context` | Where the framework reads the request's headers from; bound by the adapter             |
 | `/prompt`          | Prompt-injection sanitisation for user text bound for a system prompt; imports nothing |
 | `/env`             | Environment validation                                                                 |
+| `/testing`         | For an app's tests: the database they may write to, and one connection to it           |
+
+`/testing` is for integration tests, never an app's own code.
+`useTestDatabase()` points the framework at `TEST_DATABASE_URL` (or at
+`DATABASE_URL` under a test runner) and throws in production;
+`testClient()` is one raw `pg` connection to it for fixtures and assertions,
+and `closeTestClient()` ends it.
 
 ## Storage
 

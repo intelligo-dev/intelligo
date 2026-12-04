@@ -109,6 +109,13 @@ can.
 | `/request-context` | Where the framework reads the request's headers from; bound by the adapter             |
 | `/prompt`          | Prompt-injection sanitisation for user text bound for a system prompt; imports nothing |
 | `/env`             | Environment validation                                                                 |
+| `/testing`         | For an app's tests: the database they may write to, and one connection to it           |
+
+`/testing` is for integration tests, never an app's own code.
+`useTestDatabase()` points the framework at `TEST_DATABASE_URL` (or at
+`DATABASE_URL` under a test runner) and throws in production;
+`testClient()` is one raw `pg` connection to it for fixtures and assertions,
+and `closeTestClient()` ends it.
 
 ## Storage
 
@@ -269,6 +276,7 @@ chain to tables that already exist.
 - `@intelligo-dev/core/money`
 - `@intelligo-dev/core/request-context`
 - `@intelligo-dev/core/prompt`
+- `@intelligo-dev/core/testing`
 - `@intelligo-dev/core/logger`
 
 [npm](https://www.npmjs.com/package/@intelligo-dev/core) · [source](https://github.com/intelligo-dev/intelligo/tree/main/packages/core)

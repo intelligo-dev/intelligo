@@ -439,6 +439,10 @@ const ENV_TEMPLATE = "packages/cli/templates/app-scaffold/env.example.tpl";
 const ENV_NOT_DOCUMENTED = new Set([
   "NODE_ENV",
   "TEST_PG_URL",
+  // A test suite's, read by `@intelligo-dev/core/testing`: where its
+  // fixtures may write, and whether a test runner is what is running.
+  "TEST_DATABASE_URL",
+  "VITEST",
   // The legacy alias BETTER_AUTH_SECRET's entry names.
   "AUTH_SECRET",
 ]);

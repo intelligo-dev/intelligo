@@ -42,6 +42,7 @@
     "./money": "./src/money.ts",
     "./request-context": "./src/request-context.ts",
     "./prompt": "./src/prompt.ts",
+    "./testing": "./src/testing.ts",
     "./logger": {
       "types": "./src/logger.ts",
       "import": "./src/logger.ts",
@@ -164,6 +165,10 @@
       "./prompt": {
         "types": "./dist/prompt.d.ts",
         "default": "./dist/prompt.js"
+      },
+      "./testing": {
+        "types": "./dist/testing.d.ts",
+        "default": "./dist/testing.js"
       },
       "./logger": {
         "types": "./dist/logger.d.ts",
