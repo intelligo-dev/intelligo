@@ -33,7 +33,13 @@ Every one of these is yours from the first commit. Intelligo never overwrites th
 
 ## Configure the environment
 
-`create` wrote `.env.local` for you: a copy of `.env.example` with a `BETTER_AUTH_SECRET` generated for this app. One value is left before the app boots:
+`create` wrote `.env.local` for you: a copy of `.env.example` with a `BETTER_AUTH_SECRET` generated for this app, and `DATABASE_URL` pointed at the database the scaffold's `docker-compose.yml` starts. Start it:
+
+```bash
+docker compose up -d
+```
+
+That is Postgres with the pgvector extension, listening on this machine only, on port 54329 so it does not collide with a Postgres you already run. To use a database of your own instead (Neon, Supabase, RDS, a local install), replace the one line:
 
 ```ini title=".env.local"
 DATABASE_URL=postgres://…
@@ -68,6 +74,14 @@ pnpm dev
 ```
 
 Open `http://localhost:3000`, sign up and start a chat. The chat streams against a built-in stub model, so sign-up, workspaces, team, billing, usage, chat and artifacts all work before you add an API key.
+
+For real answers, one key is the whole change. Set it in `.env.local` and restart:
+
+```ini title=".env.local"
+GOOGLE_GENERATIVE_AI_API_KEY=…
+```
+
+Every turn then runs on Gemini through `@ai-sdk/google`, which the chat page installed, and is admitted, metered and billed under the registered id in `lib/chat-model.ts`. [Models and pricing](/docs/guides/models-and-pricing) covers another provider, your own prices and a model picker.
 
 ```bash
 pnpm exec intelligo doctor

@@ -4,8 +4,8 @@
     "hash": "2cc5b8c6e754ecac71224e01cf5d81c809782d19604b64724c183e650fdce395"
   },
   "app-scaffold": {
-    "templateVersion": "1.33.0",
-    "hash": "1ffe818251f8dbd79eea32d6509c5cfc16a9ae695cf2773c3511626ce66d0f55"
+    "templateVersion": "1.34.0",
+    "hash": "b944ece8fcbd0d00a8d7c4b19334249b4f176958ebc361043fd8cfe390e570d4"
   },
   "pnpm-standalone": {
     "templateVersion": "1.0.0",

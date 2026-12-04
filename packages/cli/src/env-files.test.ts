@@ -167,6 +167,43 @@ describe("writeLocalEnv", () => {
     expect(values.BETTER_AUTH_SECRET!.length).toBeGreaterThanOrEqual(32);
   });
 
+  describe("with the scaffold's own files", () => {
+    const scaffold = path.resolve(__dirname, "..", "templates/app-scaffold");
+    const template = (name: string) =>
+      readFileSync(path.join(scaffold, name), "utf8");
+
+    it("names the database docker-compose.yml starts, so nothing is left to fill in", () => {
+      const compose = template("docker-compose.yml.tpl");
+      writeFileSync(
+        path.join(dir, ".env.example"),
+        template("env.example.tpl")
+      );
+      writeFileSync(path.join(dir, "docker-compose.yml"), compose);
+
+      writeLocalEnv(dir);
+
+      const url = new URL(parseEnv(local()).DATABASE_URL!);
+      // The address in .env.local is the one the compose file serves.
+      expect(compose).toContain(`"127.0.0.1:${url.port}:5432"`);
+      expect(compose).toContain(`POSTGRES_USER: ${url.username}`);
+      expect(compose).toContain(`POSTGRES_PASSWORD: ${url.password}`);
+      expect(compose).toContain(`POSTGRES_DB: ${url.pathname.slice(1)}`);
+      // The example stays a template.
+      expect(template("env.example.tpl")).toMatch(/^DATABASE_URL=$/m);
+    });
+
+    it("names no database for an app without the compose file", () => {
+      writeFileSync(
+        path.join(dir, ".env.example"),
+        template("env.example.tpl")
+      );
+
+      writeLocalEnv(dir);
+
+      expect(parseEnv(local()).DATABASE_URL).toBe("");
+    });
+  });
+
   it("is readable by its owner alone", () => {
     writeLocalEnv(dir);
     expect(statSync(path.join(dir, ".env.local")).mode & 0o077).toBe(0);

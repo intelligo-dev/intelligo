@@ -30,7 +30,13 @@ Every one of these is yours from the first commit. Intelligo never overwrites th
 
 ## Configure the environment
 
-`create` wrote `.env.local` for you: a copy of `.env.example` with a `BETTER_AUTH_SECRET` generated for this app. One value is left before the app boots:
+`create` wrote `.env.local` for you: a copy of `.env.example` with a `BETTER_AUTH_SECRET` generated for this app, and `DATABASE_URL` pointed at the database the scaffold's `docker-compose.yml` starts. Start it:
+
+```bash
+docker compose up -d
+```
+
+That is Postgres with the pgvector extension, listening on this machine only, on port 54329 so it does not collide with a Postgres you already run. To use a database of your own instead (Neon, Supabase, RDS, a local install), replace the one line:
 
 ```ini title=".env.local"
 DATABASE_URL=postgres://…
@@ -65,6 +71,14 @@ pnpm dev
 ```
 
 Open `http://localhost:3000`, sign up and start a chat. The chat streams against a built-in stub model, so sign-up, workspaces, team, billing, usage, chat and artifacts all work before you add an API key.
+
+For real answers, one key is the whole change. Set it in `.env.local` and restart:
+
+```ini title=".env.local"
+GOOGLE_GENERATIVE_AI_API_KEY=…
+```
+
+Every turn then runs on Gemini through `@ai-sdk/google`, which the chat page installed, and is admitted, metered and billed under the registered id in `lib/chat-model.ts`. [Models and pricing](/docs/guides/models-and-pricing) covers another provider, your own prices and a model picker.
 
 ```bash
 pnpm exec intelligo doctor
@@ -141,7 +155,7 @@ Source: https://intelligo.dev/docs/getting-started/environment
 | `STRIPE_SECRET_KEY`<br>`STRIPE_WEBHOOK_SECRET` | Stripe. Billing pages say "not configured" until these are set; the webhook at /api/webhooks/stripe verifies with the secret. |
 | `STORAGE_BUCKET`<br>`STORAGE_REGION`<br>`STORAGE_ENDPOINT`<br>`STORAGE_ACCESS_KEY_ID`<br>`STORAGE_SECRET_ACCESS_KEY` | File storage for chat attachments in stored mode, on any S3-compatible bucket. Read by s3StorageFromEnv() once lib/intelligo.ts binds it with setStorageAdapter() (see @intelligo-dev/core's README). The bucket and both keys go together; the region defaults to auto. |
 | `PAYMENT_MODE` | Which registered payment provider serves payments outside Stripe (registerPaymentProvider in the composition root). Defaults to the in-memory mock, which production refuses. |
-| `OPENAI_API_KEY`<br>`ANTHROPIC_API_KEY`<br>`GOOGLE_GENERATIVE_AI_API_KEY` | AI providers. Chat runs on a built-in stub model until lib/chat-model.ts names a real one. Set only the key of the provider that model belongs to — the provider's SDK reads it, and the framework checks none of them. |
+| `GOOGLE_GENERATIVE_AI_API_KEY`<br>`OPENAI_API_KEY`<br>`ANTHROPIC_API_KEY` | AI providers. Chat answers from a built-in stub model until a key is set. With the chat page installed, GOOGLE_GENERATIVE_AI_API_KEY alone makes every turn run on Gemini (lib/chat-model.ts); the others are read once that file binds their provider. The provider's SDK reads its key, and the framework checks none of them. |
 | `INTELLIGO_ALLOW_STUB_MODEL` | The stub refuses to reply in a production build, so a deployment that never bound a model fails loudly. Set to 1 for one meant to run on it. |
 | `CRON_SECRET` | Bearer token your scheduler sends to /api/cron/maintenance (`intelligo add maintenance`). At least 32 characters. |
 | `LOG_LEVEL` | How much the server logs: fatal, error, warn, info, debug or trace. Defaults to info in production and debug elsewhere. |
@@ -1249,31 +1263,31 @@ Runs on the server. Exports `CHAT_MODEL_ID`, `getChatModel`. [source](https://gi
 
 Consumer-owned model resolution for the chat transport.
 
-A fresh install has no AI provider keys, so `getChatModel` returns
-the framework's deterministic stub (`@intelligo-dev/chat/testing`): it
-echoes the last user message back through a real token-by-token
-stream. No network call, no API key, and the app still builds,
-boots and streams a real `createUIMessageStream` response end to end.
+One key is the whole change between a demo and a real model. With
+`GOOGLE_GENERATIVE_AI_API_KEY` set (in `.env.local`), every turn runs
+on Gemini through `@ai-sdk/google`, which the chat item installs.
+Without it, `getChatModel` returns the framework's deterministic stub
+(`@intelligo-dev/chat/testing`): it echoes the last user message back
+through a real token-by-token stream, so a fresh install builds,
+boots and streams a real `createUIMessageStream` response end to end
+with no network call.
 
-`CHAT_MODEL_ID` is deliberately a real, registered id
-(`@intelligo-dev/executions/pricing`) even though the stub never calls
-that provider: the execution boundary bills whatever id the transport
-settles with, and an id with no registered price is
-refused at admission. Using a real id here means a clean install
-exercises the *correct* pricing path — swap in your own model id the
-moment you swap in a real provider below, and keep it one that is
-registered.
-
-To use a real provider: install its AI SDK package (e.g.
-`pnpm add @ai-sdk/anthropic` in this app) and replace the body of
-`getChatModel` — the commented example below is the whole change.
+`CHAT_MODEL_ID` is a registered id
+(`@intelligo-dev/executions/pricing`) either way: the execution
+boundary bills whatever id the transport settles with, and an id with
+no registered price is refused at admission. On the stub that means a
+clean install exercises the real pricing path.
 
 Two strings are in play and they are not interchangeable. The
-registered id (`anthropic/claude-sonnet-4-6`) is what a turn is
-admitted and billed under. The provider's own id is often dated
+registered id (`google/gemini-2.5-flash`) is what a turn is admitted
+and billed under. The provider's own id is sometimes dated
 (`claude-sonnet-4-6-20260214`) and lives in the registry entry's
 `model` field. Read it from there; never derive it by trimming the
 prefix off the registered id, and never write it out a second time.
+
+Another provider is one package and one `case`: `pnpm add
+@ai-sdk/anthropic`, set its key, and extend `getChatModel` as the
+comment above it shows.
 
 ### `lib/chat-models.ts`
 
@@ -4440,13 +4454,15 @@ A fresh install streams from a stub model and already bills it under a real, reg
 
 ## Swap the stub for a provider
 
-Install the AI SDK provider you use. The framework ships none of them.
+Gemini needs no code: the chat page installs `@ai-sdk/google`, and `lib/chat-model.ts` runs every turn on it once `GOOGLE_GENERATIVE_AI_API_KEY` is set. The rest of this section is for another provider.
+
+Install the AI SDK provider you use. The packages ship none of them.
 
 ```bash
 pnpm add @ai-sdk/anthropic
 ```
 
-Set its key in `.env`. The scaffold's `.env.example` lists the three names the AI SDK providers read: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`.
+Set its key in `.env.local`. The scaffold's `.env.example` lists the three names the AI SDK providers read: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`.
 
 Then replace the body of `getChatModel` in `lib/chat-model.ts` and point `CHAT_MODEL_ID` at the matching registered id:
 
