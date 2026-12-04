@@ -62,6 +62,12 @@ export const usageRecords = pgTable(
       .notNull()
       .default(0),
     currency: text("currency").notNull().default("USD"),
+    /**
+     * `platform` when the deployment paid for the work: the charge is 0
+     * and the provider cost is real. Null when the workspace paid, and
+     * on every row written before the column existed.
+     */
+    billTo: text("bill_to"),
     /** Request correlation id for log tracing */
     requestId: text("request_id"),
     /**

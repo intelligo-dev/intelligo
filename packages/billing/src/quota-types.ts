@@ -97,6 +97,13 @@ export type RecordUsageParams = {
   metadata?: Record<string, unknown>;
   usingTrialCredits?: boolean;
   /**
+   * `platform`: the deployment pays. The row records the tokens and the
+   * provider cost with a charge of zero, and the workspace's allowance,
+   * balance, trial and period counters are left as they were. Spelled
+   * out here, not imported: this file stays a leaf a client can import.
+   */
+  billTo?: "workspace" | "platform";
+  /**
    * Correlates this settlement with the credit reservation created at
    * admission (checkQuota with the same requestId). Falls back to
    * metadata.requestId when omitted.

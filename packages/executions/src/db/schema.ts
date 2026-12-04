@@ -80,6 +80,12 @@ export const executions = pgTable(
      * is not its tokens (a search API's per-call fee). Null otherwise.
      */
     providerCostMicros: bigint("provider_cost_micros", { mode: "number" }),
+    /**
+     * `platform` when the deployment paid for the run instead of the
+     * workspace; null when the workspace did, and on every row written
+     * before the column existed.
+     */
+    billTo: text("bill_to"),
     /** What this row's amounts are denominated in; null until one is set. */
     currency: text("currency"),
     /** Populated on status=refused: why entitlement said no. */

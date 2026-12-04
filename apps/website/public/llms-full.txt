@@ -2587,6 +2587,30 @@ was admitted with. A refusal throws `ExecutionRefusedError` with the
 entitlement's `reasonCode`. `streamWithExecution` hands back the stream with
 `settle` and `abort` for a run whose usage is known only at its end.
 
+Work the deployment gives away, such as a welcome message or a nightly
+digest, is begun with `billTo: "platform"`, on `executions.begin` or either
+runner:
+
+```ts
+await runWithExecution(
+  {
+    executions,
+    workspaceId,
+    capability: "digest.write",
+    model,
+    billTo: "platform",
+  },
+  () => generateText({ model: provider(model), prompt })
+);
+```
+
+The run is admitted whatever the workspace has left and nothing of the
+workspace's is held or charged. It stays the workspace's run: it is on its
+execution list and in its usage records, with a charge of zero and the real
+provider cost, and a registered spend cap still holds it, counts it and can
+refuse it. `reconcile()` settles such a run the same way, from the payer the
+row holds.
+
 One request id is one attempt. A retried job begins a new execution; passing
 an earlier attempt's `requestId` again throws `request_id_taken`, which means
 that attempt exists and is settled or will be reconciled.

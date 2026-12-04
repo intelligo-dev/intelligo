@@ -282,6 +282,7 @@
       "cost": "Cost",
       "charged": "Charged",
       "expected": "≠ {amount}",
+      "platformPaid": "Paid by the platform",
       "type": "Type",
       "workspace": "Workspace",
       "agent": "Agent",

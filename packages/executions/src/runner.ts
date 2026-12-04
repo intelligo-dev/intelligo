@@ -12,6 +12,7 @@
  */
 
 import type { Executions } from "./lifecycle";
+import type { ExecutionPayer } from "./ports";
 import type { Workload } from "./pricing";
 
 /**
@@ -141,6 +142,12 @@ export type RunWithExecutionOptions = {
    * is one call's worth, which an agent that loops over tools outruns.
    */
   workload?: Workload;
+  /**
+   * `platform` for work the deployment gives away: the workspace's
+   * balance is neither checked nor charged, and the run's provider cost
+   * still counts against a spend cap. The workspace pays by default.
+   */
+  billTo?: ExecutionPayer;
   requestId?: string;
   metadata?: Record<string, unknown>;
 };
@@ -184,6 +191,7 @@ export async function runWithExecution<T extends NativeResult>(
     requestId: options.requestId,
     model: options.model,
     ...(options.workload ? { workload: options.workload } : {}),
+    billTo: options.billTo,
     metadata: options.metadata,
   });
 
@@ -237,6 +245,7 @@ export async function streamWithExecution<T extends NativeResult>(
     requestId: options.requestId,
     model: options.model,
     ...(options.workload ? { workload: options.workload } : {}),
+    billTo: options.billTo,
     metadata: options.metadata,
   });
 

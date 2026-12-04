@@ -34,9 +34,10 @@ import {
 } from "@intelligo-dev/core/money";
 import {
   PROVIDER_CURRENCY,
-  applyRate,
   type BillingRate,
 } from "@intelligo-dev/executions/pricing";
+
+import { expectedChargeFor } from "./usage-audit";
 import { and, count, desc, eq, gte, isNotNull, ne, sql } from "drizzle-orm";
 
 const costSum = sql<string>`coalesce(sum(${usageRecords.providerCostMicros}), 0)`;
@@ -252,13 +253,16 @@ export type UsageRecordRow = {
   charged: Money;
   /**
    * What the recorded rate applied to the recorded cost gives. A charge
-   * that differs means the pricing pipeline is broken somewhere. Null
-   * for a record not priced from a provider's cost: a fixed charge
-   * (`type` `fixed_charge`) or a credit (`credit`, negative).
+   * that differs means the pricing pipeline is broken somewhere. Zero
+   * for work the platform paid for. Null for a record not priced from a
+   * provider's cost: a fixed charge (`type` `fixed_charge`) or a credit
+   * (`credit`, negative).
    */
   expectedCharge: Money | null;
   /** `ai_tokens`, `fixed_charge` or `credit`. */
   type: string;
+  /** `platform` when the deployment paid for the work; null when the workspace did. */
+  billTo: "platform" | null;
 };
 
 /** How many usage records there are, for paging `listUsageRecords`. */
@@ -296,6 +300,7 @@ export async function listUsageRecords(
       chargedMicros: usageRecords.chargedMicros,
       currency: usageRecords.currency,
       type: usageRecords.type,
+      billTo: usageRecords.billTo,
     })
     .from(usageRecords)
     .leftJoin(organization, eq(organization.id, usageRecords.workspaceId))
@@ -314,17 +319,13 @@ export async function listUsageRecords(
             marginBp: r.marginBp,
           }
         : null;
-    let expectedCharge: Money | null = null;
-    if (rate && r.type === "ai_tokens") {
-      try {
-        expectedCharge = applyRate(providerCost, rate);
-      } catch {
-        // A record whose own snapshot is not a valid rate (a USD row
-        // with a conversion) is itself the finding; it has no expected
-        // charge to compare against.
-        expectedCharge = null;
-      }
-    }
+    const billTo = r.billTo === "platform" ? ("platform" as const) : null;
+    const expectedCharge = expectedChargeFor({
+      type: r.type,
+      billTo,
+      providerCost,
+      rate,
+    });
     return {
       id: r.id,
       recordedAt: r.recordedAt,
@@ -339,6 +340,7 @@ export async function listUsageRecords(
       charged: money(r.chargedMicros, currency(r.currency)),
       expectedCharge,
       type: r.type,
+      billTo,
     };
   });
 }

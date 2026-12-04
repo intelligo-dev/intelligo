@@ -37,6 +37,7 @@ import type { EntitlementDecision, ExecutionPorts } from "./ports";
 import { PROVIDER_CURRENCY } from "./pricing";
 import {
   assertProviderCost,
+  payerOf,
   refusedRun,
   type BeginExecutionInput,
   type CompleteExecutionInput,
@@ -59,6 +60,7 @@ export function createExecutions(ports: ExecutionPorts = {}) {
       );
     }
     if (input.providerCost) assertProviderCost(input.providerCost);
+    const billTo = payerOf(input.billTo);
     const requestId = input.requestId ?? crypto.randomUUID();
     const id = crypto.randomUUID();
     const startedAt = new Date();
@@ -79,6 +81,7 @@ export function createExecutions(ports: ExecutionPorts = {}) {
             userId: input.userId,
             capability: input.capability,
             requestId,
+            billTo,
             model: input.model,
             workload: stepwise
               ? { ...input.workload, steps: 1 }
@@ -99,6 +102,7 @@ export function createExecutions(ports: ExecutionPorts = {}) {
       reservedMicros: decision.estimated?.amount ?? null,
       priceMicros: input.price?.amount ?? null,
       providerCostMicros: input.providerCost?.amount ?? null,
+      billTo: billTo ?? null,
       currency: decision.estimated?.currency ?? input.price?.currency ?? null,
       refusalReason: decision.allowed ? null : (decision.reason ?? "refused"),
       startedAt,
@@ -232,6 +236,7 @@ export function createExecutions(ports: ExecutionPorts = {}) {
               userId: input.userId,
               requestId,
               capability: input.capability,
+              billTo,
               model,
               inputTokens,
               outputTokens,
@@ -328,6 +333,7 @@ export function createExecutions(ports: ExecutionPorts = {}) {
           userId: input.userId,
           capability: input.capability,
           requestId,
+          billTo,
           model: input.model,
           workload,
         });
@@ -480,6 +486,7 @@ export function createExecutions(ports: ExecutionPorts = {}) {
         userId: row.userId,
         requestId: row.requestId,
         capability: row.capability,
+        billTo: payerOf(row.billTo),
         model: row.model ?? undefined,
         inputTokens: row.inputTokens ?? 0,
         outputTokens: row.outputTokens ?? 0,

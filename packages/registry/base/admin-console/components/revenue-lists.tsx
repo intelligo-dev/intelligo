@@ -133,7 +133,9 @@ function ledgerRow(r: UsageRecordRow, t: T, f: AdminFormat): ListRow {
               badge: t("expected", { amount: f.money(r.expectedCharge) }),
               tone: "destructive" as const,
             }
-          : {}),
+          : r.billTo === "platform"
+            ? { badge: t("platformPaid"), tone: "neutral" as const }
+            : {}),
       },
     },
   };

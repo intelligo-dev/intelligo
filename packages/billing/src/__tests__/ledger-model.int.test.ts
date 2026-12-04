@@ -44,7 +44,9 @@ type Command =
   | { kind: "replay"; pick: number }
   | { kind: "release"; pick: number }
   | { kind: "expire"; pick: number }
-  | { kind: "topup"; amount: number };
+  | { kind: "topup"; amount: number }
+  /** A run the platform pays for, settled or released: the model does not move. */
+  | { kind: "platform"; amount: number; settle: boolean };
 
 /** The pools as the model keeps them, in micros. */
 type Model = {
@@ -156,6 +158,12 @@ const command: fc.Arbitrary<Command> = fc.oneof(
   {
     weight: 1,
     arbitrary: amounts.map((amount) => ({ kind: "topup", amount }) as const),
+  },
+  {
+    weight: 2,
+    arbitrary: fc
+      .record({ amount: amounts, settle: fc.boolean() })
+      .map((c) => ({ kind: "platform", ...c }) as const),
   }
 );
 
@@ -408,6 +416,35 @@ d("ledger against a reference model (integration)", () => {
           });
           m.topup += c.amount;
           m.credited += c.amount;
+          break;
+        }
+        case "platform": {
+          // Admitted whatever the pools hold, and nothing below moves:
+          // the checks after every command hold the model to that.
+          const id = crypto.randomUUID();
+          const admission = await quota.reserveQuota(workspaceId, {
+            amount: money(c.amount, "MNT"),
+            requestId: id,
+            billTo: "platform",
+          });
+          expect(admission.allowed, JSON.stringify(c)).toBe(true);
+          expect(admission.usingTrialCredits).toBe(false);
+          if (!c.settle) {
+            await quota.releaseReservation(id, workspaceId);
+            break;
+          }
+          const outcome = await quota.recordFixedCharge({
+            workspaceId,
+            capability: "ledger.model",
+            requestId: id,
+            amount: money(c.amount, "MNT"),
+            billTo: "platform",
+          });
+          expect(outcome.replayed).toBe(false);
+          expect(outcome.charged.amount).toBe(0);
+          expect(
+            outcome.plan.amount + outcome.topup.amount + outcome.trial.amount
+          ).toBe(0);
           break;
         }
       }

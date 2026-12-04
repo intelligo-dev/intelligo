@@ -77,7 +77,11 @@ import {
 import { allowanceShare, remainderShares } from "./charge-split";
 import { createLogger } from "@intelligo-dev/core/logger";
 import { runInBackground } from "@intelligo-dev/core/request-context";
-import { isUniqueViolation, requestIdTaken } from "@intelligo-dev/executions";
+import {
+  isUniqueViolation,
+  requestIdTaken,
+  type ExecutionPayer,
+} from "@intelligo-dev/executions";
 
 export type {
   SettlementOutcome,
@@ -344,6 +348,12 @@ export async function reserveQuota(
     requestId: string;
     /** What a fixed `amount` costs the provider, held against a spend cap. */
     providerCost?: Money;
+    /**
+     * `platform`: the deployment pays. The workspace's pools are not
+     * read and nothing of them is held; only the provider's worst case
+     * is, against the spend cap, which can still refuse the run.
+     */
+    billTo?: ExecutionPayer;
   }
 ): Promise<QuotaAdmission> {
   const price = priceOf(options);
@@ -360,6 +370,16 @@ export async function reserveQuota(
   try {
     return await db.transaction(async (tx): Promise<QuotaAdmission> => {
       await lockWorkspace(tx, workspaceId);
+
+      if (options.billTo === "platform") {
+        return admitPlatformRun(tx, {
+          workspaceId,
+          requestId,
+          price,
+          providerCost: options.providerCost,
+          currency: settings.currency,
+        });
+      }
 
       // Only now read the balances: every settlement holds this same
       // lock for the duration of its writes, so what we read here cannot
@@ -425,6 +445,117 @@ export async function reserveQuota(
 }
 
 /**
+ * What admission answers for a run the platform pays for: nothing of
+ * the workspace's was read, so nothing of it is reported, and the hold
+ * on it is zero.
+ */
+function platformDecision(currency: string): QuotaCheckResult {
+  return {
+    allowed: true,
+    billingMode: "subscription",
+    usage: { used: 0, limit: 0, percentage: 0 },
+    estimated: zero(currency),
+    usingTrialCredits: false,
+    graceActive: false,
+  };
+}
+
+/**
+ * The provider's worst case for a platform-paid run or step, or the
+ * refusal for a model with no registered price: the platform's own
+ * spend is not estimated by guessing either.
+ */
+function platformHoldOf(
+  price: Price,
+  providerCost?: Money
+): { hold: number } | { code: "unknown_model"; reason: string } {
+  try {
+    return { hold: providerHoldOf(price, providerCost) };
+  } catch (error) {
+    if (!(error instanceof UnknownModelError)) throw error;
+    return { code: "unknown_model", reason: error.message };
+  }
+}
+
+/**
+ * Admission for a run the platform pays for, inside admission's
+ * transaction and under the workspace's lock: the spend cap decides,
+ * and the reservation holds the provider's worst case and none of the
+ * workspace's money.
+ */
+async function admitPlatformRun(
+  tx: SettlementTx,
+  run: {
+    workspaceId: string;
+    requestId: string;
+    price: Price;
+    providerCost?: Money;
+    currency: string;
+  }
+): Promise<QuotaAdmission> {
+  const decision = platformDecision(run.currency);
+  const held = platformHoldOf(run.price, run.providerCost);
+  if ("code" in held) {
+    return { ...decision, allowed: false, estimated: undefined, ...held };
+  }
+  const cap = await admitUnderSpendCap(tx, held.hold);
+  if (!cap.allowed) {
+    logOversizedHold(cap);
+    return spendCapRefusal(decision, cap);
+  }
+  await tx.insert(creditReservations).values({
+    id: crypto.randomUUID(),
+    workspaceId: run.workspaceId,
+    requestId: run.requestId,
+    estimatedMicros: 0,
+    providerEstimateMicros: held.hold,
+    currency: run.currency,
+    status: "active",
+    expiresAt: new Date(Date.now() + RESERVATION_TTL_MS),
+  });
+  return { ...decision, allowed: true, reservedRequestId: run.requestId };
+}
+
+/**
+ * The next step of a platform-paid run: its provider worst case joins
+ * the hold if the spend cap has room, and the workspace's pools are not
+ * asked.
+ */
+async function extendPlatformHold(
+  tx: SettlementTx,
+  step: { reservationId: string; price: Price; currency: string; now: Date }
+): Promise<HoldExtensionResult> {
+  const held = platformHoldOf(step.price);
+  if ("code" in held) {
+    return { allowed: false, ...held, usingTrialCredits: false };
+  }
+  const cap = await admitUnderSpendCap(tx, held.hold, step.now);
+  if (!cap.allowed) {
+    logOversizedHold(cap);
+    const refused = spendCapRefusal(platformDecision(step.currency), cap);
+    return {
+      allowed: false,
+      code: refused.code,
+      reason: refused.reason,
+      retryAt: refused.retryAt,
+      usingTrialCredits: false,
+    };
+  }
+  await tx
+    .update(creditReservations)
+    .set({
+      providerEstimateMicros: sql`${creditReservations.providerEstimateMicros} + ${held.hold}`,
+      expiresAt: new Date(step.now.getTime() + RESERVATION_TTL_MS),
+    })
+    .where(eq(creditReservations.id, step.reservationId));
+  return {
+    allowed: true,
+    estimated: zero(step.currency),
+    usingTrialCredits: false,
+  };
+}
+
+/**
  * Grow the hold `reserveQuota` took for `requestId` by the worst case of
  * `workload` — the next step of a tool loop — under admission's rule:
  * the same workspace lock, the same pools, and every active, unexpired
@@ -439,7 +570,13 @@ export async function reserveQuota(
  */
 export async function extendReservation(
   workspaceId: string,
-  options: { modelId?: string; workload?: Workload; requestId: string }
+  options: {
+    modelId?: string;
+    workload?: Workload;
+    requestId: string;
+    /** The payer the run was admitted with. */
+    billTo?: ExecutionPayer;
+  }
 ): Promise<HoldExtensionResult> {
   const { requestId } = options;
   if (!requestId) {
@@ -475,6 +612,15 @@ export async function extendReservation(
           reason: "This request holds no active reservation to extend.",
           usingTrialCredits: false,
         };
+      }
+
+      if (options.billTo === "platform") {
+        return extendPlatformHold(tx, {
+          reservationId: own[0].id,
+          price,
+          currency: settings.currency,
+          now,
+        });
       }
 
       const pools = await readPools(workspaceId, tx, settings);
@@ -682,7 +828,7 @@ export async function recordTokenUsage(
 
   return settleCharge(params, {
     type: "ai_tokens",
-    charged,
+    charged: chargedTo(params.billTo, charged),
     providerCost,
     rate,
   });
@@ -717,6 +863,8 @@ export async function recordFixedCharge(params: {
    * — a search API's per-call fee. Recorded instead of the tokens' cost.
    */
   providerCost?: Money;
+  /** `platform`: the work is recorded with its provider cost and `amount` is not charged. */
+  billTo?: ExecutionPayer;
   metadata?: Record<string, unknown>;
 }): Promise<SettlementOutcome> {
   const settings = await getBillingSettings();
@@ -767,8 +915,14 @@ export async function recordFixedCharge(params: {
       totalTokens: params.totalTokens ?? inputTokens + outputTokens,
       requestId: params.requestId,
       metadata: params.metadata,
+      billTo: params.billTo,
     },
-    { type: "fixed_charge", charged: params.amount, providerCost, rate }
+    {
+      type: "fixed_charge",
+      charged: chargedTo(params.billTo, params.amount),
+      providerCost,
+      rate,
+    }
   );
 }
 
@@ -779,12 +933,16 @@ type Charge = {
   rate: BillingRate;
 };
 
+/** What the payer is charged for work worth `charged`: the platform's own work costs a workspace nothing. */
+function chargedTo(billTo: ExecutionPayer | undefined, charged: Money): Money {
+  return billTo === "platform" ? zero(charged.currency) : charged;
+}
+
 async function settleCharge(
   params: Omit<RecordUsageParams, "model"> & { model: string | null },
   { type, charged, providerCost, rate }: Charge
 ): Promise<SettlementOutcome> {
-  const periodStart = getCurrentPeriodStart();
-  const periodEnd = getCurrentPeriodEnd();
+  const billTo = params.billTo === "platform" ? "platform" : undefined;
 
   const requestId =
     params.requestId ??
@@ -825,6 +983,7 @@ async function settleCharge(
         usdRateMicros: rate.usdRateMicros,
         chargedMicros: charged.amount,
         currency: charged.currency,
+        billTo: billTo ?? null,
         requestId,
         conversationId:
           typeof params.metadata === "object" && params.metadata !== null
@@ -834,78 +993,16 @@ async function settleCharge(
         metadata: params.metadata ? JSON.stringify(params.metadata) : null,
       });
 
-      // The plan allowance funds the charge first. Make sure the period
-      // row exists, lock it, and take only what is left of the allowance.
-      const allowance = getPlanMonthlyAllowance(
-        await getWorkspacePlanSlug(params.workspaceId, tx),
-        rate.currency
-      );
-
-      await tx
-        .insert(monthlyUsage)
-        .values({
-          id: crypto.randomUUID(),
-          workspaceId: params.workspaceId,
-          periodStart,
-          periodEnd,
-          tokensUsed: 0,
-          allowanceUsedMicros: 0,
-          currency: rate.currency,
-          requestCount: 0,
-        })
-        .onConflictDoNothing({
-          target: [monthlyUsage.workspaceId, monthlyUsage.periodStart],
-        });
-
-      const periodRows = await tx
-        .select({
-          allowanceUsedMicros: monthlyUsage.allowanceUsedMicros,
-          currency: monthlyUsage.currency,
-        })
-        .from(monthlyUsage)
-        .where(
-          and(
-            eq(monthlyUsage.workspaceId, params.workspaceId),
-            eq(monthlyUsage.periodStart, periodStart)
-          )
-        )
-        .for("update")
-        .limit(1);
-
-      // A period row in another currency leaves no allowance, as admission
-      // reads it.
-      const periodCurrency = periodRows[0]?.currency ?? rate.currency;
-      const allowanceUsed =
-        periodCurrency === rate.currency
-          ? money(
-              Number(periodRows[0]?.allowanceUsedMicros ?? 0),
-              rate.currency
-            )
-          : allowance;
-      const { plan, remainder } = allowanceShare(
-        charged,
-        allowance,
-        allowanceUsed
-      );
-
-      await tx
-        .update(monthlyUsage)
-        .set({
-          tokensUsed: sql`${monthlyUsage.tokensUsed} + ${params.totalTokens}`,
-          allowanceUsedMicros: sql`${monthlyUsage.allowanceUsedMicros} + ${plan.amount}`,
-          requestCount: sql`${monthlyUsage.requestCount} + 1`,
-          updatedAt: new Date(),
-        })
-        .where(
-          and(
-            eq(monthlyUsage.workspaceId, params.workspaceId),
-            eq(monthlyUsage.periodStart, periodStart)
-          )
-        );
-
-      const { topup, trial } = isZero(remainder)
-        ? { topup: zero(rate.currency), trial: zero(rate.currency) }
-        : await debitRemainder(tx, params, remainder);
+      // A run the platform pays for leaves the workspace's period and
+      // pools as they were: its row above is the whole record of it.
+      const { plan, topup, trial } =
+        billTo === "platform"
+          ? {
+              plan: zero(rate.currency),
+              topup: zero(rate.currency),
+              trial: zero(rate.currency),
+            }
+          : await debitPools(tx, params, charged, rate);
 
       // Settle the admission reservation so it stops counting against
       // the workspace's available balance.
@@ -932,7 +1029,8 @@ async function settleCharge(
   // free in time is waited for again, not given up on.
   const outcome = await withLockRetry(settle);
 
-  if (outcome.replayed) return outcome;
+  // Nothing of the workspace's moved, so no threshold was crossed.
+  if (outcome.replayed || billTo === "platform") return outcome;
 
   runInBackground(
     checkNotificationTriggers(params.workspaceId).catch((err) =>
@@ -944,6 +1042,88 @@ async function settleCharge(
 }
 
 type SettlementTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Debits `charged` from the workspace, inside its settlement: the plan
+ * allowance first, then whatever the allowance did not fund in
+ * admission's order.
+ */
+async function debitPools(
+  tx: SettlementTx,
+  params: Pick<RecordUsageParams, "workspaceId" | "totalTokens">,
+  charged: Money,
+  rate: BillingRate
+): Promise<{ plan: Money; topup: Money; trial: Money }> {
+  const periodStart = getCurrentPeriodStart();
+  const periodEnd = getCurrentPeriodEnd();
+
+  // The plan allowance funds the charge first. Make sure the period
+  // row exists, lock it, and take only what is left of the allowance.
+  const allowance = getPlanMonthlyAllowance(
+    await getWorkspacePlanSlug(params.workspaceId, tx),
+    rate.currency
+  );
+
+  await tx
+    .insert(monthlyUsage)
+    .values({
+      id: crypto.randomUUID(),
+      workspaceId: params.workspaceId,
+      periodStart,
+      periodEnd,
+      tokensUsed: 0,
+      allowanceUsedMicros: 0,
+      currency: rate.currency,
+      requestCount: 0,
+    })
+    .onConflictDoNothing({
+      target: [monthlyUsage.workspaceId, monthlyUsage.periodStart],
+    });
+
+  const periodRows = await tx
+    .select({
+      allowanceUsedMicros: monthlyUsage.allowanceUsedMicros,
+      currency: monthlyUsage.currency,
+    })
+    .from(monthlyUsage)
+    .where(
+      and(
+        eq(monthlyUsage.workspaceId, params.workspaceId),
+        eq(monthlyUsage.periodStart, periodStart)
+      )
+    )
+    .for("update")
+    .limit(1);
+
+  // A period row in another currency leaves no allowance, as admission
+  // reads it.
+  const periodCurrency = periodRows[0]?.currency ?? rate.currency;
+  const allowanceUsed =
+    periodCurrency === rate.currency
+      ? money(Number(periodRows[0]?.allowanceUsedMicros ?? 0), rate.currency)
+      : allowance;
+  const { plan, remainder } = allowanceShare(charged, allowance, allowanceUsed);
+
+  await tx
+    .update(monthlyUsage)
+    .set({
+      tokensUsed: sql`${monthlyUsage.tokensUsed} + ${params.totalTokens}`,
+      allowanceUsedMicros: sql`${monthlyUsage.allowanceUsedMicros} + ${plan.amount}`,
+      requestCount: sql`${monthlyUsage.requestCount} + 1`,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(monthlyUsage.workspaceId, params.workspaceId),
+        eq(monthlyUsage.periodStart, periodStart)
+      )
+    );
+
+  const { topup, trial } = isZero(remainder)
+    ? { topup: zero(rate.currency), trial: zero(rate.currency) }
+    : await debitRemainder(tx, params, remainder);
+  return { plan, topup, trial };
+}
 
 /**
  * The charge already recorded for this request, as a replay that debits

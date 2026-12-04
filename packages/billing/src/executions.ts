@@ -32,6 +32,7 @@ export function billingExecutionPorts(): Required<ExecutionPorts> {
       workload,
       price,
       providerCost,
+      billTo,
     }) {
       // Passing requestId makes admission atomic: the worst-case cost —
       // or the fixed price — is reserved in the same transaction that
@@ -39,8 +40,8 @@ export function billingExecutionPorts(): Required<ExecutionPorts> {
       const quota = await reserveQuota(
         workspaceId,
         price
-          ? { amount: price, providerCost, requestId }
-          : { modelId: model, workload, requestId }
+          ? { amount: price, providerCost, requestId, billTo }
+          : { modelId: model, workload, requestId, billTo }
       );
       return {
         allowed: quota.allowed,
@@ -54,11 +55,12 @@ export function billingExecutionPorts(): Required<ExecutionPorts> {
 
     // The next step of a stepwise run: the request's reservation grows
     // under the same lock and rule as admission, or nothing changes.
-    async extendHold({ workspaceId, requestId, model, workload }) {
+    async extendHold({ workspaceId, requestId, model, workload, billTo }) {
       const extension = await extendReservation(workspaceId, {
         modelId: model,
         workload,
         requestId,
+        billTo,
       });
       return {
         allowed: extension.allowed,
@@ -88,6 +90,7 @@ export function billingExecutionPorts(): Required<ExecutionPorts> {
             outputTokens: s.outputTokens,
             totalTokens: s.totalTokens,
             providerCost: s.providerCost,
+            billTo: s.billTo,
             metadata: s.metadata,
           })
         : recordTokenUsage({
@@ -102,6 +105,7 @@ export function billingExecutionPorts(): Required<ExecutionPorts> {
             cacheWriteTokens: s.cacheWriteTokens,
             usingTrialCredits: s.usingTrialCredits,
             requestId: s.requestId,
+            billTo: s.billTo,
             metadata: s.metadata,
           }),
 

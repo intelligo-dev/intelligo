@@ -174,6 +174,24 @@ describe("runWithExecution", () => {
     expect(result).toBe(native);
   });
 
+  it("begins the run for the payer it was given, and for the workspace by default", async () => {
+    const { executions, begin } = fakeExecutions();
+
+    await runWithExecution(
+      { ...base, executions, billTo: "platform" },
+      async () => ({})
+    );
+    await streamWithExecution(
+      { ...base, executions, billTo: "platform" },
+      async () => ({})
+    );
+    await runWithExecution({ ...base, executions }, async () => ({}));
+
+    expect(begin.mock.calls[0]![0]).toMatchObject({ billTo: "platform" });
+    expect(begin.mock.calls[1]![0]).toMatchObject({ billTo: "platform" });
+    expect(begin.mock.calls[2]![0].billTo).toBeUndefined();
+  });
+
   it("settles usage and model read from the result", async () => {
     const { executions, complete } = fakeExecutions();
 

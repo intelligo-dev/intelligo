@@ -282,6 +282,7 @@
       "cost": "Зардал",
       "charged": "Тооцсон дүн",
       "expected": "≠ {amount}",
+      "platformPaid": "Платформ төлсөн",
       "type": "Төрөл",
       "workspace": "Ажлын орон зай",
       "agent": "Агент",
