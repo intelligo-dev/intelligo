@@ -1082,6 +1082,11 @@
           "path": "base/ui/document-viewer/document-viewer.tsx",
           "type": "registry:ui",
           "target": "components/ui/document-viewer.tsx"
+        },
+        {
+          "path": "base/ui/document-viewer/preview-document.ts",
+          "type": "registry:lib",
+          "target": "lib/preview-document.ts"
         }
       ]
     },

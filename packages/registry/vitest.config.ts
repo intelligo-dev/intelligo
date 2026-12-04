@@ -23,6 +23,11 @@ export default defineConfig({
         __dirname,
         "base/chat/lib/chat-config.tsx"
       ),
+      // Pure, and what the preview's tests are about.
+      "@/lib/preview-document": path.resolve(
+        __dirname,
+        "base/ui/document-viewer/preview-document.ts"
+      ),
     },
   },
   test: {
