@@ -109,7 +109,7 @@
       "fflate": "^0.7.5",
       "katex": "^0.18.2",
       "js-yaml@3>argparse": "^2.0.1",
-      "dompurify@3": "^3.4.17",
+      "dompurify@3": "^3.5.0",
       "zod@4": "^4.6.6",
       "fast-uri@3": "^3.1.9",
       "cross-spawn@7": "^7.1.0"
