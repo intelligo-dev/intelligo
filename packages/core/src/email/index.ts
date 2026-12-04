@@ -16,5 +16,11 @@ export {
   LoopsProvider,
   ConsoleProvider,
 } from "./provider";
+export {
+  setEmailCopy,
+  type EmailCopy,
+  type EmailCopyRequest,
+  type EmailCopyResolver,
+} from "./copy";
 export * from "./templates";
 export * from "./senders";

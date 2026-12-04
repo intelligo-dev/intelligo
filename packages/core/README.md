@@ -248,6 +248,32 @@ refuses the variable with nothing bound, and warns about a binding without the
 variable. A send that throws is tried again unless the error carries a
 `statusCode` of 4xx other than 429.
 
+## Emails in your own words
+
+The emails the framework sends itself are written in English. `setEmailCopy`
+binds a resolver that is asked before each one goes out and may answer with
+its subject, its body (a React Email element, or HTML) or both. What it does
+not answer for is sent as written, and a resolver that throws costs the
+translation, never the email:
+
+```tsx
+import { setEmailCopy } from "@intelligo-dev/core/email";
+
+setEmailCopy(async ({ key, variables, to }) => {
+  const t = await messagesFor(await languageOf(to));
+  if (key === "welcome") {
+    return { subject: t.welcome.subject, react: <Welcome {...variables} /> };
+  }
+  return null;
+});
+```
+
+It is given the recipient and not a locale: whose language an email is in is
+yours to say. The keys are `welcome`, `verify-email`, `password-reset`,
+`workspace-invitation`, `quota-warning`, `quota-exceeded`, `trial-warning`,
+`trial-depleted`, `trial-expiry`, `payment-failed` and
+`subscription-confirmed`.
+
 ## Environment
 
 `assertEnv()` from `/env` fails at boot rather than at the first query when

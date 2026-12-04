@@ -1,6 +1,7 @@
 import { render } from "@react-email/components";
 import type React from "react";
 import { createLogger } from "../logger";
+import { resolveEmailCopy, type EmailCopy } from "./copy";
 import { getEmailProvider, type EmailTemplateRef } from "./provider";
 
 // Recipients go out as `recipientEmail`, which the logger masks in
@@ -92,6 +93,31 @@ function delay(ms: number): Promise<void> {
 }
 
 /**
+ * The product's own words for one of the framework's emails, when a
+ * resolver is bound (`setEmailCopy`) and answers for it. A resolver
+ * that throws costs the translation, never the email: a password reset
+ * goes out in English rather than not at all.
+ */
+async function productCopy(
+  params: SendEmailParams | SendEmailWithComponentParams
+): Promise<EmailCopy | null> {
+  if (!params.template) return null;
+  try {
+    return await resolveEmailCopy({
+      key: params.template.key,
+      variables: params.template.variables ?? {},
+      to: params.to,
+    });
+  } catch (error) {
+    log.error("The email copy resolver failed; sending the default", {
+      template: params.template.key,
+      error,
+    });
+    return null;
+  }
+}
+
+/**
  * Sends an email through the configured provider, retrying transient
  * failures. Takes raw HTML via `{ html }` or a React Email element via
  * `{ react }`. Never throws: failures return `{ success: false, error }`.
@@ -107,10 +133,16 @@ export async function sendEmail(
       ? params.to.join(", ")
       : params.to;
 
+    const copy = await productCopy(params);
+    const subject = copy?.subject?.trim() ? copy.subject : params.subject;
+    const body = copy?.react ?? ("react" in params ? params.react : undefined);
+
     let html: string;
-    if ("react" in params) {
+    if (copy?.html !== undefined && copy.react === undefined) {
+      html = copy.html;
+    } else if (body !== undefined) {
       try {
-        html = await render(params.react);
+        html = await render(body);
       } catch (renderError) {
         const message =
           renderError instanceof Error
@@ -120,7 +152,7 @@ export async function sendEmail(
         return { success: false, error: `Template render failed: ${message}` };
       }
     } else {
-      html = params.html;
+      html = "html" in params ? params.html : "";
     }
 
     let lastError: unknown;
@@ -129,7 +161,7 @@ export async function sendEmail(
       try {
         const result = await provider.send({
           to: params.to,
-          subject: params.subject,
+          subject,
           html,
           from,
           replyTo: params.replyTo,

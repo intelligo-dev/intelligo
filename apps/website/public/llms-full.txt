@@ -1673,6 +1673,10 @@ A missing file or key renders in the default locale; `messages/en` stays the ref
 
 Voice input in the composer recognises speech in the page's language, the `lang` on `<html>` that the locale sets.
 
+## Emails
+
+The emails the framework sends (the welcome, the verification link, the password reset, an invitation, the billing notices) are not pages, so they are not in the message files: they are written in English in the package. `setEmailCopy` from `@intelligo-dev/core/email`, bound in the composition root, is asked before each one goes out and may answer with its subject and its body in the recipient's language; what it does not answer for is sent as written.
+
 ## Your own strings
 
 Add keys for your own routes to the relevant namespace — navigation labels go in `messages/<locale>/app-shell.json`, chat starters in `chat.json` — or add a new namespace file for a page of your own.
@@ -2010,6 +2014,32 @@ is what holds sign-ups for email verification; the binding sends. Startup
 refuses the variable with nothing bound, and warns about a binding without the
 variable. A send that throws is tried again unless the error carries a
 `statusCode` of 4xx other than 429.
+
+## Emails in your own words
+
+The emails the framework sends itself are written in English. `setEmailCopy`
+binds a resolver that is asked before each one goes out and may answer with
+its subject, its body (a React Email element, or HTML) or both. What it does
+not answer for is sent as written, and a resolver that throws costs the
+translation, never the email:
+
+```tsx
+import { setEmailCopy } from "@intelligo-dev/core/email";
+
+setEmailCopy(async ({ key, variables, to }) => {
+  const t = await messagesFor(await languageOf(to));
+  if (key === "welcome") {
+    return { subject: t.welcome.subject, react: <Welcome {...variables} /> };
+  }
+  return null;
+});
+```
+
+It is given the recipient and not a locale: whose language an email is in is
+yours to say. The keys are `welcome`, `verify-email`, `password-reset`,
+`workspace-invitation`, `quota-warning`, `quota-exceeded`, `trial-warning`,
+`trial-depleted`, `trial-expiry`, `payment-failed` and
+`subscription-confirmed`.
 
 ## Environment
 
