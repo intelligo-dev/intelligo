@@ -64,6 +64,12 @@ d("two-factor sign-in over HTTP (integration)", () => {
   });
 
   beforeAll(async () => {
+    // The suites before this one signed accounts up from the same
+    // address; their count is not this suite's to be refused by.
+    const { db } = await import("@intelligo-dev/core/db");
+    const { rateLimits } = await import("@intelligo-dev/core/db/schema");
+    await db.delete(rateLimits);
+
     const response = await post("/sign-up/email", {
       name: "Two Factor",
       email,
