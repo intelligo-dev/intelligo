@@ -3032,6 +3032,11 @@
           "target": "components/chat/chat-canvas.tsx"
         },
         {
+          "path": "base/chat/components/canvas-guard.tsx",
+          "type": "registry:component",
+          "target": "components/chat/canvas-guard.tsx"
+        },
+        {
           "path": "base/chat/components/canvas/text-editor.tsx",
           "type": "registry:component",
           "target": "components/chat/canvas/text-editor.tsx"

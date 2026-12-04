@@ -255,6 +255,13 @@
     "save": "Save",
     "saved": "Saved as a new version.",
     "unsavedChanges": "Unsaved changes",
+    "unsaved": {
+      "title": "Save your changes?",
+      "description": "This document has edits that were not saved. They are lost if you leave it now.",
+      "save": "Save",
+      "discard": "Discard",
+      "keep": "Keep editing"
+    },
     "view": "View",
     "preview": "Preview",
     "source": "Code",

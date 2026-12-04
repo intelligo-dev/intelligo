@@ -38,6 +38,7 @@ import type { CanvasRef } from "@/lib/chat-renderers";
 import { cn } from "@/lib/utils";
 
 import { ArtifactStreamProvider } from "./artifact-card";
+import { useCanvasGuard } from "./canvas-guard";
 import { ChatCanvas, type CanvasState } from "./chat-canvas";
 import { ChatThread } from "./chat-thread";
 import type { ChatQuotaState } from "./credit-status-banner";
@@ -75,50 +76,68 @@ export function ChatWorkspace({
   const rowRef = useRef<HTMLDivElement>(null);
   const sendRef = useRef<((text: string) => void) | null>(null);
 
-  const openCanvas = useCallback((ref: CanvasRef) => {
-    setCanvas({
-      ...ref,
-      content: ref.content ?? "",
-      status: ref.status ?? "ready",
-    });
-  }, []);
+  // An edit the reader has not saved: whatever would replace the
+  // document on screen asks first.
+  const guard = useCanvasGuard();
+  const { run: guarded, isDirty } = guard;
+
+  const openCanvas = useCallback(
+    (ref: CanvasRef) => {
+      guarded(() =>
+        setCanvas({
+          ...ref,
+          content: ref.content ?? "",
+          status: ref.status ?? "ready",
+        })
+      );
+    },
+    [guarded]
+  );
 
   const closeCanvas = useCallback(() => {
-    setCanvas(null);
-    setExpanded(false);
-  }, []);
+    guarded(() => {
+      setCanvas(null);
+      setExpanded(false);
+    });
+  }, [guarded]);
 
   /** The opening part opens the panel; deltas grow it; the last part settles it. */
-  const onArtifact = useCallback((artifact: ChatArtifactData) => {
-    setCanvas((current) => {
-      const same = current?.id === artifact.id;
-      if (artifact.delta !== undefined) {
+  const onArtifact = useCallback(
+    (artifact: ChatArtifactData) => {
+      setCanvas((current) => {
+        const same = current?.id === artifact.id;
+        if (artifact.delta !== undefined) {
+          if (!same) return current;
+          return { ...current!, content: current!.content + artifact.delta };
+        }
+        if (artifact.status === "streaming") {
+          if (same) return current;
+          // A new document while this one holds an unsaved edit stays a
+          // card in the thread: the reader opens it when they are done.
+          if (current && isDirty()) return current;
+          return {
+            id: artifact.id,
+            kind: artifact.kind,
+            title: artifact.title,
+            ...(artifact.documentId ? { documentId: artifact.documentId } : {}),
+            content: "",
+            status: "streaming",
+          };
+        }
         if (!same) return current;
-        return { ...current!, content: current!.content + artifact.delta };
-      }
-      if (artifact.status === "streaming") {
-        if (same) return current;
         return {
-          id: artifact.id,
-          kind: artifact.kind,
+          ...current!,
           title: artifact.title,
           ...(artifact.documentId ? { documentId: artifact.documentId } : {}),
-          content: "",
-          status: "streaming",
+          ...(artifact.content !== undefined
+            ? { content: artifact.content }
+            : {}),
+          status: artifact.status,
         };
-      }
-      if (!same) return current;
-      return {
-        ...current!,
-        title: artifact.title,
-        ...(artifact.documentId ? { documentId: artifact.documentId } : {}),
-        ...(artifact.content !== undefined
-          ? { content: artifact.content }
-          : {}),
-        status: artifact.status,
-      };
-    });
-  }, []);
+      });
+    },
+    [isDirty]
+  );
 
   function startResize(event: PointerEvent<HTMLDivElement>) {
     const row = rowRef.current;
@@ -186,6 +205,8 @@ export function ChatWorkspace({
       onToggleExpand={
         isMobile ? undefined : () => setExpanded((value) => !value)
       }
+      onDirtyChange={guard.setDirty}
+      saveRef={guard.saveRef}
     />
   ) : null;
 
@@ -250,6 +271,7 @@ export function ChatWorkspace({
           </aside>
         ) : null}
       </div>
+      {guard.dialog}
     </ArtifactStreamProvider>
   );
 }
