@@ -62,6 +62,12 @@ export const conversations = pgTable(
       table.workspaceId,
       table.userId
     ),
+    // A reader's own list, newest change first: the history sidebar.
+    index("conversations_workspace_user_updated_idx").on(
+      table.workspaceId,
+      table.userId,
+      table.updatedAt.desc()
+    ),
     uniqueIndex("conversations_share_token_idx").on(table.shareToken),
   ]
 );
@@ -79,6 +85,22 @@ export const messages = pgTable(
     attachments: text("attachments"), // JSON array of file attachment metadata
     toolInvocations: text("tool_invocations"), // JSON string of tool calls/results (AI SDK format)
     tokenCount: integer("token_count"),
+    /**
+     * The run that wrote a reply and the model it ran on, so a vote or
+     * a report on the message can be traced to what produced it. No
+     * foreign key: the executions table belongs to another package,
+     * and a run's row may be pruned before its message is.
+     */
+    executionId: text("execution_id"),
+    modelId: text("model_id"),
+    /**
+     * Why a reply ended before the model finished it (`hold_refused`,
+     * `aborted`), and for a refused hold the port's code. Null for a
+     * reply that finished, and on every row written before the columns
+     * existed.
+     */
+    stopReason: text("stop_reason"),
+    stopCode: text("stop_code"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (table) => [
@@ -147,6 +169,8 @@ export const votes = pgTable(
       .notNull()
       .references(() => messages.id, { onDelete: "cascade" }),
     isUpvoted: boolean("is_upvoted").notNull(),
+    /** What the reader said about the vote, when asked; at most 1,000 characters. */
+    reason: text("reason"),
   },
   (table) => [
     primaryKey({ columns: [table.chatId, table.messageId] }),

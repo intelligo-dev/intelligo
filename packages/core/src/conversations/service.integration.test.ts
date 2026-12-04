@@ -21,7 +21,9 @@ d("conversations service — real DB integration", () => {
   const userId = `conv-it-user-${suffix}`;
   const otherUserId = `conv-it-user-other-${suffix}`;
 
-  let service: typeof import("./service") & typeof import("./sharing");
+  let service: typeof import("./service") &
+    typeof import("./sharing") &
+    typeof import("./votes");
   let isConversationServiceError: typeof import("./errors").isConversationServiceError;
 
   const actor = { workspaceId, userId };
@@ -32,6 +34,7 @@ d("conversations service — real DB integration", () => {
     service = {
       ...(await import("./service")),
       ...(await import("./sharing")),
+      ...(await import("./votes")),
     };
     ({ isConversationServiceError } = await import("./errors"));
 
@@ -79,6 +82,37 @@ d("conversations service — real DB integration", () => {
 
     const fetched = await service.getConversation(actor, conv.id);
     expect(fetched.id).toBe(conv.id);
+  });
+
+  it("keeps why a reply ended early, and forgets it when the reply is stored again whole", async () => {
+    const conv = await service.createConversation(actor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+    });
+    const id = `m-stop-${conv.id}`;
+    const stored = async () => {
+      const [row] = await service.getMessages(actor, conv.id);
+      return { stopReason: row?.stopReason, stopCode: row?.stopCode };
+    };
+
+    await service.upsertMessages(conv.id, [
+      {
+        id,
+        role: "assistant",
+        parts: [{ type: "text", text: "Half an ans" }],
+        stopReason: "hold_refused",
+        stopCode: "insufficient_credits",
+      },
+    ]);
+    expect(await stored()).toEqual({
+      stopReason: "hold_refused",
+      stopCode: "insufficient_credits",
+    });
+
+    await service.upsertMessages(conv.id, [
+      { id, role: "assistant", parts: [{ type: "text", text: "An answer." }] },
+    ]);
+    expect(await stored()).toEqual({ stopReason: null, stopCode: null });
   });
 
   it("getConversation throws not_found for another user's conversation", async () => {
@@ -167,6 +201,37 @@ d("conversations service — real DB integration", () => {
     );
   });
 
+  it("reads the latest messages of a long shared conversation, oldest first, from a link already resolved", async () => {
+    const conv = await service.createConversation(actor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+    });
+    await service.upsertMessages(
+      conv.id,
+      Array.from({ length: 6 }, (_, index) => ({
+        id: `m-share-${suffix}-${index}`,
+        role: index % 2 === 0 ? "user" : "assistant",
+        parts: [{ type: "text", text: `message ${index}` }],
+      }))
+    );
+    const shared = await service.setConversationVisibility(
+      actor,
+      conv.id,
+      "public"
+    );
+    const ref = shared.shareToken!;
+    const conversation = await service.getPublicConversation(ref);
+
+    const latest = await service.getPublicMessages(ref, {
+      conversation,
+      limit: 4,
+    });
+    expect(latest.map((message) => message.id)).toEqual(
+      [2, 3, 4, 5].map((index) => `m-share-${suffix}-${index}`)
+    );
+    expect(await service.getPublicMessages(ref)).toHaveLength(6);
+  });
+
   it("follows the deployment's sharing mode: off refuses and hides, workspace opens to members only", async () => {
     const conv = await service.createConversation(actor, {
       agentId: "assistant",
@@ -219,6 +284,131 @@ d("conversations service — real DB integration", () => {
     } finally {
       service.setConversationSharing("public");
     }
+  });
+
+  it("follows a workspace's own sharing mode where the product resolves one", async () => {
+    const notFound = (err: unknown) =>
+      isConversationServiceError(err) && err.code === "not_found";
+    const conv = await service.createConversation(actor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+    });
+    const ref = service.shareRef(
+      await service.setConversationVisibility(actor, conv.id, "public")
+    );
+    const asked: string[] = [];
+    try {
+      // The deployment shares publicly; this workspace keeps to itself.
+      service.setConversationSharingResolver((id) => {
+        asked.push(id);
+        return id === workspaceId ? "workspace" : "public";
+      });
+      expect(await service.conversationSharingFor(workspaceId)).toBe(
+        "workspace"
+      );
+      expect(await service.conversationSharingFor("another")).toBe("public");
+      await expect(service.getPublicConversation(ref)).rejects.toSatisfy(
+        notFound
+      );
+      expect(
+        (
+          await service.getPublicConversation(ref, {
+            readerUserId: otherUserId,
+          })
+        ).id
+      ).toBe(conv.id);
+      expect(asked).toContain(workspaceId);
+
+      // Off for this workspace: no link answers and nothing new is shared.
+      service.setConversationSharingResolver(async () => "off" as const);
+      await expect(
+        service.getPublicConversation(ref, { readerUserId: userId })
+      ).rejects.toSatisfy(notFound);
+      const other = await service.createConversation(actor, {
+        agentId: "assistant",
+        modelId: "google/gemini-2.5-flash",
+      });
+      await expect(
+        service.setConversationVisibility(actor, other.id, "public")
+      ).rejects.toSatisfy(
+        (err: unknown) =>
+          isConversationServiceError(err) && err.code === "sharing_off"
+      );
+
+      // A resolver that fails closes the link, it does not open it.
+      service.setConversationSharingResolver(() => {
+        throw new Error("settings unavailable");
+      });
+      expect(await service.conversationSharingFor(workspaceId)).toBe("off");
+      await expect(
+        service.getPublicConversation(ref, { readerUserId: userId })
+      ).rejects.toSatisfy(notFound);
+    } finally {
+      service.setConversationSharingResolver(null);
+      await service.setConversationVisibility(actor, conv.id, "private");
+    }
+    // Without a resolver the deployment's mode is the answer again.
+    expect(await service.conversationSharingFor(workspaceId)).toBe("public");
+  });
+
+  it("lists a workspace's shared conversations with who shared them, and unshares one of its own only", async () => {
+    const mine = await service.createConversation(actor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+      title: "Shared by me",
+    });
+    const theirs = await service.createConversation(otherActor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+      title: "Shared by a colleague",
+    });
+    await service.createConversation(actor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+      title: "Kept private",
+    });
+    await service.setConversationVisibility(actor, mine.id, "public");
+    const ref = service.shareRef(
+      await service.setConversationVisibility(otherActor, theirs.id, "public")
+    );
+
+    // Among the titles this test made: earlier ones left their own shared.
+    const titles = ["Shared by me", "Shared by a colleague", "Kept private"];
+    const listed = (await service.listSharedConversations(workspaceId)).filter(
+      (row) => titles.includes(row.title ?? "")
+    );
+    expect(listed.map((row) => row.title).sort()).toEqual([
+      "Shared by a colleague",
+      "Shared by me",
+    ]);
+    expect(listed.find((row) => row.id === theirs.id)).toMatchObject({
+      sharedBy: { id: otherUserId, name: "Conv IT" },
+    });
+    // The link itself is not in the list: whoever reads it manages, not opens.
+    expect(JSON.stringify(listed)).not.toContain(ref);
+    expect(await service.listSharedConversations("another-workspace")).toEqual(
+      []
+    );
+
+    // Another workspace's id unshares nothing.
+    expect(
+      await service.unshareConversation("another-workspace", theirs.id)
+    ).toBe(false);
+    expect((await service.getPublicConversation(ref)).id).toBe(theirs.id);
+
+    expect(await service.unshareConversation(workspaceId, theirs.id)).toBe(
+      true
+    );
+    await expect(service.getPublicConversation(ref)).rejects.toSatisfy(
+      (err: unknown) =>
+        isConversationServiceError(err) && err.code === "not_found"
+    );
+    const left = (await service.listSharedConversations(workspaceId)).map(
+      (row) => row.id
+    );
+    expect(left).toContain(mine.id);
+    expect(left).not.toContain(theirs.id);
+    await service.setConversationVisibility(actor, mine.id, "private");
   });
 
   it("a share link stops answering once its author leaves the workspace or deletes their account", async () => {
@@ -308,6 +498,20 @@ d("conversations service — real DB integration", () => {
       "  New Title  "
     );
     expect(renamed.title).toBe("New Title");
+  });
+
+  it("renameConversation refuses a title that is not text as invalid input", async () => {
+    const conv = await service.createConversation(actor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+    });
+    // A server action hands on whatever the client sent.
+    for (const title of [undefined, null, 42, { title: "x" }]) {
+      const err = await service
+        .renameConversation(actor, conv.id, title as unknown as string)
+        .catch((e: unknown) => e);
+      expect(isConversationServiceError(err) && err.code).toBe("invalid_input");
+    }
   });
 
   it("renameConversation throws not_found for a conversation outside the actor's scope", async () => {
@@ -442,6 +646,97 @@ d("conversations service — real DB integration", () => {
     expect(remaining.map((m) => m.id)).toEqual([`msg-${suffix}-a`]);
   });
 
+  it("a reply keeps the run and the model that wrote it, and a vote on it says so", async () => {
+    const conv = await service.createConversation(actor, {
+      agentId: "support",
+      modelId: "google/gemini-2.5-flash",
+    });
+    const replyId = `msg-${suffix}-origin`;
+    await service.upsertMessages(conv.id, [
+      {
+        id: replyId,
+        role: "assistant",
+        parts: [{ type: "text", text: "draft" }],
+        executionId: "exec-origin-1",
+        modelId: "google/gemini-2.5-pro",
+      },
+    ]);
+    // Stored again without them, as a tool-approval continuation does:
+    // what wrote the reply is not forgotten.
+    await service.upsertMessages(conv.id, [
+      {
+        id: replyId,
+        role: "assistant",
+        parts: [{ type: "text", text: "final" }],
+      },
+    ]);
+
+    const voted = await service.voteMessage(actor, {
+      chatId: conv.id,
+      messageId: replyId,
+      type: "down",
+      reason: `  ${"x".repeat(1_200)}  `,
+    });
+    expect(voted).toEqual({
+      agentId: "support",
+      modelId: "google/gemini-2.5-pro",
+      executionId: "exec-origin-1",
+    });
+    const [vote] = await service.getVotes(actor, conv.id);
+    expect(vote?.isUpvoted).toBe(false);
+    expect(vote?.reason).toHaveLength(1_000);
+
+    // A vote changed without a reason drops the one it had.
+    await service.voteMessage(actor, {
+      chatId: conv.id,
+      messageId: replyId,
+      type: "up",
+    });
+    expect((await service.getVotes(actor, conv.id))[0]?.reason).toBeNull();
+
+    const cleared = await service.clearVote(actor, {
+      chatId: conv.id,
+      messageId: replyId,
+    });
+    expect(cleared).toEqual({
+      agentId: "support",
+      modelId: "google/gemini-2.5-pro",
+      executionId: "exec-origin-1",
+    });
+    expect(await service.getVotes(actor, conv.id)).toHaveLength(0);
+  });
+
+  it("a message stored before runs were kept answers with the conversation's model and no run", async () => {
+    const conv = await service.createConversation(actor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+    });
+    const replyId = `msg-${suffix}-legacy`;
+    await service.upsertMessages(conv.id, [
+      { id: replyId, role: "assistant", parts: [{ type: "text", text: "a" }] },
+    ]);
+
+    expect(
+      await service.voteMessage(actor, {
+        chatId: conv.id,
+        messageId: replyId,
+        type: "up",
+      })
+    ).toEqual({
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+      executionId: null,
+    });
+    // Clearing a vote on a message that is not there is still no error.
+    expect(
+      await service.clearVote(actor, { chatId: conv.id, messageId: "absent" })
+    ).toEqual({
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+      executionId: null,
+    });
+  });
+
   it("deleteTrailingMessages drops the message itself when inclusive, and only in its conversation", async () => {
     const conv = await service.createConversation(actor, {
       agentId: "assistant",
@@ -515,6 +810,52 @@ d("conversations service — real DB integration", () => {
 
     const stillThere = await service.getConversation(otherActor, untouched.id);
     expect(stillThere.id).toBe(untouched.id);
+  });
+
+  it("a conversation someone continues moves to the top of their list", async () => {
+    const older = await service.createConversation(actor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const newer = await service.createConversation(actor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+    });
+
+    const before = await service.listConversations(actor, { limit: 100 });
+    expect(before[0]!.id).toBe(newer.id);
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await service.upsertMessages(older.id, [
+      {
+        id: `m-continue-${suffix}`,
+        role: "user",
+        parts: [{ type: "text", text: "back to this one" }],
+      },
+    ]);
+
+    const after = await service.listConversations(actor, { limit: 100 });
+    expect(after[0]!.id).toBe(older.id);
+    expect(after[1]!.id).toBe(newer.id);
+
+    const history = await service.getConversationHistory(actor, { limit: 1 });
+    expect(history.chats[0]!.id).toBe(older.id);
+    expect(after[0]!.updatedAt.getTime()).toBeGreaterThan(
+      older.updatedAt.getTime()
+    );
+  });
+
+  it("storing a message again does not reorder the list a second time for nothing", async () => {
+    const conversation = await service.createConversation(actor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+    });
+    await service.upsertMessages(conversation.id, []);
+    const [row] = (
+      await service.listConversations(actor, { limit: 100 })
+    ).filter((c) => c.id === conversation.id);
+    expect(row!.updatedAt.getTime()).toBe(conversation.updatedAt.getTime());
   });
 
   it("getConversationHistory paginates with a cursor scoped to the actor", async () => {

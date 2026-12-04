@@ -64,6 +64,8 @@ const recorded = vi.hoisted(() => ({
   seen: [] as Array<{ sink: string; args: unknown }>,
   handoff: [] as unknown[],
   rows: new Map<string, Record<string, unknown>>(),
+  /** The ids each read of the stored history asked for. */
+  reads: [] as string[][],
   messages: [] as Array<{
     id: string;
     conversationId: string;
@@ -81,6 +83,7 @@ vi.mock("@intelligo-dev/auth", () => ({
 }));
 vi.mock("@intelligo-dev/billing", () => ({
   getWorkspaceBilling: async () => ({ plan: { slug: "free" } }),
+  getWorkspacePlanSlug: async () => "free",
   checkRateLimit: async () => ({
     allowed: true,
     limit: 10,
@@ -89,7 +92,8 @@ vi.mock("@intelligo-dev/billing", () => ({
   }),
   hasFeature: async () => true,
 }));
-vi.mock("@intelligo-dev/core/logger", () => ({
+vi.mock("@intelligo-dev/core/logger", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@intelligo-dev/core/logger")>()),
   createLogger: () => ({
     debug: () => undefined,
     info: () => undefined,
@@ -125,10 +129,12 @@ vi.mock("@intelligo-dev/core/conversations", () => {
       recorded.messages.find(
         (m) => m.conversationId === id && m.id === messageId
       ) ?? null,
-    getMessagesByIds: async (_actor: unknown, id: string, ids: string[]) =>
-      recorded.messages.filter(
+    getMessagesByIds: async (_actor: unknown, id: string, ids: string[]) => {
+      recorded.reads.push([...ids]);
+      return recorded.messages.filter(
         (m) => m.conversationId === id && ids.includes(m.id)
-      ),
+      );
+    },
     createConversation: async (
       actor: { workspaceId: string; userId: string },
       params: Record<string, unknown>
@@ -535,6 +541,7 @@ beforeEach(() => {
   recorded.seen = [];
   recorded.handoff = [];
   recorded.rows.clear();
+  recorded.reads = [];
   recorded.messages = [];
   models = [];
 });
@@ -656,6 +663,66 @@ describe("client fields reach server state only through the whitelist", () => {
     expect(leaks()).toEqual([]);
     expect(reached("model.prompt", "messages[LAST].parts[0].text")).toBe(true);
     expect(strayIds(body as never, before)).toEqual([]);
+  });
+
+  describe("S2c: a long conversation is read back as far as the model will be shown", () => {
+    /** Sixty stored messages, and the body a client holding them sends. */
+    function longConversation() {
+      existingConversation();
+      const sent: Array<Record<string, unknown>> = [];
+      for (let turn = 0; turn < 30; turn++) {
+        seed(`u${turn}`, "user", [text(`question ${turn}`)]);
+        seed(`a${turn}`, "assistant", [text(`answer ${turn}`)]);
+        sent.push(
+          { id: `u${turn}`, role: "user", parts: [text(`question ${turn}`)] },
+          { id: `a${turn}`, role: "assistant", parts: [text(`answer ${turn}`)] }
+        );
+      }
+      sent.push({ id: "next", role: "user", parts: [text("and now?")] });
+      return { id: CONVERSATION_ID, messages: sent };
+    }
+    const earlierIds = (body: { messages: Array<Record<string, unknown>> }) =>
+      body.messages.slice(0, -1).map((m) => m.id as string);
+
+    it("reads the most recent forty by default, not all sixty", async () => {
+      const body = longConversation();
+
+      expect(await send(body)).toBe(200);
+
+      // The window keeps forty messages at most: the other twenty would
+      // be read, parsed and thrown away on every turn of a long thread.
+      expect(recorded.reads).toEqual([earlierIds(body).slice(-40)]);
+    });
+
+    it("reads as many as the window it was configured with keeps", async () => {
+      const body = longConversation();
+
+      expect(await send(body, { windowing: { maxMessages: 6 } })).toBe(200);
+
+      expect(recorded.reads).toEqual([earlierIds(body).slice(-6)]);
+    });
+
+    it("reads all of it when the window is off", async () => {
+      const body = longConversation();
+
+      expect(await send(body, { windowing: false })).toBe(200);
+
+      expect(recorded.reads).toEqual([earlierIds(body)]);
+    });
+
+    it("reads all of it when the application prepares the messages itself", async () => {
+      const body = longConversation();
+
+      expect(
+        await send(body, {
+          prepareMessages: async (_turn, messages) => ({
+            messages: messages.slice(-2),
+          }),
+        })
+      ).toBe(200);
+
+      expect(recorded.reads).toEqual([earlierIds(body)]);
+    });
   });
 
   it("S2b: a new conversation holds nothing before the message being sent", async () => {

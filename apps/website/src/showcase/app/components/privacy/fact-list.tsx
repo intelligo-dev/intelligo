@@ -20,6 +20,16 @@ import { useTranslations } from "use-intl";
 import { ChevronDown, ChevronRight, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@showcase/components/ui/alert-dialog";
 import { Button } from "@showcase/components/ui/button";
 import { deleteFact } from "@showcase/actions/privacy";
 import type { UserFact } from "@intelligo-dev/core/db/schema";
@@ -57,6 +67,10 @@ export function FactList({ initialFacts }: { initialFacts: UserFact[] }) {
     () => new Set(groupByCategory(initialFacts).keys())
   );
   const [pending, startTransition] = useTransition();
+  // The fact a deletion is being asked about, and whether the question
+  // is on screen.
+  const [confirming, setConfirming] = useState<UserFact | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const grouped = groupByCategory(facts);
 
@@ -139,7 +153,10 @@ export function FactList({ initialFacts }: { initialFacts: UserFact[] }) {
                       size="sm"
                       variant="ghost"
                       disabled={pending}
-                      onClick={() => handleDelete(fact.id)}
+                      onClick={() => {
+                        setConfirming(fact);
+                        setConfirmOpen(true);
+                      }}
                       className="size-7 shrink-0 p-0"
                       aria-label={t("factList.deleteAria")}
                     >
@@ -152,6 +169,40 @@ export function FactList({ initialFacts }: { initialFacts: UserFact[] }) {
           </div>
         );
       })}
+
+      {/* A deletion cannot be undone, and its button is a small icon. */}
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("factList.deleteDialog.title")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("factList.deleteDialog.description")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {/* The fact outlives `confirmOpen`, so it stays while the dialog exits. */}
+          {confirming ? (
+            <p className="rounded-md border bg-muted/50 px-3 py-2 text-sm">
+              {readableValue(confirming.value)}
+            </p>
+          ) : null}
+          <AlertDialogFooter>
+            <AlertDialogCancel>
+              {t("factList.deleteDialog.cancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                setConfirmOpen(false);
+                if (confirming) handleDelete(confirming.id);
+              }}
+            >
+              {t("factList.deleteDialog.confirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

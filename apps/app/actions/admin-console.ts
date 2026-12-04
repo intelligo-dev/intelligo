@@ -12,7 +12,11 @@
  * carry internals; the error itself goes to the server log.
  */
 
-import { requireAdminOrRefuse, startImpersonation } from "@intelligo-dev/admin";
+import {
+  requireAdminOrRefuse,
+  retryFailedJob,
+  startImpersonation,
+} from "@intelligo-dev/admin";
 import {
   creditWorkspace,
   getBillingSettings,
@@ -198,6 +202,24 @@ export async function impersonateAction(
   // Outside the try: redirect() signals by throwing.
   redirect({ href: adminConfig.backHref, locale: await getLocale() });
   return null;
+}
+
+const retryInput = z.object({ jobId: z.string().min(1) });
+
+export async function retryJobAction(
+  _prev: ActionResult,
+  formData: FormData
+): Promise<ActionResult> {
+  composeIntelligo();
+  try {
+    const { jobId } = retryInput.parse(Object.fromEntries(formData));
+    await requireAdminOrRefuse("admin.job.retried", { kind: "job", id: jobId });
+    return (await retryFailedJob(jobId))
+      ? done("jobRetried")
+      : { ok: false, message: `${KEY}.jobNotRetried` };
+  } catch (error) {
+    return failure(error, "retryJob");
+  }
 }
 
 const settingsInput = z.object({

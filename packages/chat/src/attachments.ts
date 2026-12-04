@@ -23,7 +23,7 @@
 import { requireWorkspace } from "@intelligo-dev/auth";
 import {
   checkRateLimit,
-  getWorkspaceBilling,
+  getWorkspacePlanSlug,
   hasFeature,
 } from "@intelligo-dev/billing";
 import {
@@ -34,6 +34,7 @@ import {
   unclaimedAttachmentBytes,
 } from "@intelligo-dev/core/attachments";
 import { createLogger } from "@intelligo-dev/core/logger";
+import { checkRequestOrigin } from "@intelligo-dev/core/request-context";
 import {
   attachmentStorageKey,
   getStorageAdapter,
@@ -74,10 +75,9 @@ const DEFAULT_UNCLAIMED_FILES = 10;
 async function defaultUploadRateLimit(
   actor: ChatActor
 ): Promise<RateLimitDecision> {
-  const billing = await getWorkspaceBilling(actor.workspaceId);
   return checkRateLimit(
     actor.workspaceId,
-    billing.plan?.slug ?? "free",
+    await getWorkspacePlanSlug(actor.workspaceId),
     UPLOAD_RATE_LIMIT_ENDPOINT
   );
 }
@@ -111,10 +111,6 @@ function safeFilename(name: string): string {
   return base.replace(/[\x00-\x1f]/g, "").slice(0, 255) || "file";
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /**
  * `POST multipart/form-data` with one `file` field → an attachment row
  * and the URL the composer puts in the file part. Refuses anything
@@ -141,12 +137,34 @@ export function createChatUploadHandler(
     return config.messages ? config.messages(request) : DEFAULT_CHAT_MESSAGES;
   }
 
+  /**
+   * As the chat route does: the session cookie reaches this route from
+   * any origin of the same site, so the origin is checked first.
+   */
+  function isForeignOrigin(request: Request): boolean {
+    const origin = checkRequestOrigin(request, {
+      appOrigin: process.env.NEXT_PUBLIC_APP_URL,
+      allowed: config.cors?.origins ?? [],
+    });
+    if (origin.allowed) return false;
+    log.warn("Refused an upload from another origin", {
+      origin: origin.origin,
+    });
+    return true;
+  }
+
   async function POST(request: Request): Promise<Response> {
     await config.onRequest?.();
     const t = await messagesFor(request);
 
     if (!policy || policy.mode !== "stored") {
       return refuse("BAD_REQUEST", t("attachmentRejected"));
+    }
+
+    if (isForeignOrigin(request)) {
+      return refuse("UNAUTHORIZED", t("unauthorized"), {
+        reasonCode: "origin_not_allowed",
+      });
     }
 
     let actor: ChatActor;
@@ -248,7 +266,7 @@ export function createChatUploadHandler(
         contentLength: file.size,
       });
     } catch (error) {
-      log.error("Attachment upload failed", { error: errorMessage(error) });
+      log.error("Attachment upload failed", { error });
       return refuse("INTERNAL", t("internalError"));
     }
     try {
@@ -260,12 +278,12 @@ export function createChatUploadHandler(
         sizeBytes: file.size,
       });
     } catch (error) {
-      log.error("Attachment upload failed", { error: errorMessage(error) });
+      log.error("Attachment upload failed", { error });
       // No row means the sweep never learns of the object; delete it now.
       await storage.delete(key).catch((deleteError: unknown) =>
         log.error("Stored object left without its row", {
           storageKey: key,
-          error: errorMessage(deleteError),
+          error: deleteError,
         })
       );
       return refuse("INTERNAL", t("internalError"));
@@ -285,7 +303,7 @@ export function createChatUploadHandler(
       } catch (error) {
         log.warn("Attachment text extraction failed", {
           attachmentId: id,
-          error: errorMessage(error),
+          error,
         });
       }
     }
@@ -354,7 +372,7 @@ export function createChatAttachmentHandler(
       }
       log.error("Attachment read failed", {
         attachmentId: id,
-        error: errorMessage(error),
+        error,
       });
       return refuse("INTERNAL", t("internalError"));
     }

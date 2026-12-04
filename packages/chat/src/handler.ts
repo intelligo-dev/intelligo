@@ -39,7 +39,7 @@ import type {
 import { requireWorkspace } from "@intelligo-dev/auth";
 import {
   checkRateLimit,
-  getWorkspaceBilling,
+  getWorkspacePlanSlug,
   hasFeature,
 } from "@intelligo-dev/billing";
 import {
@@ -60,7 +60,16 @@ import {
   upsertMessages,
 } from "@intelligo-dev/core/conversations";
 import type { Conversation } from "@intelligo-dev/core/conversations";
-import { createLogger } from "@intelligo-dev/core/logger";
+import {
+  createLogger,
+  currentLogContext,
+  requestIdFrom,
+  withLogContext,
+} from "@intelligo-dev/core/logger";
+import {
+  checkRequestOrigin,
+  runInBackground,
+} from "@intelligo-dev/core/request-context";
 import { getStorageAdapter } from "@intelligo-dev/core/storage";
 import {
   UnknownModelError,
@@ -75,6 +84,7 @@ import {
   fileAccepted,
   parseChatBody,
 } from "./body";
+import { answeringModel, dearestModel } from "./answering-model";
 import { numberCheckStream, onRecord, sourcesOf } from "./number-check";
 import { createNumberReader } from "./numbers";
 import { readJsonUpTo } from "./read-body";
@@ -89,8 +99,13 @@ import type {
   RateLimitDecision,
   ResolvedAgent,
 } from "./config";
-import { CHAT_ERROR_STATUS, DEFAULT_CHAT_MESSAGES, refuse } from "./errors";
-import type { ChatMessages } from "./errors";
+import {
+  CHAT_ERROR_STATUS,
+  DEFAULT_CHAT_MESSAGES,
+  isChatTurnRefusal,
+  refuse,
+} from "./errors";
+import type { ChatMessages, ChatTurnRefusal } from "./errors";
 import { pickGenerationOptions } from "./generation";
 import { hasElidedFile } from "./elide";
 import { trustedContinuation } from "./continuation";
@@ -114,6 +129,38 @@ const log = createLogger("Chat");
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Work that finishes after the response has: settling a turn whose
+ * stream failed or whose reader left. The SDK awaits none of it, and a
+ * serverless platform may freeze the function once the response ends,
+ * leaving a hold active until it expires. The deployment's background
+ * runner keeps the function alive for it; with none bound it runs as
+ * the ordinary promise it always was.
+ */
+function afterResponse(task: Promise<unknown>): void {
+  runInBackground(task);
+}
+
+/** Pauses before the second and third try of the transcript's last write. */
+const PERSIST_RETRY_MS = [50, 250] as const;
+
+/**
+ * The write that makes a finished reply part of the conversation. The
+ * turn is already charged when it runs, so a database that is away for
+ * a moment gets two more tries before the transcript is reported lost.
+ */
+async function persistWithRetry(write: () => Promise<unknown>): Promise<void> {
+  for (const pause of PERSIST_RETRY_MS) {
+    try {
+      await write();
+      return;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, pause));
+    }
+  }
+  await write();
 }
 
 const DEFAULT_FEATURE_KEY = "chat";
@@ -154,8 +201,12 @@ async function defaultAuthenticate(): Promise<ChatActor> {
 }
 
 async function defaultRateLimit(actor: ChatActor): Promise<RateLimitDecision> {
-  const billing = await getWorkspaceBilling(actor.workspaceId);
-  return checkRateLimit(actor.workspaceId, billing.plan?.slug ?? "free");
+  // The plan's name is all a rate limit needs: one row, not the
+  // workspace's whole billing state.
+  return checkRateLimit(
+    actor.workspaceId,
+    await getWorkspacePlanSlug(actor.workspaceId)
+  );
 }
 
 function rateLimitHeaders(decision: RateLimitDecision): Record<string, string> {
@@ -369,22 +420,74 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     };
   }
 
+  /**
+   * A write from an origin that is neither the app's nor one the
+   * deployment listed: refused before the session is read, as a
+   * request with no session is. The session cookie reaches this route
+   * from any origin of the same site, so the cookie alone does not say
+   * the reader sent it.
+   */
+  function foreignOrigin(
+    request: Request
+  ): ((t: Awaited<ReturnType<typeof messagesFor>>) => Response) | null {
+    const check = checkRequestOrigin(request, {
+      appOrigin: process.env.NEXT_PUBLIC_APP_URL,
+      allowed: [...allowedOrigins],
+    });
+    if (check.allowed) return null;
+    log.warn("Refused a request from another origin", {
+      origin: check.origin,
+      method: request.method,
+    });
+    return (t) =>
+      refusal(
+        "UNAUTHORIZED",
+        t("unauthorized"),
+        { actor: null, conversationId: null },
+        { reasonCode: "origin_not_allowed" }
+      );
+  }
+
   function refusal(
     code: ChatErrorCode,
     error: string,
     where: { actor: ChatActor | null; conversationId: string | null },
     extra: { reasonCode?: string; retryAfterSeconds?: number } = {},
-    headers: Record<string, string> = {}
+    headers: Record<string, string> = {},
+    status: number = CHAT_ERROR_STATUS[code]
   ): Response {
     void emit(() =>
       events.refuse?.({
         ...where,
         code,
-        status: CHAT_ERROR_STATUS[code],
+        status,
         ...(extra.reasonCode ? { reasonCode: extra.reasonCode } : {}),
       })
     );
-    return refuse(code, error, extra, headers);
+    const requestId = currentLogContext()?.requestId;
+    return refuse(
+      code,
+      error,
+      requestId ? { ...extra, requestId } : extra,
+      headers,
+      status
+    );
+  }
+
+  /** The product's own refusal, in its words and under its code. */
+  function ownRefusal(
+    error: ChatTurnRefusal,
+    where: { actor: ChatActor | null; conversationId: string | null },
+    headers: Record<string, string>
+  ): Response {
+    return refusal(
+      "REFUSED",
+      error.message,
+      where,
+      { reasonCode: error.reasonCode },
+      headers,
+      error.status
+    );
   }
 
   async function resolveAgent(turn: ChatTurnContext): Promise<ResolvedAgent> {
@@ -443,12 +546,24 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
   async function prepare(
     turn: ChatTurn,
     incoming: UIMessage[]
-  ): Promise<PreparedTurn> {
+  ): Promise<PreparedTurn & { leftOut?: boolean }> {
     if (config.prepareMessages) return config.prepareMessages(turn, incoming);
+    const windowing = defaultWindow();
+    if (!windowing) return { messages: incoming };
+    const { windowed, pruned } = applyConversationWindow(incoming, windowing);
+    return { messages: windowed, leftOut: pruned.length > 0 };
+  }
+
+  /**
+   * The window the transport applies by itself, or null when what the
+   * model is shown is the product's decision (`prepareMessages`,
+   * `windowing: false`).
+   */
+  function defaultWindow() {
+    if (config.prepareMessages) return null;
     const windowing =
       config.windowing === undefined ? DEFAULT_WINDOW : config.windowing;
-    if (windowing === false) return { messages: incoming };
-    return { messages: applyConversationWindow(incoming, windowing).windowed };
+    return windowing === false ? null : windowing;
   }
 
   /**
@@ -565,8 +680,19 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     actor: ChatActor,
     body: { id: string; messages: UIMessage[] }
   ): Promise<UIMessage[]> {
-    const earlier = body.messages.slice(0, -1);
     const last = body.messages[body.messages.length - 1]!;
+    // No further back than the window will keep: on a long thread the
+    // rest would be read and parsed on every turn to be dropped by
+    // `prepare`. An application that prepares the messages itself, or
+    // turned the window off, is handed all of it. (A client cannot send
+    // a system message, which the window would keep however old.)
+    const windowing =
+      config.windowing === undefined ? DEFAULT_WINDOW : config.windowing;
+    const sent = body.messages.slice(0, -1);
+    const earlier =
+      config.prepareMessages || windowing === false
+        ? sent
+        : sent.slice(-Math.max(1, windowing.maxMessages));
     const rows = await getMessagesByIds(
       actor,
       body.id,
@@ -587,6 +713,9 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     const t = await messagesFor(request);
     const cors = corsHeaders(request);
     const nowhere = { actor: null, conversationId: null };
+
+    const foreign = foreignOrigin(request);
+    if (foreign) return foreign(t);
 
     // Who is asking, before the body is read: an anonymous request
     // costs no more than its headers.
@@ -649,7 +778,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
       }
       log.error("Failed to load conversation", {
         conversationId: body.id,
-        error: errorMessage(loaded.error),
+        error: loaded.error,
       });
       return refusal("INTERNAL", t("internalError"), where, {}, cors);
     }
@@ -671,7 +800,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
       } catch (error) {
         log.error("Failed to restore elided files", {
           conversationId: body.id,
-          error: errorMessage(error),
+          error,
         });
         return refusal("INTERNAL", t("internalError"), where, {}, cors);
       }
@@ -680,9 +809,15 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     // The writer exists only while the stream is open; a tool that
     // writes outside that window is dropped rather than crashed.
     let writerSlot: UIMessageStreamWriter<ChatUIMessage> | null = null;
+    /** The default window kept earlier messages from the model this turn. */
+    let leftOut = false;
     let inFlight: ReturnType<typeof inFlightTracker> | null = null;
     // Tokens tools spent on their own model calls, settled with the run's.
     let nestedUsage: TokenUsage | null = null;
+    // The model calls this turn has finished, and when the one in
+    // flight began: what `onTurn.step` and `complete` report.
+    let stepsTaken = 0;
+    let stepStartedAt: number | null = null;
     // Tokens spent on a named model, by model and capability. Which of
     // them are the turn's own model is known only once the agent is
     // resolved, so the split happens at settlement.
@@ -730,9 +865,10 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     try {
       agent = await resolveAgent(context);
     } catch (error) {
+      if (isChatTurnRefusal(error)) return ownRefusal(error, where, cors);
       log.error("resolveAgent failed", {
         conversationId: body.id,
-        error: errorMessage(error),
+        error,
       });
       await emit(() =>
         events.fail?.({ turn: context, error, phase: "unhandled" })
@@ -828,11 +964,16 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         body.messages = body.messages.slice(-1);
       } else {
         try {
+          // Earlier than the window reaches are not read at all.
+          const reach = defaultWindow()?.maxMessages;
+          if (reach !== undefined && body.messages.length - 1 > reach) {
+            leftOut = true;
+          }
           body.messages = await asStoredHistory(actor, body);
         } catch (error) {
           log.error("Failed to read the stored history", {
             conversationId: body.id,
-            error: errorMessage(error),
+            error,
           });
           return refusal("INTERNAL", t("internalError"), where, {}, cors);
         }
@@ -855,18 +996,6 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     // each once, before the tool they gate runs.
     for (const answer of answers) {
       await emit(() => events.approval?.({ turn: context, ...answer }));
-    }
-
-    let prepared: PreparedTurn;
-    try {
-      prepared = await prepare(turn, body.messages);
-    } catch (error) {
-      log.error("prepareMessages failed", {
-        conversationId: body.id,
-        error: errorMessage(error),
-      });
-      await emit(() => events.fail?.({ turn, error, phase: "unhandled" }));
-      return refusal("INTERNAL", t("internalError"), where, {}, cors);
     }
 
     const metadata = {
@@ -920,12 +1049,32 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
           log.error("Usage spent before a refused turn was not settled", {
             conversationId: body.id,
             modelId: entry.model,
-            error: errorMessage(error),
+            error,
           });
           await emit(() => events.fail?.({ turn, error, phase: "settlement" }));
         }
       }
     };
+
+    let prepared: PreparedTurn;
+    try {
+      const { leftOut: pruned, ...rest } = await prepare(turn, body.messages);
+      prepared = rest;
+      if (pruned) leftOut = true;
+    } catch (error) {
+      if (isChatTurnRefusal(error)) {
+        // What it spent deciding (a classifier, a retrieval) is used
+        // whether or not the turn runs.
+        await settleSpentBeforeAdmission();
+        return ownRefusal(error, where, limitHeaders);
+      }
+      log.error("prepareMessages failed", {
+        conversationId: body.id,
+        error,
+      });
+      await emit(() => events.fail?.({ turn, error, phase: "unhandled" }));
+      return refusal("INTERNAL", t("internalError"), where, {}, cors);
+    }
 
     const looped = Boolean(agent.tools && Object.keys(agent.tools).length > 0);
     const promptTokens =
@@ -948,19 +1097,21 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     // this prompt and, with tools, every step the loop may take. A
     // `streamText` loop is held a step at a time: admission takes the
     // first, and each next step is held before it runs (`holdNextStep`).
-    // A bound runtime runs its own loop, so its whole run is held here.
+    // A bound runtime runs its own loop, so its whole run is held here,
+    // at the dearest of the models it may answer with.
+    const workload = {
+      inputTokens: promptTokens,
+      steps: looped ? maxSteps : 1,
+      ...(stepOutputTokens !== undefined
+        ? { outputTokens: stepOutputTokens }
+        : {}),
+    };
     const run = await config.executions.begin({
       workspaceId: actor.workspaceId,
       userId: actor.userId,
       capability,
-      model: modelId,
-      workload: {
-        inputTokens: promptTokens,
-        steps: looped ? maxSteps : 1,
-        ...(stepOutputTokens !== undefined
-          ? { outputTokens: stepOutputTokens }
-          : {}),
-      },
+      model: dearestModel(modelId, agent.fallbackModelIds, workload),
+      workload,
       ...(looped && !config.streamTurn ? { stepwise: true } : {}),
       metadata,
     });
@@ -988,6 +1139,20 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
           where,
           { reasonCode: run.code },
           limitHeaders
+        );
+      }
+      if (run.code === "workspace_busy") {
+        // Nothing was decided: the workspace's lock was not free within
+        // the deployment's timeout. The same turn may be sent again.
+        const seconds = run.retryAt
+          ? Math.max(1, Math.ceil((run.retryAt.getTime() - Date.now()) / 1000))
+          : 1;
+        return refusal(
+          "RATE_LIMITED",
+          t("workspaceBusy"),
+          where,
+          { reasonCode: run.code, retryAfterSeconds: seconds },
+          { ...limitHeaders, "Retry-After": String(seconds) }
         );
       }
       if (run.code === "spend_cap_reached") {
@@ -1030,6 +1195,13 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
       );
     }
 
+    // Admitted: the turn can name what it is billed as. On both objects,
+    // since a tool's closure holds the context `resolveAgent` was given.
+    for (const holder of [context, turn]) {
+      holder.executionId = run.id;
+      holder.requestId = run.requestId;
+    }
+
     // The row is created once the turn is admitted: a first turn refused
     // for quota or a rate limit leaves no empty conversation behind.
     if (!loaded.row) {
@@ -1052,7 +1224,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         }
         log.error("Failed to create conversation", {
           conversationId: body.id,
-          error: errorMessage(error),
+          error,
         });
         return refusal("INTERNAL", t("internalError"), where, {}, cors);
       }
@@ -1076,7 +1248,24 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         // attempt). The turn still makes sense.
         log.warn("Could not trim messages before the turn", {
           conversationId: body.id,
-          error: errorMessage(error),
+          error,
+        });
+      }
+    }
+
+    // The turn is admitted and will be charged for what it spends, so
+    // what the reader asked is stored now, not when the stream ends: a
+    // process that dies mid-reply leaves the question on record. The
+    // write is by id, so the one at the end of the stream repeats it
+    // harmlessly; one that fails here is tried again there.
+    const asked = body.messages[body.messages.length - 1]!;
+    if (config.persist === undefined && asked.role === "user") {
+      try {
+        await upsertMessages(body.id, [asked]);
+      } catch (error) {
+        log.warn("Could not store the message before the turn", {
+          conversationId: body.id,
+          error,
         });
       }
     }
@@ -1174,6 +1363,40 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
       | undefined;
 
     /**
+     * The model the turn settles as: the one a bound runtime named as
+     * having answered, when the agent declared it, and the turn's own
+     * otherwise. Decided once, at the first settlement or report.
+     */
+    let settledModelId: string | undefined;
+    const answeredModelId = (): string => {
+      if (settledModelId === undefined) {
+        const answered = answeringModel(
+          modelId,
+          turn.answeredBy ?? context.answeredBy,
+          agent.fallbackModelIds
+        );
+        if (answered.ignored !== undefined) {
+          log.warn(
+            "The runtime named a model the agent did not declare; the turn settles as its own",
+            {
+              conversationId: body.id,
+              executionId: run.id,
+              modelId,
+              named: String(answered.ignored),
+            }
+          );
+        }
+        settledModelId = answered.modelId;
+      }
+      return settledModelId;
+    };
+    /** The model a reply is stored and reported under. */
+    const reportedModelId = (): string => {
+      const answered = answeredModelId();
+      return answered !== modelId ? answered : (captured?.modelId ?? modelId);
+    };
+
+    /**
      * Take the usage tools named a model for: the turn's own model
      * folds into `nestedUsage`, every other model is returned for its
      * own execution. Drains the map, so a second call finds nothing and
@@ -1186,7 +1409,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         usage: TokenUsage;
       }> = [];
       for (const entry of namedUsage.values()) {
-        if (entry.model === modelId) {
+        if (entry.model === answeredModelId()) {
           nestedUsage = sumUsage(nestedUsage ?? {}, entry.usage);
           continue;
         }
@@ -1245,7 +1468,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
             conversationId: body.id,
             executionId: run.id,
             modelId: other.model,
-            error: errorMessage(error),
+            error,
           });
           await emit(() => events.fail?.({ turn, error, phase: "settlement" }));
         }
@@ -1267,9 +1490,10 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
       try {
         await run.complete({
           usage: normalized,
-          // The model admission priced. A runtime may report a
-          // provider-resolved id the registry has no price for.
-          model: modelId,
+          // A model admission priced: the turn's own, or the declared
+          // fallback the runtime named. A runtime may also report a
+          // provider-resolved id, which the registry has no price for.
+          model: answeredModelId(),
           metadata: { ...metadata, aborted: detail.aborted },
         });
       } catch (error) {
@@ -1277,7 +1501,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
           conversationId: body.id,
           executionId: run.id,
           requestId: run.requestId,
-          error: errorMessage(error),
+          error,
         });
         await emit(() => events.fail?.({ turn, error, phase: "settlement" }));
         await settleOtherModels(others, detail.aborted);
@@ -1288,13 +1512,14 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         events.complete?.({
           turn,
           executionId: run.id,
-          modelId: captured?.modelId ?? modelId,
+          modelId: reportedModelId(),
           usage: normalized,
           aborted: detail.aborted,
           finishReason: captured?.finishReason,
           rawFinishReason: captured?.rawFinishReason,
           providerMetadata: captured?.providerMetadata,
           warnings: captured?.warnings,
+          ...(stepsTaken > 0 ? { steps: stepsTaken } : {}),
           ...(holdRefusal
             ? { stopReason: "hold_refused" as const, holdRefusal }
             : {}),
@@ -1316,7 +1541,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
       } catch (error) {
         log.warn("Deferred title failed", {
           conversationId: body.id,
-          error: errorMessage(error),
+          error,
         });
         await emit(() => events.fail?.({ turn, error, phase: "title" }));
         return null;
@@ -1332,7 +1557,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     };
 
     const finishMetadata = (usage: TokenUsage): ChatMessageMetadata => ({
-      modelId: captured?.modelId ?? modelId,
+      modelId: reportedModelId(),
       usage: pickUsage(usage),
       finishedAt: new Date().toISOString(),
       ...(holdRefusal
@@ -1342,6 +1567,54 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
           }
         : {}),
     });
+
+    /**
+     * What the stored reply keeps of how it ended, when that was before
+     * the model finished it: a refused hold, with the port's code, or a
+     * reader who stopped it or went away. A reply that finished after
+     * the reader left is not one of these.
+     */
+    const stoppedEarly = (
+      aborted: boolean
+    ): { stopReason?: string; stopCode?: string } => {
+      if (holdRefusal) {
+        return {
+          stopReason: "hold_refused",
+          ...(holdRefusal.code ? { stopCode: holdRefusal.code } : {}),
+        };
+      }
+      return aborted ? { stopReason: "aborted" } : {};
+    };
+
+    /**
+     * A model call just finished: count what it spent, write that onto
+     * the running execution, and tell `onTurn.step`.
+     */
+    const finishStep = (
+      tracker: ReturnType<typeof inFlightTracker>,
+      step: {
+        usage: TokenUsage;
+        finishReason?: string;
+        toolCalls: ReadonlyArray<{ toolName: string }>;
+      }
+    ) => {
+      tracker.onStepFinish(step);
+      recordProgress(tracker);
+      const index = stepsTaken++;
+      const durationMs = Date.now() - (stepStartedAt ?? Date.now());
+      stepStartedAt = null;
+      void emit(() =>
+        events.step?.({
+          turn,
+          executionId: run.id,
+          index,
+          usage: pickUsage(step.usage),
+          finishReason: step.finishReason,
+          toolNames: step.toolCalls.map((call) => call.toolName),
+          durationMs,
+        })
+      );
+    };
 
     /**
      * Write what the finished steps spent onto the running execution,
@@ -1358,7 +1631,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         .catch((error: unknown) =>
           log.warn("Could not record the turn's progress", {
             executionId: run.id,
-            error: errorMessage(error),
+            error,
           })
         );
     };
@@ -1455,6 +1728,16 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
       originalMessages: prepared.messages as ChatUIMessage[],
       execute: async ({ writer }) => {
         writerSlot = writer;
+        // The reader's thread holds more than the model is shown: said
+        // once a turn, for the page to tell them. Transient: it is a
+        // fact about this turn, not part of the reply.
+        if (leftOut) {
+          writer.write({
+            type: "data-chat-compaction",
+            data: { status: "completed" },
+            transient: true,
+          });
+        }
         const modelMessages = await resolveStoredFiles(
           actor,
           prepared.messages
@@ -1512,12 +1795,12 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
           // run continues server-side to completion — billed in full
           // for a reply nobody receives — and `onAbort` never fires.
           abortSignal: request.signal,
-          onStepStart: tracker.onStepStart,
-          onChunk: tracker.onChunk,
-          onStepFinish: (step) => {
-            tracker.onStepFinish(step);
-            recordProgress(tracker);
+          onStepStart: () => {
+            tracker.onStepStart();
+            stepStartedAt = Date.now();
           },
+          onChunk: tracker.onChunk,
+          onStepFinish: (step) => finishStep(tracker, step),
           onFinish: async ({
             totalUsage,
             finishReason,
@@ -1556,12 +1839,15 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
             log.error("Model stream failed", {
               conversationId: body.id,
               executionId: run.id,
-              error: errorMessage(error),
+              error,
             });
             await reportStreamFailure(error);
           },
           onAbort: async ({ steps }) => {
-            await settle(tracker.aborted(steps), { aborted: true });
+            // The reader has gone, and the response with them.
+            const settling = settle(tracker.aborted(steps), { aborted: true });
+            afterResponse(settling);
+            await settling;
           },
         });
 
@@ -1593,7 +1879,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         }
       },
       generateId,
-      onFinish: async ({ responseMessage, isContinuation }) => {
+      onFinish: async ({ responseMessage, isContinuation, isAborted }) => {
         writerSlot = null;
         // The run settles itself where its usage becomes known (above).
         // A stream that closed with no usage and no disconnect never
@@ -1602,8 +1888,10 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         // `onAbort` or the runtime's usage settles it, and `reconcile()`
         // abandons it if neither does.
         if (!captured && !request.signal.aborted) {
-          void run.fail({ error: new Error("stream ended without usage") });
-          void settleOtherModels(takeOtherModelUsage(), false);
+          afterResponse(
+            run.fail({ error: new Error("stream ended without usage") })
+          );
+          afterResponse(settleOtherModels(takeOtherModelUsage(), false));
         }
 
         const userMessage = lastUserMessage(body.messages);
@@ -1619,10 +1907,25 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
               isContinuation,
             });
           } else {
-            await upsertMessages(body.id, [
-              ...(userMessage && !isContinuation ? [userMessage] : []),
-              responseMessage,
-            ]);
+            await persistWithRetry(() =>
+              upsertMessages(body.id, [
+                ...(userMessage && !isContinuation ? [userMessage] : []),
+                // The reply keeps what wrote it, for a vote or a
+                // report on it to be traced back.
+                {
+                  id: responseMessage.id,
+                  role: responseMessage.role,
+                  parts: responseMessage.parts,
+                  executionId: run.id,
+                  modelId: reportedModelId(),
+                  // Cut off by the stream's own account, or gone before
+                  // the run reported how it ended.
+                  ...stoppedEarly(
+                    isAborted || (request.signal.aborted && !captured)
+                  ),
+                },
+              ])
+            );
           }
           if (
             userMessage &&
@@ -1640,7 +1943,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         } catch (error) {
           log.error("Message persistence failed", {
             conversationId: body.id,
-            error: errorMessage(error),
+            error,
           });
           await emit(() =>
             events.fail?.({ turn, error, phase: "persistence" })
@@ -1656,14 +1959,16 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         // charged, not released. With none, the hold is released.
         const spent = inFlight?.spent();
         if (spent && (spent.totalTokens ?? 0) > 0) {
-          void settle(spent, { aborted: true, error: errorMessage(error) });
+          afterResponse(
+            settle(spent, { aborted: true, error: errorMessage(error) })
+          );
         } else {
-          void run.fail({ error });
+          afterResponse(run.fail({ error }));
         }
         // Another model's tokens were spent whether or not the turn
         // finished; they are that model's execution, not this one's.
-        void settleOtherModels(takeOtherModelUsage(), false);
-        void reportStreamFailure(error);
+        afterResponse(settleOtherModels(takeOtherModelUsage(), false));
+        afterResponse(reportStreamFailure(error));
         return t("streamError");
       },
     });
@@ -1677,6 +1982,9 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     await config.onRequest?.();
     const t = await messagesFor(request);
     const cors = corsHeaders(request);
+
+    const foreign = foreignOrigin(request);
+    if (foreign) return foreign(t);
 
     let actor: ChatActor;
     try {
@@ -1727,7 +2035,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
       }
       log.error("Failed to delete conversation", {
         conversationId: id,
-        error: errorMessage(error),
+        error,
       });
       return refusal(
         "INTERNAL",
@@ -1759,5 +2067,16 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     });
   }
 
-  return { POST, DELETE, GET, OPTIONS };
+  /**
+   * A write runs under the request's id, so every line it logs, in
+   * this package and below it, can be read as one request.
+   */
+  const named =
+    (handle: (request: Request) => Promise<Response>) =>
+    (request: Request): Promise<Response> =>
+      withLogContext({ requestId: requestIdFrom(request.headers) }, () =>
+        handle(request)
+      );
+
+  return { POST: named(POST), DELETE: named(DELETE), GET, OPTIONS };
 }

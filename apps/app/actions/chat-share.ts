@@ -29,6 +29,9 @@ export type SharedConversation = {
   messages: UIMessage[];
 };
 
+/** The most messages a share page reads and renders. */
+const SHARED_MESSAGE_LIMIT = 200;
+
 export async function loadSharedConversation(
   id: string
 ): Promise<SharedConversation | null> {
@@ -36,7 +39,13 @@ export async function loadSharedConversation(
     // Who is reading, when anyone is signed in: what `workspace` sharing checks.
     const reader = { readerUserId: (await getAuthSession())?.user.id ?? null };
     const conversation = await getPublicConversation(id, reader);
-    const rows = await getPublicMessages(id, reader);
+    // The link is resolved once, and the page shows the latest part of
+    // a long conversation: this is the one page served to strangers.
+    const rows = await getPublicMessages(id, {
+      ...reader,
+      conversation,
+      limit: SHARED_MESSAGE_LIMIT,
+    });
     return {
       id,
       title: conversation.title,

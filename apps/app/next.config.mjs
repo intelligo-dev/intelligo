@@ -52,13 +52,31 @@ const nextConfig = {
   // Sent on every response. No page may be framed by another site (the
   // settings pages delete and transfer things a click away), browsers
   // keep to HTTPS and to the declared content types, and a link out
-  // carries only the origin. A Content-Security-Policy is yours to add.
+  // carries only the origin. The policy also refuses plugins and a
+  // `<base>` pointed at another site, the browser features no shipped
+  // page uses are off (the microphone stays, for voice input: add what
+  // your pages use), and a window another site opened holds no handle
+  // to this one. What scripts, styles, frames and form targets a page
+  // may use is yours to add to the Content-Security-Policy: it depends
+  // on your analytics, checkout and embeds.
   async headers() {
     return [
       {
         source: "/:path*",
         headers: [
-          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+          },
+          {
+            key: "Permissions-Policy",
+            value:
+              "camera=(), geolocation=(), payment=(), usb=(), microphone=(self)",
+          },
+          {
+            key: "Cross-Origin-Opener-Policy",
+            value: "same-origin-allow-popups",
+          },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

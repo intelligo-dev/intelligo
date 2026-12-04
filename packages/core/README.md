@@ -48,6 +48,31 @@ WebSocket driver and anything else takes node-postgres, unless
 filters on `workspaceId`; `workspaceEq` and `withWorkspaceFilter` make that the
 short way to write one.
 
+The logger writes one JSON line per call. Credential fields are always
+replaced, and anything shaped like a secret is taken out of an error's text;
+in production emails and ids are shortened (`LOG_FULL_IDS=1` keeps the ids of
+runs, requests, jobs and conversations whole, so a line can be looked up
+against its row). Work wrapped in `withLogContext` carries its fields on
+every line, and `setLogSink` hands each written line to a function of yours:
+
+```ts
+import {
+  requestIdFrom,
+  setLogSink,
+  withLogContext,
+} from "@intelligo-dev/core/logger";
+
+// Once, from the composition root: an error tracker's breadcrumbs, a
+// log service's client. The record is already redacted.
+setLogSink((record) => tracker.addBreadcrumb(record));
+
+// Around a unit of work. The chat route and the guards of
+// `@intelligo-dev/next/route` do this for a request already.
+await withLogContext({ requestId: requestIdFrom(request.headers) }, () =>
+  handle(request)
+);
+```
+
 The leaves import nothing, so a client bundle, an edge runtime or another
 package can reach them without pulling in the database:
 
@@ -86,6 +111,18 @@ can.
 | `/request-context` | Where the framework reads the request's headers from; bound by the adapter             |
 | `/prompt`          | Prompt-injection sanitisation for user text bound for a system prompt; imports nothing |
 | `/env`             | Environment validation                                                                 |
+| `/testing`         | For an app's tests: the database they may write to, and one connection to it           |
+
+`/testing` is for integration tests, never an app's own code.
+`useTestDatabase()` points the framework at `TEST_DATABASE_URL` (or at
+`DATABASE_URL` under a test runner) and throws in production;
+`testClient()` is one raw `pg` connection to it for fixtures and assertions,
+and `closeTestClient()` ends it.
+
+`describeComposition()` from `/registry` lists every registry of the process
+by key, with whether it holds anything and how many entries, and no values:
+what the composition root bound here, safe to show an operator. The admin
+console's health page shows it.
 
 ## Storage
 
@@ -146,9 +183,36 @@ A fact the person wrote (`explicit_user_input`) is not replaced by an
   unconfirmed `llm_extraction` is what a model read, a confirmed one is what
   the person agreed to, and `explicit_user_input` is what they wrote.
 
+What is not a fact is a memory: a decision, an insight, a summary of a
+conversation. `recordMemory(actor, { kind, content, importance })` stores
+one, `listMemories(actor)` reads them, the most important first, and
+`deleteMemory(actor, id)` removes one, each write in the same audit trail
+by id and kind, never by its text. `getProfileSnapshot(actor)` reads what
+`saveProfileSnapshot` stored. No embedding is written: a product that
+searches by meaning computes and stores its own.
+
 How facts reach a model is the product's: `listFacts(actor)` in
-`prepareMessages`, through `sanitizeForSystemPrompt` into the system prompt,
-or a tool the agent calls when it needs them.
+`prepareMessages`, or a tool the agent calls when it needs them. Into a
+system prompt they go through `renderFactsForPrompt`:
+
+```ts
+import { listFacts, renderFactsForPrompt } from "@intelligo-dev/core/identity";
+
+const facts = renderFactsForPrompt(await listFacts(actor), {
+  maxChars: 1_500,
+  minConfidence: 0.6,
+});
+const system = facts
+  ? `${basePrompt}\n\nWhat the user has told you about themselves:\n${facts}`
+  : basePrompt;
+```
+
+It writes one `- category: value` line per fact, in `listFacts` order, up
+to `maxChars` and never part of a line. A fact's value is text a model
+wrote down from what someone said, so each one passes
+`sanitizeForSystemPrompt`, and a line that would make the whole read as an
+instruction is left out: what it returns never trips
+`detectPromptInjection`.
 
 ## Notifications
 
@@ -160,6 +224,57 @@ link: a relative path the app's locale-aware navigation resolves, such as
 composer. How often a person hears from the product, and which reminder
 wins, is the product's policy: keep it in a table of your own, keyed by
 workspace, user and kind, beside the `createNotification` call.
+
+## Email through a provider of your own
+
+Resend and Loops are chosen from their keys. Anything else with a `send`
+(SES, Postmark, an SMTP relay) is bound from the composition root, before
+`assertEnv()`, with `EMAIL_PROVIDER=custom` in the environment:
+
+```ts
+import { setEmailProvider } from "@intelligo-dev/core/email";
+
+setEmailProvider({
+  async send({ to, subject, html, from, replyTo }) {
+    const { messageId } = await ses.send({ to, subject, html, from, replyTo });
+    return { id: messageId };
+  },
+});
+```
+
+Both halves are needed. The variable is read when the auth module loads and
+is what holds sign-ups for email verification; the binding sends. Startup
+refuses the variable with nothing bound, and warns about a binding without the
+variable. A send that throws is tried again unless the error carries a
+`statusCode` of 4xx other than 429.
+
+## Emails in your own words
+
+The emails the framework sends itself are written in English. `setEmailCopy`
+binds a resolver that is asked before each one goes out and may answer with
+its subject, its body (a React Email element, or HTML) or both. What it does
+not answer for is sent as written, and a resolver that throws costs the
+translation, never the email:
+
+```tsx
+import { setEmailCopy } from "@intelligo-dev/core/email";
+
+setEmailCopy(async ({ key, variables, locale }) => {
+  const t = await messagesFor(locale ?? "en");
+  if (key === "welcome") {
+    return { subject: t.welcome.subject, react: <Welcome {...variables} /> };
+  }
+  return null;
+});
+```
+
+`locale` is the language the recipient chose (`users.preferred_language`), or
+the one a caller of `sendEmail` named with `locale`. It is null for an address
+with no account, such as someone being invited, and which language that email
+is in is yours to say. The keys are `welcome`, `verify-email`, `password-reset`,
+`workspace-invitation`, `quota-warning`, `quota-exceeded`, `trial-warning`,
+`trial-depleted`, `trial-expiry`, `payment-failed` and
+`subscription-confirmed`.
 
 ## Environment
 

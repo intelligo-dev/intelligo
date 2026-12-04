@@ -9,6 +9,7 @@ import {
   sendTrialWarningEmail,
   sendPaymentFailedEmail,
 } from "../email/senders";
+import { appUrl } from "../env";
 import { formatMoney, type Money } from "../money";
 import { runInBackground } from "../request-context";
 
@@ -30,7 +31,7 @@ export async function triggerQuotaNotification(params: {
   allowance: Money;
   isExceeded: boolean;
 }): Promise<void> {
-  const upgradeUrl = `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/settings/billing`;
+  const upgradeUrl = appUrl("/settings/billing");
   const used = formatMoney(params.used, COPY_LOCALE);
   const allowance = formatMoney(params.allowance, COPY_LOCALE);
 
@@ -76,7 +77,7 @@ export async function triggerTrialNotification(params: {
   percentageRemaining: number;
   isDepleted: boolean;
 }): Promise<void> {
-  const upgradeUrl = `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/settings/billing`;
+  const upgradeUrl = appUrl("/settings/billing");
 
   await createNotification({
     userId: params.userId,
@@ -118,7 +119,7 @@ export async function triggerPaymentFailedNotification(params: {
   workspaceName: string;
   amount: string;
 }): Promise<void> {
-  const updatePaymentUrl = `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/settings/billing`;
+  const updatePaymentUrl = appUrl("/settings/billing");
 
   await createNotification({
     userId: params.userId,

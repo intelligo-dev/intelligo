@@ -9,6 +9,12 @@ export async function updateWorkspace(
   await wait();
   return { success: true, data: undefined };
 }
+export async function revokeSharedConversation(
+  ..._args: unknown[]
+): Promise<WorkspaceActionResult> {
+  await wait();
+  return { success: true, data: undefined };
+}
 // The real action redirects to the dashboard once the workspace is gone.
 export async function deleteWorkspace(
   ..._args: unknown[]

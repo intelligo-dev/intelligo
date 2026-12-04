@@ -14,7 +14,12 @@ import { globSync } from "node:fs";
 //   graph, NOT the per-project vitest.config.ts. So an alias every
 //   project needs has to be defined at the root.
 const projects = globSync(
-  ["packages/*/vitest.config.ts", "apps/*/vitest.config.ts"],
+  [
+    "packages/*/vitest.config.ts",
+    // A package's second project, where its tests need a DOM.
+    "packages/*/vitest.dom.config.ts",
+    "apps/*/vitest.config.ts",
+  ],
   { cwd: __dirname }
 )
   .map((p) => p.split(path.sep).join("/"))

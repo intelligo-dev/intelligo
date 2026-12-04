@@ -97,7 +97,13 @@
     },
     "app-shell": {
       "marker": "app/[locale]/(app)/layout.tsx",
-      "files": ["i18n/navigation", "i18n/routing", "lib/utils"]
+      "files": [
+        "i18n/navigation",
+        "i18n/routing",
+        "lib/intelligo",
+        "lib/utils"
+      ],
+      "exports": { "lib/intelligo": ["composeIntelligo"] }
     },
     "settings-shell": {
       "marker": "app/[locale]/(app)/settings/layout.tsx",
@@ -188,6 +194,11 @@
     "privacy-settings": {
       "marker": "app/[locale]/(app)/settings/privacy/page.tsx",
       "items": ["route-error"]
+    },
+    "security-settings": {
+      "marker": "app/[locale]/(app)/settings/security/page.tsx",
+      "items": ["route-error"],
+      "files": ["i18n/navigation"]
     },
     "chat": {
       "marker": "app/[locale]/(app)/chat/page.tsx",

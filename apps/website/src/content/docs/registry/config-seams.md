@@ -45,7 +45,7 @@ than take the error screen down with it.
 
 ### `lib/shell-config.tsx`
 
-Runs on the server. Exports `ShellConfig`, `shellConfig`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/app-shell/lib/shell-config.tsx)
+Runs on the server. Exports `shellConfig`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/app-shell/lib/shell-config.tsx)
 
 What your product adds around the app shell, without editing
 `layout.tsx` or `components/shell/*`. Every slot is optional and takes
@@ -68,9 +68,9 @@ For example:
 ```ts
 import { TrialBanner } from "@/components/trial/trial-banner";
 
-export const shellConfig: ShellConfig = {
+export const shellConfig = defineShellConfig({
   bannerTop: TrialBanner,
-};
+});
 ```
 
 With the chat item installed, its conversation history goes in the
@@ -79,10 +79,12 @@ sidebar — the chat page has no list of its own:
 ```ts
 import { ChatHistory } from "@/components/chat/chat-history";
 
-export const shellConfig: ShellConfig = {
+export const shellConfig = defineShellConfig({
   sidebarContent: ChatHistory,
-};
+});
 ```
+
+The contract, with every slot, is `lib/seams/shell.ts`.
 
 ### `lib/nav-config.ts`
 
@@ -666,7 +668,7 @@ is what makes the server's answer match the composer's offer.
 
 ### `lib/chat-renderers.tsx`
 
-Bundled for the browser: no server imports, no secrets. Exports `ToolPartState`, `CanvasRef`, `ToolRendererActions`, `ToolRendererProps`, `ToolActivityRow`, `ToolRenderer`, `DataRendererProps`, `TOOL_RENDERERS`, `DATA_RENDERERS`, `resolveToolRenderer`, `hasToolRenderer`, `hasToolCard`, `getToolRenderer`, `getDataRenderer`, `toolLabel`, `DefaultToolCard`, `ArtifactLinkCard`, `parseUnifiedDiff`, `FileDiffCard`, `ImageGenerationCard`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/chat/lib/chat-renderers.tsx)
+Bundled for the browser: no server imports, no secrets. Exports `TOOL_RENDERERS`, `DATA_RENDERERS`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/chat/lib/chat-renderers.tsx)
 
 How a tool, and any runtime's data part, shows up in the chat.
 
@@ -674,8 +676,15 @@ This is the extension point a product uses most. Adding a tool to
 the agent is one entry in `TOOL_RENDERERS` below — a plain object
 literal in source you own; there is no `register()` call, nothing
 runs as an import side effect, and a product package's
-card compiles against the structural props here rather than against
-the AI SDK's types.
+card compiles against the structural props in
+`components/chat/renderers/types.ts` rather than against the AI
+SDK's types.
+
+This file holds the two maps and nothing else. The shapes its
+entries are written against, the cards the chat ships and the code
+that reads the maps live under `components/chat/renderers/`, which
+`intelligo sync` keeps current: a release can add a prop or fix a
+card without this file, which is yours, having to change.
 
 A tool call is either a row in the activity stream — the one-line
 "Searched the web ▸" the agent's work folds into — or its own card.
@@ -713,7 +722,7 @@ names and render on the activity timeline.
 
 ### `lib/chat-canvas-config.tsx`
 
-Bundled for the browser: no server imports, no secrets. Exports `CanvasContentProps`, `CanvasActionContext`, `CanvasAction`, `CanvasToolbarItem`, `CanvasKind`, `fileNameOf`, `DEFAULT_CANVAS_KINDS`, `CANVAS_KINDS`, `resolveCanvasKind`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/chat/lib/chat-canvas-config.tsx)
+Bundled for the browser: no server imports, no secrets. Exports `CANVAS_KINDS`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/chat/lib/chat-canvas-config.tsx)
 
 Canvas kinds — how a document opened beside the chat is shown and
 edited, by `kind`. Consumer-owned, a plain object literal.
@@ -723,11 +732,10 @@ A kind is the content component plus, optionally, its glyph and name
 `preview` beside the source for content that has one, the extension
 a download gets, actions in the panel's header (run, publish) and
 toolbar items that send a message about the document ("Polish the
-wording"). The framework ships `text` (ProseMirror over markdown),
-`code` (CodeMirror, with a live preview for HTML and SVG), `sheet`
-(a CSV grid) and `image`; a product adds its own — a `report` kind
-that renders its JSON as a designed page, a `diagram` kind on a graph
-library — by adding an entry here:
+wording"). The framework ships `text`, `code`, `sheet` and `image`
+(`@/components/chat/canvas/kinds`); a product adds its own — a
+`report` kind that renders its JSON as a designed page, a `diagram`
+kind on a graph library — by adding an entry here:
 
 ```ts
 import { ReportCanvas } from "@/components/reports/report-canvas";
@@ -738,23 +746,23 @@ export const CANVAS_KINDS: Record<string, CanvasKind> = {
 };
 ```
 
-The editors load lazily: a document that is still streaming, or one
-the reader may not edit, renders on the light viewers below and
-never pulls the editor bundle. The chat's `saveArtifact` tool and
+A content component of your own takes `CanvasContentProps`, from
+`@/components/chat/canvas/types`. The chat's `saveArtifact` tool and
 `createArtifactWriter` name a kind; the canvas looks it up here and
 falls back to `text` for one it does not know, so nothing renders
 blank.
 
 ### `lib/chat-config.tsx`
 
-Bundled for the browser: no server imports, no secrets. Exports `ChatHeaderRightProps`, `ChatAgentIdentity`, `ChatAttachmentsConfig`, `ChatCommand`, `ChatMention`, `ChatMentionsConfig`, `ChatConfig`, `chatConfig`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/chat/lib/chat-config.tsx)
+Bundled for the browser: no server imports, no secrets. Exports `chatConfig`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/chat/lib/chat-config.tsx)
 
 Chat composition config — the consumer-owned extension point for
 everything a product adds to the chat surface without editing an
 installed component.
 
-Every seam is optional — a fresh install ships this file with an
-empty `chatConfig`, so the chat surface renders its baseline UI:
+Every field is optional — a fresh install ships this file with an
+empty `chatConfig`, so the chat surface renders its baseline UI. The
+contract, with what each field does, is `lib/seams/chat.ts`:
 
  - `agent`: the identity shown in the conversation header — a
    name and optional icon/emoji. Omit it (the default) and the
@@ -783,6 +791,8 @@ empty `chatConfig`, so the chat surface renders its baseline UI:
  - `mentions`: an `@` picker — files, pages, knowledge bases — with a
    search you bind; the pick lands in the message as `@label` and in
    the turn's `body.mentions` for `resolveAgent`.
+ - `imageHosts`, `linkHosts`: where a reply's images may load from
+   and its links may point.
  - `sendAutomaticallyWhen`: an auto-continuation predicate, passed to
    `useChat`. Default: continue after tool results and after approval
    answers, which is what a tool loop and a gated tool need.
@@ -793,12 +803,12 @@ this is consumer-owned source, not a package import:
 ```ts
 import { ExportReportButton } from "@/components/support/export-report-button";
 
-export const chatConfig: ChatConfig = {
+export const chatConfig = defineChatConfig({
   agent: { id: "support-assistant", name: "Support Assistant", icon: "🎧" },
   starters: ["support.starters.refund", "support.starters.shipping"],
   headerRight: ExportReportButton,
   attachments: { accept: ["image/png", "image/jpeg", "application/pdf"], maxBytes: 5_000_000 },
-};
+});
 ```
 
 ### `lib/chat-server-config.ts`

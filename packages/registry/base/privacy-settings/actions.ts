@@ -12,13 +12,19 @@
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 
-import { requireWorkspace } from "@intelligo-dev/auth";
+import { createLogger } from "@intelligo-dev/core/logger";
+
+const log = createLogger("privacy-settings");
+
+import { isAuthGuardError, requireWorkspace } from "@intelligo-dev/auth";
 import {
   deleteFact as deleteFactService,
+  deleteMemory as deleteMemoryService,
   exportIdentity as exportIdentityService,
   getAuditTrail as getAuditTrailService,
   isIdentityServiceError,
   listFacts as listFactsService,
+  listMemories as listMemoriesService,
   type IdentityExport,
   type UserFact,
   type UserMemoryAuditRow,
@@ -46,7 +52,10 @@ function friendlyError(error: unknown, t: Translator): string {
     return friendlyMessage(t)[error.code] ?? error.message;
   }
   // `Error#message` can carry internals (SQL, hostnames) to the UI.
-  console.error("[privacy-settings]", error);
+  // A caller the guard refused is not a fault.
+  if (!isAuthGuardError(error)) {
+    log.error("A privacy action failed", { error });
+  }
   return t("errors.somethingWentWrong");
 }
 
@@ -67,6 +76,49 @@ export async function deleteFact(factId: string): Promise<PrivacyActionResult> {
     await deleteFactService(
       { userId: user.id, workspaceId: workspace.id },
       factId
+    );
+    revalidatePath(PRIVACY_SETTINGS_PATH);
+    return { success: true, data: undefined };
+  } catch (error) {
+    return { success: false, error: friendlyError(error, t) };
+  }
+}
+
+/** A memory as the page shows it: no embedding, no source ids. */
+export type MemoryRow = {
+  id: string;
+  kind: string;
+  content: string;
+  importance: number;
+  createdAt: Date;
+};
+
+/** The caller's own memories, the most important first. */
+export async function listMemories(): Promise<MemoryRow[]> {
+  const { user, workspace } = await requireWorkspace();
+  const memories = await listMemoriesService({
+    userId: user.id,
+    workspaceId: workspace.id,
+  });
+  return memories.map(({ id, kind, content, importance, createdAt }) => ({
+    id,
+    kind,
+    content,
+    importance,
+    createdAt,
+  }));
+}
+
+/** Delete one of the caller's own memories. Records the deletion in the audit trail. */
+export async function deleteMemory(
+  memoryId: string
+): Promise<PrivacyActionResult> {
+  const t = await getTranslations("privacy-settings");
+  try {
+    const { user, workspace } = await requireWorkspace();
+    await deleteMemoryService(
+      { userId: user.id, workspaceId: workspace.id },
+      memoryId
     );
     revalidatePath(PRIVACY_SETTINGS_PATH);
     return { success: true, data: undefined };

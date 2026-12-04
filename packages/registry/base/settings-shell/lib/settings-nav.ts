@@ -21,6 +21,7 @@
 
 import {
   CreditCard,
+  KeyRound,
   Settings,
   Shield,
   User,
@@ -50,6 +51,12 @@ export const settingsTabs: SettingsTab[] = [
     href: "/settings/billing",
     titleKey: "settings-shell.tabs.billing",
     icon: CreditCard,
+  },
+  {
+    value: "security",
+    href: "/settings/security",
+    titleKey: "settings-shell.tabs.security",
+    icon: KeyRound,
   },
   {
     value: "privacy",

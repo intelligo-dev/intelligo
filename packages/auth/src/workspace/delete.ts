@@ -66,7 +66,7 @@ export async function deleteWorkspaceWithPort(
       log.error("Settling a workspace deletion failed", {
         workspaceId,
         deleted,
-        error: error instanceof Error ? error.message : String(error),
+        error,
       });
     }
   };

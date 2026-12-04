@@ -315,7 +315,9 @@ class Reconcile extends OnRun {
     const run = this.target(real);
     // A copy: the table's rows change in place.
     const before = { ...rowOf(run)! };
-    const pastCutoff = Date.now() - before.startedAt.getTime() >= CUTOFF_MS;
+    // Counted from when the run was last heard from, or from its start.
+    const heardAt = (before.lastProgressAt as Date | null) ?? before.startedAt;
+    const pastCutoff = Date.now() - heardAt.getTime() >= CUTOFF_MS;
     await settled(() =>
       real.executions.reconcile(run.handle.id, {
         abandonRunningAfterMs: CUTOFF_MS,

@@ -77,21 +77,87 @@ export function personalWorkspaceName(user: {
 }
 
 /**
- * Runs the handler without waiting for it: a failed bootstrap is
- * logged and never fails the signup that created the workspace. The
- * bound background runner keeps it running after the response.
+ * How a created workspace reaches the handler when the product wants
+ * the bootstrap retried: it puts the workspace on a queue of its own,
+ * whose worker calls `runWorkspaceCreated`.
+ */
+export type WorkspaceCreatedDelivery = (
+  created: WorkspaceCreated
+) => Promise<void>;
+
+const delivery = createRegistryRef<WorkspaceCreatedDelivery | null>(
+  "auth/workspace-created-delivery",
+  null
+);
+
+/**
+ * Set from the composition root to make the bootstrap durable. Without
+ * it the handler runs once, in the background, and a failure is only
+ * logged: trial credits that could not be granted at signup are never
+ * granted. With it the workspace is handed to the product's queue, and
+ * a handler that fails is run again by that queue. `null` unbinds it.
+ */
+export function setWorkspaceCreatedDelivery(
+  next: WorkspaceCreatedDelivery | null
+): void {
+  delivery.set(next);
+}
+
+/**
+ * Runs the bound handler for a workspace taken off a queue, and throws
+ * when it fails, so the queue runs it again. The handler must be safe
+ * to run twice for one workspace. `payload` is what the delivery was
+ * given, as the queue stored it.
+ */
+export async function runWorkspaceCreated(payload: unknown): Promise<void> {
+  const created = payload as Partial<WorkspaceCreated> | null;
+  if (
+    typeof created?.workspaceId !== "string" ||
+    typeof created.userId !== "string" ||
+    typeof created.email !== "string"
+  ) {
+    throw new Error(
+      "runWorkspaceCreated takes the created workspace: workspaceId, userId and email."
+    );
+  }
+  await handler.get()?.({
+    workspaceId: created.workspaceId,
+    userId: created.userId,
+    email: created.email,
+  });
+}
+
+/**
+ * Starts the bootstrap without waiting for it: it never fails the
+ * signup that created the workspace, and the bound background runner
+ * keeps it going after the response.
+ *
+ * With a delivery bound the workspace goes to the product's queue; if
+ * the queue cannot take it, the handler runs here once, as it would
+ * without one. A handler that fails here is logged.
  */
 export function workspaceCreated(
   created: WorkspaceCreated,
   run: WorkspaceCreatedHandler | null = handler.get()
 ): void {
   if (!run) return;
+  const failed = (error: unknown) =>
+    log.error("Workspace bootstrap failed", {
+      workspaceId: created.workspaceId,
+      error,
+    });
+  const deliver = delivery.get();
+  if (!deliver) {
+    runInBackground(run(created).catch(failed));
+    return;
+  }
   runInBackground(
-    run(created).catch((error) =>
-      log.error("Workspace bootstrap failed", {
+    deliver(created).catch((error) => {
+      log.error("Workspace bootstrap could not be queued; running it once", {
         workspaceId: created.workspaceId,
-        error: error instanceof Error ? error.message : String(error),
-      })
-    )
+        error,
+      });
+      return run(created).catch(failed);
+    })
   );
 }

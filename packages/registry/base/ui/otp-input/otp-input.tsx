@@ -118,11 +118,16 @@ export function OTPInput({
       data-slot="otp-input"
       className={cn("inline-flex flex-col gap-2", className)}
     >
-      {labels.label ? (
-        <label htmlFor={id} className="text-sm font-medium text-foreground">
-          {labels.label}
-        </label>
-      ) : null}
+      {/* The primitive names its first slot from a label only, never from
+          `aria-label`, so a field without a visible one carries a hidden one. */}
+      <label
+        htmlFor={id}
+        className={
+          labels.label ? "text-sm font-medium text-foreground" : "sr-only"
+        }
+      >
+        {labels.label ?? labels.field}
+      </label>
 
       <div className="relative inline-flex w-max">
         <motion.div ref={slotsRef}>
@@ -169,11 +174,7 @@ export function OTPInput({
                 >
                   <OTPField.Input
                     aria-label={
-                      index === 0
-                        ? labels.label
-                          ? undefined
-                          : labels.field
-                        : labels.slot(index, length)
+                      index === 0 ? undefined : labels.slot(index, length)
                     }
                     aria-invalid={error || undefined}
                     autoFocus={autoFocus && index === 0}

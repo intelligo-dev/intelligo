@@ -32,7 +32,13 @@ export type {
   TurnStream,
 } from "./config";
 
-export { CHAT_ERROR_STATUS, DEFAULT_CHAT_MESSAGES } from "./errors";
+export {
+  CHAT_ERROR_STATUS,
+  ChatTurnRefusal,
+  DEFAULT_CHAT_MESSAGES,
+  isChatTurnRefusal,
+  type ChatTurnRefusalStatus,
+} from "./errors";
 export { parseChatBody } from "./body";
 export type { ChatBody, ParsedChatBody } from "./body";
 

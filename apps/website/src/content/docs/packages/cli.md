@@ -22,11 +22,12 @@ to the new application, which is where `intelligo` comes from afterwards.
 pnpm dlx @intelligo-dev/cli create my-app   # a registry-ready Next.js app, plus the pages you pick
 pnpm dlx @intelligo-dev/cli create my-app --items chat,billing-settings --yes   # no questions
 pnpm dlx @intelligo-dev/cli create . --name "Acme Audit"   # into the current, empty directory (a .git may be there)
-intelligo add <feature>                # generate consumer-owned source (maintenance, vitest)
+intelligo add <feature>                # generate consumer-owned source (maintenance, jobs, vitest)
 intelligo doctor                       # what is misconfigured, and why it matters
 intelligo migrate                      # apply the framework chain
 intelligo migrate --check [--json]     # compare the chain with the database, change nothing
 intelligo admin grant <email>          # make a signed-up user a platform admin
+intelligo upgrade [--json] [--offline] # the plan for moving to this CLI's version, in order; changes nothing
 intelligo upgrade --check              # what a template upgrade would change
 intelligo sync [items…]                # install registry pages from this release, seams kept
 intelligo sync --check                 # exit 1 when an installed page drifted from the registry
@@ -77,6 +78,31 @@ currency matches the code's, and whether the database keeps time in UTC. The
 schema's timestamps carry no zone, so a database on local time stamps rows
 hours away from the times the app compares them with.
 
+`intelligo doctor --actions` also reads the app's source. A browser can call
+every exported async function of a `"use server"` module and every verb a
+`route.ts` exports, so each must reach a guard: `requireAuth`,
+`requireWorkspace` or `requireRole`, directly or through a helper in the same
+module, or a route wrapped in `withAuth`, `withWorkspace`, `withRole` or
+`withCronSecret`. One that reaches none is an error, and the command exits 1.
+The app says what the check cannot see in `intelligo.manifest.json`, by hand:
+
+```json
+{
+  "actions": {
+    "guards": ["@/lib/guards#requireMember"],
+    "public": {
+      "actions/status.ts#getStatus": "the login page's health line: no data of any workspace"
+    }
+  }
+}
+```
+
+`guards` are functions of the app's own that refuse a caller, named by what
+they are imported as; `public` are the ones anyone may call, each with why.
+The check proves that a guard is called, not that the queries after it are
+scoped to the workspace: that is what the isolation helpers in
+`@intelligo-dev/auth/testing` are for. It loads TypeScript from the app.
+
 ### Other locales
 
 The registry ships English (`messages/en/<item>.json`). When the app's
@@ -104,8 +130,12 @@ billing product and the default page title. The scaffold carries its own
 `.gitignore`. Under pnpm, an app outside any workspace also gets a
 `pnpm-workspace.yaml` that declines the dependency build scripts pnpm 11 would
 stop the install over and allows the shadcn CLI's `pnpm add` at the root (with
-an `.npmrc` saying the same to pnpm 9). An app created inside a pnpm workspace
-gets neither; its `next.config.mjs` reads the workspace root's `.env.local` and
+an `.npmrc` saying the same to pnpm 9). An app outside any workspace, under
+any package manager, also gets a `.env.local`: its `.env.example` with a
+`BETTER_AUTH_SECRET` generated for it, readable by its owner alone, never
+written over a file that is there and not recorded in the manifest. An app
+created inside a pnpm workspace
+gets none of these; its `next.config.mjs` reads the workspace root's `.env.local` and
 `.env` instead, as `doctor` and `migrate` do. When another package in that workspace already
 has the app's name (a root named after the product, say), the app's package is
 `@<scope>/<directory>` instead, the scope being the root's scope or name.

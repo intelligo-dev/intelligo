@@ -34,6 +34,7 @@ pnpm exec shadcn add @intelligo/onboarding
 pnpm exec shadcn add @intelligo/dashboard
 pnpm exec shadcn add @intelligo/artifacts
 pnpm exec shadcn add @intelligo/privacy-settings
+pnpm exec shadcn add @intelligo/security-settings
 pnpm exec shadcn add @intelligo/chat
 pnpm exec shadcn add @intelligo/chat-panel
 pnpm exec shadcn add @intelligo/chat-widget
@@ -48,7 +49,7 @@ pnpm exec shadcn add @intelligo/admin-console
 | [pricing](/blocks/pricing) | [route-error](/blocks/route-error) | — | — |
 | [usage](/blocks/usage) | [pricing](/blocks/pricing), [route-error](/blocks/route-error) | `i18n/navigation` | — |
 | [invitation-accept](/blocks/invitation-accept) | [route-error](/blocks/route-error), [team-settings](/blocks/team-settings) | `i18n/navigation` | — |
-| [app-shell](/blocks/app-shell) | — | `i18n/navigation`, `i18n/routing`, `lib/utils` | — |
+| [app-shell](/blocks/app-shell) | — | `i18n/navigation`, `i18n/routing`, `lib/intelligo`, `lib/utils` | — |
 | [settings-shell](/blocks/settings-shell) | — | `i18n/navigation` | — |
 | [workspace-settings](/blocks/workspace-settings) | [route-error](/blocks/route-error) | `i18n/navigation` | — |
 | [auth-login](/blocks/auth-login) | [route-error](/blocks/route-error) | `i18n/navigation` | — |
@@ -67,6 +68,7 @@ pnpm exec shadcn add @intelligo/admin-console
 | [dashboard](/blocks/dashboard) | [route-error](/blocks/route-error) | `i18n/navigation` | — |
 | [artifacts](/blocks/artifacts) | [route-error](/blocks/route-error) | `i18n/navigation` | — |
 | [privacy-settings](/blocks/privacy-settings) | [route-error](/blocks/route-error) | — | — |
+| [security-settings](/blocks/security-settings) | [route-error](/blocks/route-error) | `i18n/navigation` | — |
 | [chat](/blocks/chat) | [route-error](/blocks/route-error) | `hooks/use-mobile`, `i18n/navigation`, `i18n/routing`, `lib/intelligo`, `lib/utils` | — |
 | [chat-panel](/blocks/chat-panel) | [chat](/blocks/chat) | `lib/utils` | — |
 | [chat-widget](/blocks/chat-widget) | [chat](/blocks/chat) | `i18n/navigation`, `lib/utils` | — |

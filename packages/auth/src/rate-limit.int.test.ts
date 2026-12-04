@@ -33,8 +33,11 @@ d("auth rate limits over HTTP (integration)", () => {
   it("answers 429 to the attempt past the sign-in limit", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.resetModules();
+    // The instance outlives a module reset; this one is built from this env.
+    const { createRegistryRef } = await import("@intelligo-dev/core/registry");
+    createRegistryRef<unknown>("auth/instance", null).set(null);
     const { auth } = await import("./server");
-    const origin = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:4000";
+    const origin = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
     const ip = freshAddress();
     const signIn = () =>
       auth.handler(

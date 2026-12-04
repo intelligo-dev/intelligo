@@ -78,6 +78,69 @@
       "when": 1794750222486,
       "tag": "0010_deployment_spend",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796222300186,
+      "tag": "0011_list_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796232439413,
+      "tag": "0012_maintenance_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796252760963,
+      "tag": "0013_jobs_dedupe",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796253224833,
+      "tag": "0014_execution_progress",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796257814779,
+      "tag": "0015_cache_token_counts",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796298122888,
+      "tag": "0016_message_origin",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796342946851,
+      "tag": "0017_run_payer",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796348749516,
+      "tag": "0018_message_stop_reason",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796355139602,
+      "tag": "0019_two_factor",
+      "breakpoints": true
     }
   ]
 }

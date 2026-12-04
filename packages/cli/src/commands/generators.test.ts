@@ -8,6 +8,7 @@
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import {
+  existsSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
@@ -167,6 +168,59 @@ describe("addFeature", () => {
         frameworkVersion: "0.0.0",
       })
     ).toThrow(/Unknown feature/);
+  });
+});
+
+describe("addFeature, as a dry run", () => {
+  const dryRun = (force = false) =>
+    addFeature("demo", {
+      appRoot,
+      templatesDir,
+      frameworkVersion: "0.0.0",
+      force,
+      dryRun: true,
+    });
+
+  it("says what it would write, and writes neither the file nor the manifest", () => {
+    const result = dryRun();
+
+    expect(result.written).toEqual(["app/demo/page.tsx"]);
+    expect(result.dryRun).toBe(true);
+    expect(existsSync(target())).toBe(false);
+    expect(readManifest(appRoot)).toBeNull();
+    expect(formatAddResult(result)).toContain("dry run");
+  });
+
+  it("says what it would leave alone, as the real run would", () => {
+    add();
+    writeFileSync(target(), "// mine\n");
+
+    expect(dryRun().skippedCustomized).toEqual(["app/demo/page.tsx"]);
+    expect(readFileSync(target(), "utf8")).toBe("// mine\n");
+  });
+
+  it("with --force names the files it would replace, and backs none up", () => {
+    add();
+    writeFileSync(target(), "// mine\n");
+
+    const result = dryRun(true);
+
+    expect(result.written).toEqual(["app/demo/page.tsx"]);
+    expect(result.backedUp?.files).toEqual(["app/demo/page.tsx"]);
+    expect(readFileSync(target(), "utf8")).toBe("// mine\n");
+    expect(existsSync(path.join(appRoot, ".intelligo", "backup"))).toBe(false);
+  });
+
+  it("does not schedule the cron it reports", () => {
+    const file = path.join(templatesDir, "manifest.json");
+    const catalogue = JSON.parse(readFileSync(file, "utf8"));
+    catalogue.demo.cron = { path: "/api/cron/demo", schedule: "0 3 * * *" };
+    writeFileSync(file, JSON.stringify(catalogue));
+
+    const result = dryRun();
+
+    expect(result.cron?.status).toBe("written");
+    expect(existsSync(path.join(appRoot, "vercel.json"))).toBe(false);
   });
 });
 
@@ -455,6 +509,54 @@ describe("addFeature vitest", () => {
     expect(printed).toContain("pnpm add -D vitest");
     expect(printed).toContain('"test": "vitest run"');
     expect(readManifest(appRoot)!.features.vitest!.files).toHaveLength(2);
+  });
+});
+
+describe("addFeature jobs", () => {
+  const TEMPLATES = path.resolve(import.meta.dirname, "..", "..", "templates");
+  const add = () =>
+    addFeature("jobs", {
+      appRoot,
+      templatesDir: TEMPLATES,
+      frameworkVersion: "0.0.0",
+    });
+
+  it("writes the drain route and the handlers file the route reads", () => {
+    const r = add();
+
+    expect(r.written).toEqual([
+      "app/api/cron/jobs/route.ts",
+      "lib/job-handlers.ts",
+    ]);
+    const route = readFileSync(
+      path.join(appRoot, "app/api/cron/jobs/route.ts"),
+      "utf8"
+    );
+    // Behind the scheduler's secret, and draining the app's own handlers.
+    expect(route).toContain("withCronSecret");
+    expect(route).toContain('from "@/lib/job-handlers"');
+    expect(route).toMatch(/drain\(\s*handlers/);
+    // Inside its own time limit, so no job spends an attempt it had no time for.
+    expect(route).toContain("deadlineMs");
+    expect(route).toContain("maxDuration");
+    const handlers = readFileSync(
+      path.join(appRoot, "lib/job-handlers.ts"),
+      "utf8"
+    );
+    expect(handlers).toMatch(
+      /export const handlers: Record<string, JobHandler>/
+    );
+  });
+
+  it("schedules the drain every minute where the app has no vercel.json", () => {
+    add();
+
+    const config = JSON.parse(
+      readFileSync(path.join(appRoot, "vercel.json"), "utf8")
+    ) as { crons: { path: string; schedule: string }[] };
+    expect(config.crons).toEqual([
+      { path: "/api/cron/jobs", schedule: "* * * * *" },
+    ]);
   });
 });
 

@@ -22,6 +22,7 @@
 
 import { and, eq, gt, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 
+import { recordAuditEvent } from "@intelligo-dev/audit";
 import { db } from "@intelligo-dev/core/db";
 import {
   payments,
@@ -305,7 +306,7 @@ export async function settleLocalInvoice(
       log.error("Cancelling an expired local invoice failed", {
         workspaceId: payment.workspaceId,
         invoiceId: payment.invoiceId,
-        error: error instanceof Error ? error.message : String(error),
+        error,
       });
       return "pending";
     }
@@ -366,6 +367,18 @@ export async function settleLocalInvoice(
       workspaceId: payment.workspaceId,
       invoiceId: payment.invoiceId,
       reference: payment.reference,
+    });
+    await recordAuditEvent({
+      workspaceId: payment.workspaceId,
+      actorId: payment.userId,
+      actorKind: payment.userId ? "user" : "system",
+      action: "billing.local_payment.granted",
+      resourceKind: "payment",
+      resourceId: payment.invoiceId,
+      metadata: {
+        reference: payment.reference,
+        grant: "plan" in grant ? "plan" : "credits",
+      },
     });
   }
   return "paid";

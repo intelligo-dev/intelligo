@@ -15,7 +15,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Spinner } from "@/components/ui/spinner";
+import { CheckoutPending } from "@/components/billing/checkout-pending";
+
+/**
+ * Centred, at a reading width, with a gutter on a phone. Spelt out:
+ * `container` in Tailwind 4 sets a width and no margin or padding, so
+ * the card sat against the left edge and touched a phone's sides.
+ */
+const FRAME = "mx-auto w-full max-w-2xl px-4 py-16";
 
 interface CheckoutSuccessPageProps {
   searchParams: Promise<{ session_id?: string }>;
@@ -49,7 +56,7 @@ export default async function CheckoutSuccessPage({
 
     if (session.status === "complete" && session.isSubscriptionActive) {
       return (
-        <div className="container max-w-2xl py-16">
+        <div className={FRAME}>
           <Card className="border-success/30">
             <CardHeader className="text-center">
               <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-success/10">
@@ -116,32 +123,16 @@ export default async function CheckoutSuccessPage({
     }
 
     if (session.status !== "complete") {
+      // Asks again by itself; a completed session renders the card above.
       return (
-        <div className="container max-w-2xl py-16">
-          <Card>
-            <CardHeader className="text-center">
-              <CardTitle>{t("pending.title")}</CardTitle>
-              <CardDescription>{t("pending.description")}</CardDescription>
-            </CardHeader>
-            <CardContent className="flex justify-center">
-              <Spinner className="size-8 text-muted-foreground" />
-            </CardContent>
-            <CardFooter className="justify-center">
-              <Button
-                variant="outline"
-                render={<Link href="/settings/billing" />}
-                nativeButton={false}
-              >
-                {t("actions.checkBillingSettings")}
-              </Button>
-            </CardFooter>
-          </Card>
+        <div className={FRAME}>
+          <CheckoutPending />
         </div>
       );
     }
 
     return (
-      <div className="container max-w-2xl py-16">
+      <div className={FRAME}>
         <Card>
           <CardHeader className="text-center">
             <CardTitle>{t("received.title")}</CardTitle>
@@ -168,7 +159,7 @@ export default async function CheckoutSuccessPage({
     // generic thank-you and point at billing settings rather than
     // surfacing a Stripe error to someone who just completed checkout.
     return (
-      <div className="container max-w-2xl py-16">
+      <div className={FRAME}>
         <Card>
           <CardHeader className="text-center">
             <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-success/10">

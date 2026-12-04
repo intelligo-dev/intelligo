@@ -158,7 +158,7 @@ export function LocalPaymentModal({
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent closeLabel={t("close")} className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-center">
             {t("title", {

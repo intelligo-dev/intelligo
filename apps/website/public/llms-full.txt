@@ -30,16 +30,13 @@ Every one of these is yours from the first commit. Intelligo never overwrites th
 
 ## Configure the environment
 
-```bash
-cp .env.example .env.local
-```
-
-Two values are required before the app boots:
+`create` wrote `.env.local` for you: a copy of `.env.example` with a `BETTER_AUTH_SECRET` generated for this app. One value is left before the app boots:
 
 ```ini title=".env.local"
 DATABASE_URL=postgres://…
-BETTER_AUTH_SECRET=…   # any long random string
 ```
+
+An app created inside a pnpm workspace gets no file of its own, because it reads the workspace root's `.env.local`. There, copy `.env.example` yourself and set both `DATABASE_URL` and `BETTER_AUTH_SECRET` (any long random string: `openssl rand -base64 32`).
 
 `NEXT_PUBLIC_APP_URL` defaults to `http://localhost:3000`. Stripe keys, `CRON_SECRET` and `PLATFORM_ADMIN_EMAILS` can wait until you need billing, maintenance or the admin console.
 
@@ -140,7 +137,7 @@ Source: https://intelligo.dev/docs/getting-started/environment
 | `EMAIL_FROM` | The sender of every email, on a domain verified with Resend. Required with RESEND_API_KEY: there is no built-in sender, so sends fail without it. Loops ignores it and takes the sender from each template. The scaffold sets `Acme <noreply@example.com>`. |
 | `APP_NAME`<br>`SUPPORT_EMAIL` | The product's name in every email's heading and footer; defaults to the display name in EMAIL_FROM. SUPPORT_EMAIL is the address the footer offers for replies; without it the footer offers none. The scaffold sets `Acme`. |
 | `LOOPS_API_KEY` | Loops sends by template id instead of HTML: map each template with LOOPS_TRANSACTIONAL_ID_&lt;KEY>, e.g. LOOPS_TRANSACTIONAL_ID_VERIFY_EMAIL. |
-| `EMAIL_PROVIDER` | With both keys set Resend wins; force one with resend \| loops \| console. |
+| `EMAIL_PROVIDER` | With both keys set Resend wins; force one with resend \| loops \| console. For a provider of your own (SES, Postmark, SMTP), set custom and bind it in lib/intelligo.ts with setEmailProvider from @intelligo-dev/core/email. |
 | `STRIPE_SECRET_KEY`<br>`STRIPE_WEBHOOK_SECRET` | Stripe. Billing pages say "not configured" until these are set; the webhook at /api/webhooks/stripe verifies with the secret. |
 | `STORAGE_BUCKET`<br>`STORAGE_REGION`<br>`STORAGE_ENDPOINT`<br>`STORAGE_ACCESS_KEY_ID`<br>`STORAGE_SECRET_ACCESS_KEY` | File storage for chat attachments in stored mode, on any S3-compatible bucket. Read by s3StorageFromEnv() once lib/intelligo.ts binds it with setStorageAdapter() (see @intelligo-dev/core's README). The bucket and both keys go together; the region defaults to auto. |
 | `PAYMENT_MODE` | Which registered payment provider serves payments outside Stripe (registerPaymentProvider in the composition root). Defaults to the in-memory mock, which production refuses. |
@@ -148,7 +145,9 @@ Source: https://intelligo.dev/docs/getting-started/environment
 | `INTELLIGO_ALLOW_STUB_MODEL` | The stub refuses to reply in a production build, so a deployment that never bound a model fails loudly. Set to 1 for one meant to run on it. |
 | `CRON_SECRET` | Bearer token your scheduler sends to /api/cron/maintenance (`intelligo add maintenance`). At least 32 characters. |
 | `LOG_LEVEL` | How much the server logs: fatal, error, warn, info, debug or trace. Defaults to info in production and debug elsewhere. |
+| `LOG_FULL_IDS` | In production the log shortens every id. Set to 1 to write the ids of runs, requests, jobs and conversations whole, so a line can be looked up against its row. Ids of people and workspaces stay shortened. |
 | `PLATFORM_ADMIN_EMAILS` | Comma-separated emails allowed to reach the Intelligo admin console. Closed by default: with no value, nobody is a platform admin. |
+| `PLATFORM_ADMIN_REQUIRE_2FA` | Set to true to refuse the console to a platform admin who has not turned two-step sign-in on (Settings, Security). |
 | `ACCOUNT_DELETION_GRACE_DAYS` | Days a deleted account can still be restored before it is purged (default 30). The restore screen and the purge both read it. |
 
 ---
@@ -462,7 +461,13 @@ export type QuotaRefusalCode =
   | "billing_not_configured"
   | "unknown_model"
   /** The deployment's spend cap (`registerSpendCap`), not the workspace's balance. */
-  | "spend_cap_reached";
+  | "spend_cap_reached"
+  /**
+   * The workspace's lock was not free within `setWorkspaceLockTimeout`:
+   * nothing was decided, and the same request may be sent again. Never
+   * returned while no timeout is set.
+   */
+  | "workspace_busy";
 ```
 
 | Code                     | Meaning                                                                            | From `/api/chat`             |
@@ -582,6 +587,7 @@ pnpm exec shadcn add @intelligo/onboarding
 pnpm exec shadcn add @intelligo/dashboard
 pnpm exec shadcn add @intelligo/artifacts
 pnpm exec shadcn add @intelligo/privacy-settings
+pnpm exec shadcn add @intelligo/security-settings
 pnpm exec shadcn add @intelligo/chat
 pnpm exec shadcn add @intelligo/chat-panel
 pnpm exec shadcn add @intelligo/chat-widget
@@ -596,7 +602,7 @@ pnpm exec shadcn add @intelligo/admin-console
 | [pricing](/blocks/pricing) | [route-error](/blocks/route-error) | — | — |
 | [usage](/blocks/usage) | [pricing](/blocks/pricing), [route-error](/blocks/route-error) | `i18n/navigation` | — |
 | [invitation-accept](/blocks/invitation-accept) | [route-error](/blocks/route-error), [team-settings](/blocks/team-settings) | `i18n/navigation` | — |
-| [app-shell](/blocks/app-shell) | — | `i18n/navigation`, `i18n/routing`, `lib/utils` | — |
+| [app-shell](/blocks/app-shell) | — | `i18n/navigation`, `i18n/routing`, `lib/intelligo`, `lib/utils` | — |
 | [settings-shell](/blocks/settings-shell) | — | `i18n/navigation` | — |
 | [workspace-settings](/blocks/workspace-settings) | [route-error](/blocks/route-error) | `i18n/navigation` | — |
 | [auth-login](/blocks/auth-login) | [route-error](/blocks/route-error) | `i18n/navigation` | — |
@@ -615,6 +621,7 @@ pnpm exec shadcn add @intelligo/admin-console
 | [dashboard](/blocks/dashboard) | [route-error](/blocks/route-error) | `i18n/navigation` | — |
 | [artifacts](/blocks/artifacts) | [route-error](/blocks/route-error) | `i18n/navigation` | — |
 | [privacy-settings](/blocks/privacy-settings) | [route-error](/blocks/route-error) | — | — |
+| [security-settings](/blocks/security-settings) | [route-error](/blocks/route-error) | `i18n/navigation` | — |
 | [chat](/blocks/chat) | [route-error](/blocks/route-error) | `hooks/use-mobile`, `i18n/navigation`, `i18n/routing`, `lib/intelligo`, `lib/utils` | — |
 | [chat-panel](/blocks/chat-panel) | [chat](/blocks/chat) | `lib/utils` | — |
 | [chat-widget](/blocks/chat-widget) | [chat](/blocks/chat) | `i18n/navigation`, `lib/utils` | — |
@@ -670,7 +677,7 @@ than take the error screen down with it.
 
 ### `lib/shell-config.tsx`
 
-Runs on the server. Exports `ShellConfig`, `shellConfig`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/app-shell/lib/shell-config.tsx)
+Runs on the server. Exports `shellConfig`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/app-shell/lib/shell-config.tsx)
 
 What your product adds around the app shell, without editing
 `layout.tsx` or `components/shell/*`. Every slot is optional and takes
@@ -693,9 +700,9 @@ For example:
 ```ts
 import { TrialBanner } from "@/components/trial/trial-banner";
 
-export const shellConfig: ShellConfig = {
+export const shellConfig = defineShellConfig({
   bannerTop: TrialBanner,
-};
+});
 ```
 
 With the chat item installed, its conversation history goes in the
@@ -704,10 +711,12 @@ sidebar — the chat page has no list of its own:
 ```ts
 import { ChatHistory } from "@/components/chat/chat-history";
 
-export const shellConfig: ShellConfig = {
+export const shellConfig = defineShellConfig({
   sidebarContent: ChatHistory,
-};
+});
 ```
+
+The contract, with every slot, is `lib/seams/shell.ts`.
 
 ### `lib/nav-config.ts`
 
@@ -1291,7 +1300,7 @@ is what makes the server's answer match the composer's offer.
 
 ### `lib/chat-renderers.tsx`
 
-Bundled for the browser: no server imports, no secrets. Exports `ToolPartState`, `CanvasRef`, `ToolRendererActions`, `ToolRendererProps`, `ToolActivityRow`, `ToolRenderer`, `DataRendererProps`, `TOOL_RENDERERS`, `DATA_RENDERERS`, `resolveToolRenderer`, `hasToolRenderer`, `hasToolCard`, `getToolRenderer`, `getDataRenderer`, `toolLabel`, `DefaultToolCard`, `ArtifactLinkCard`, `parseUnifiedDiff`, `FileDiffCard`, `ImageGenerationCard`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/chat/lib/chat-renderers.tsx)
+Bundled for the browser: no server imports, no secrets. Exports `TOOL_RENDERERS`, `DATA_RENDERERS`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/chat/lib/chat-renderers.tsx)
 
 How a tool, and any runtime's data part, shows up in the chat.
 
@@ -1299,8 +1308,15 @@ This is the extension point a product uses most. Adding a tool to
 the agent is one entry in `TOOL_RENDERERS` below — a plain object
 literal in source you own; there is no `register()` call, nothing
 runs as an import side effect, and a product package's
-card compiles against the structural props here rather than against
-the AI SDK's types.
+card compiles against the structural props in
+`components/chat/renderers/types.ts` rather than against the AI
+SDK's types.
+
+This file holds the two maps and nothing else. The shapes its
+entries are written against, the cards the chat ships and the code
+that reads the maps live under `components/chat/renderers/`, which
+`intelligo sync` keeps current: a release can add a prop or fix a
+card without this file, which is yours, having to change.
 
 A tool call is either a row in the activity stream — the one-line
 "Searched the web ▸" the agent's work folds into — or its own card.
@@ -1338,7 +1354,7 @@ names and render on the activity timeline.
 
 ### `lib/chat-canvas-config.tsx`
 
-Bundled for the browser: no server imports, no secrets. Exports `CanvasContentProps`, `CanvasActionContext`, `CanvasAction`, `CanvasToolbarItem`, `CanvasKind`, `fileNameOf`, `DEFAULT_CANVAS_KINDS`, `CANVAS_KINDS`, `resolveCanvasKind`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/chat/lib/chat-canvas-config.tsx)
+Bundled for the browser: no server imports, no secrets. Exports `CANVAS_KINDS`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/chat/lib/chat-canvas-config.tsx)
 
 Canvas kinds — how a document opened beside the chat is shown and
 edited, by `kind`. Consumer-owned, a plain object literal.
@@ -1348,11 +1364,10 @@ A kind is the content component plus, optionally, its glyph and name
 `preview` beside the source for content that has one, the extension
 a download gets, actions in the panel's header (run, publish) and
 toolbar items that send a message about the document ("Polish the
-wording"). The framework ships `text` (ProseMirror over markdown),
-`code` (CodeMirror, with a live preview for HTML and SVG), `sheet`
-(a CSV grid) and `image`; a product adds its own — a `report` kind
-that renders its JSON as a designed page, a `diagram` kind on a graph
-library — by adding an entry here:
+wording"). The framework ships `text`, `code`, `sheet` and `image`
+(`@/components/chat/canvas/kinds`); a product adds its own — a
+`report` kind that renders its JSON as a designed page, a `diagram`
+kind on a graph library — by adding an entry here:
 
 ```ts
 import { ReportCanvas } from "@/components/reports/report-canvas";
@@ -1363,23 +1378,23 @@ export const CANVAS_KINDS: Record<string, CanvasKind> = {
 };
 ```
 
-The editors load lazily: a document that is still streaming, or one
-the reader may not edit, renders on the light viewers below and
-never pulls the editor bundle. The chat's `saveArtifact` tool and
+A content component of your own takes `CanvasContentProps`, from
+`@/components/chat/canvas/types`. The chat's `saveArtifact` tool and
 `createArtifactWriter` name a kind; the canvas looks it up here and
 falls back to `text` for one it does not know, so nothing renders
 blank.
 
 ### `lib/chat-config.tsx`
 
-Bundled for the browser: no server imports, no secrets. Exports `ChatHeaderRightProps`, `ChatAgentIdentity`, `ChatAttachmentsConfig`, `ChatCommand`, `ChatMention`, `ChatMentionsConfig`, `ChatConfig`, `chatConfig`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/chat/lib/chat-config.tsx)
+Bundled for the browser: no server imports, no secrets. Exports `chatConfig`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/chat/lib/chat-config.tsx)
 
 Chat composition config — the consumer-owned extension point for
 everything a product adds to the chat surface without editing an
 installed component.
 
-Every seam is optional — a fresh install ships this file with an
-empty `chatConfig`, so the chat surface renders its baseline UI:
+Every field is optional — a fresh install ships this file with an
+empty `chatConfig`, so the chat surface renders its baseline UI. The
+contract, with what each field does, is `lib/seams/chat.ts`:
 
  - `agent`: the identity shown in the conversation header — a
    name and optional icon/emoji. Omit it (the default) and the
@@ -1408,6 +1423,8 @@ empty `chatConfig`, so the chat surface renders its baseline UI:
  - `mentions`: an `@` picker — files, pages, knowledge bases — with a
    search you bind; the pick lands in the message as `@label` and in
    the turn's `body.mentions` for `resolveAgent`.
+ - `imageHosts`, `linkHosts`: where a reply's images may load from
+   and its links may point.
  - `sendAutomaticallyWhen`: an auto-continuation predicate, passed to
    `useChat`. Default: continue after tool results and after approval
    answers, which is what a tool loop and a gated tool need.
@@ -1418,12 +1435,12 @@ this is consumer-owned source, not a package import:
 ```ts
 import { ExportReportButton } from "@/components/support/export-report-button";
 
-export const chatConfig: ChatConfig = {
+export const chatConfig = defineChatConfig({
   agent: { id: "support-assistant", name: "Support Assistant", icon: "🎧" },
   starters: ["support.starters.refund", "support.starters.shipping"],
   headerRight: ExportReportButton,
   attachments: { accept: ["image/png", "image/jpeg", "application/pdf"], maxBytes: 5_000_000 },
-};
+});
 ```
 
 ### `lib/chat-server-config.ts`
@@ -1627,6 +1644,8 @@ pnpm dlx @intelligo-dev/cli create my-app --locales mn,en
 
 The first locale is the default. `intelligo sync` updates a shipped translation the way it updates English: a value you have not changed takes the new release's text, and one you reworded is kept.
 
+The blocks are laid out left to right. A right-to-left language can be translated, but the layouts are not mirrored for it in this release.
+
 ## Add a locale
 
 1. Add it to `i18n/routing.ts`. The scaffold writes:
@@ -1660,6 +1679,29 @@ A missing file or key renders in the default locale; `messages/en` stays the ref
 
 Voice input in the composer recognises speech in the page's language, the `lang` on `<html>` that the locale sets.
 
+## Emails
+
+The emails the framework sends (the welcome, the verification link, the password reset, an invitation, the billing notices) are not pages, so they are not in the message files: they are written in English in the package. `setEmailCopy` from `@intelligo-dev/core/email`, bound in the composition root, is asked before each one goes out and may answer with its subject and its body in the recipient's language; what it does not answer for is sent as written.
+
+The resolver is given the language the recipient chose (`locale`, from `users.preferred_language`), which is null for an address with no account.
+
+## Notifications
+
+A notification is stored once, in English, and shown many times. The `notifications` block writes each from its messages by type: `types.<type>.title` and `types.<type>.message` in `notifications.json`, filled from what the notification recorded, with amounts in the reader's locale. The stored text shows for a type the messages do not name, so a notification of your own reads as you wrote it until you add its two keys:
+
+```json title="messages/mn/notifications.json"
+{
+  "types": {
+    "digest_ready": {
+      "title": "Тойм бэлэн боллоо",
+      "message": "Энэ долоо хоногт {count, number} зүйл болсон байна."
+    }
+  }
+}
+```
+
+A message may name the text and numbers in the `metadata` you passed to `createNotification`.
+
 ## Your own strings
 
 Add keys for your own routes to the relevant namespace — navigation labels go in `messages/<locale>/app-shell.json`, chat starters in `chat.json` — or add a new namespace file for a page of your own.
@@ -1681,7 +1723,7 @@ The chat speaks the AI SDK's `UIMessage` — text, reasoning, tool calls with th
 A tool with no entry renders as a **row** in the agent's activity stream ("Searched the web ▸"). An entry turns it into a **card**, or refines the row:
 
 ```tsx title="lib/chat-renderers.tsx"
-export const TOOL_RENDERERS: Record<string, ToolRenderer | ComponentType<ToolRendererProps>> = {
+export const TOOL_RENDERERS: Record<string, ToolRendererEntry> = {
   saveArtifact: { component: ArtifactLinkCard, canvas: { kind: "text" } },
   getWeather: WeatherCard,
   lookupInvoice: { label: "invoices.lookingUp" },
@@ -1698,6 +1740,16 @@ export const TOOL_RENDERERS: Record<string, ToolRenderer | ComponentType<ToolRen
 | `canvas`    | The output also lives in the side panel; `lib/chat-canvas-config.tsx` decides how its `kind` renders                        |
 
 There is no `register()` call: the object is plain source, populated at build time.
+
+The seam holds the two maps and nothing else. The props a card takes (`ToolRendererProps`, in `components/chat/renderers/types.ts`), the cards the chat ships (`components/chat/renderers/cards.tsx`) and the code that reads the maps are installed files that `intelligo sync` keeps current, so a release can add a prop or fix a card without touching your seam. A card of your own imports its props from there:
+
+```tsx title="components/chat/tools/weather-card.tsx"
+import type { ToolRendererProps } from "@/components/chat/renderers/types";
+
+export function WeatherCard({ output, state }: ToolRendererProps) {
+  // …
+}
+```
 
 ## Cards can act
 
@@ -1788,6 +1840,31 @@ WebSocket driver and anything else takes node-postgres, unless
 filters on `workspaceId`; `workspaceEq` and `withWorkspaceFilter` make that the
 short way to write one.
 
+The logger writes one JSON line per call. Credential fields are always
+replaced, and anything shaped like a secret is taken out of an error's text;
+in production emails and ids are shortened (`LOG_FULL_IDS=1` keeps the ids of
+runs, requests, jobs and conversations whole, so a line can be looked up
+against its row). Work wrapped in `withLogContext` carries its fields on
+every line, and `setLogSink` hands each written line to a function of yours:
+
+```ts
+import {
+  requestIdFrom,
+  setLogSink,
+  withLogContext,
+} from "@intelligo-dev/core/logger";
+
+// Once, from the composition root: an error tracker's breadcrumbs, a
+// log service's client. The record is already redacted.
+setLogSink((record) => tracker.addBreadcrumb(record));
+
+// Around a unit of work. The chat route and the guards of
+// `@intelligo-dev/next/route` do this for a request already.
+await withLogContext({ requestId: requestIdFrom(request.headers) }, () =>
+  handle(request)
+);
+```
+
 The leaves import nothing, so a client bundle, an edge runtime or another
 package can reach them without pulling in the database:
 
@@ -1826,6 +1903,18 @@ can.
 | `/request-context` | Where the framework reads the request's headers from; bound by the adapter             |
 | `/prompt`          | Prompt-injection sanitisation for user text bound for a system prompt; imports nothing |
 | `/env`             | Environment validation                                                                 |
+| `/testing`         | For an app's tests: the database they may write to, and one connection to it           |
+
+`/testing` is for integration tests, never an app's own code.
+`useTestDatabase()` points the framework at `TEST_DATABASE_URL` (or at
+`DATABASE_URL` under a test runner) and throws in production;
+`testClient()` is one raw `pg` connection to it for fixtures and assertions,
+and `closeTestClient()` ends it.
+
+`describeComposition()` from `/registry` lists every registry of the process
+by key, with whether it holds anything and how many entries, and no values:
+what the composition root bound here, safe to show an operator. The admin
+console's health page shows it.
 
 ## Storage
 
@@ -1886,9 +1975,36 @@ A fact the person wrote (`explicit_user_input`) is not replaced by an
   unconfirmed `llm_extraction` is what a model read, a confirmed one is what
   the person agreed to, and `explicit_user_input` is what they wrote.
 
+What is not a fact is a memory: a decision, an insight, a summary of a
+conversation. `recordMemory(actor, { kind, content, importance })` stores
+one, `listMemories(actor)` reads them, the most important first, and
+`deleteMemory(actor, id)` removes one, each write in the same audit trail
+by id and kind, never by its text. `getProfileSnapshot(actor)` reads what
+`saveProfileSnapshot` stored. No embedding is written: a product that
+searches by meaning computes and stores its own.
+
 How facts reach a model is the product's: `listFacts(actor)` in
-`prepareMessages`, through `sanitizeForSystemPrompt` into the system prompt,
-or a tool the agent calls when it needs them.
+`prepareMessages`, or a tool the agent calls when it needs them. Into a
+system prompt they go through `renderFactsForPrompt`:
+
+```ts
+import { listFacts, renderFactsForPrompt } from "@intelligo-dev/core/identity";
+
+const facts = renderFactsForPrompt(await listFacts(actor), {
+  maxChars: 1_500,
+  minConfidence: 0.6,
+});
+const system = facts
+  ? `${basePrompt}\n\nWhat the user has told you about themselves:\n${facts}`
+  : basePrompt;
+```
+
+It writes one `- category: value` line per fact, in `listFacts` order, up
+to `maxChars` and never part of a line. A fact's value is text a model
+wrote down from what someone said, so each one passes
+`sanitizeForSystemPrompt`, and a line that would make the whole read as an
+instruction is left out: what it returns never trips
+`detectPromptInjection`.
 
 ## Notifications
 
@@ -1900,6 +2016,57 @@ link: a relative path the app's locale-aware navigation resolves, such as
 composer. How often a person hears from the product, and which reminder
 wins, is the product's policy: keep it in a table of your own, keyed by
 workspace, user and kind, beside the `createNotification` call.
+
+## Email through a provider of your own
+
+Resend and Loops are chosen from their keys. Anything else with a `send`
+(SES, Postmark, an SMTP relay) is bound from the composition root, before
+`assertEnv()`, with `EMAIL_PROVIDER=custom` in the environment:
+
+```ts
+import { setEmailProvider } from "@intelligo-dev/core/email";
+
+setEmailProvider({
+  async send({ to, subject, html, from, replyTo }) {
+    const { messageId } = await ses.send({ to, subject, html, from, replyTo });
+    return { id: messageId };
+  },
+});
+```
+
+Both halves are needed. The variable is read when the auth module loads and
+is what holds sign-ups for email verification; the binding sends. Startup
+refuses the variable with nothing bound, and warns about a binding without the
+variable. A send that throws is tried again unless the error carries a
+`statusCode` of 4xx other than 429.
+
+## Emails in your own words
+
+The emails the framework sends itself are written in English. `setEmailCopy`
+binds a resolver that is asked before each one goes out and may answer with
+its subject, its body (a React Email element, or HTML) or both. What it does
+not answer for is sent as written, and a resolver that throws costs the
+translation, never the email:
+
+```tsx
+import { setEmailCopy } from "@intelligo-dev/core/email";
+
+setEmailCopy(async ({ key, variables, locale }) => {
+  const t = await messagesFor(locale ?? "en");
+  if (key === "welcome") {
+    return { subject: t.welcome.subject, react: <Welcome {...variables} /> };
+  }
+  return null;
+});
+```
+
+`locale` is the language the recipient chose (`users.preferred_language`), or
+the one a caller of `sendEmail` named with `locale`. It is null for an address
+with no account, such as someone being invited, and which language that email
+is in is yours to say. The keys are `welcome`, `verify-email`, `password-reset`,
+`workspace-invitation`, `quota-warning`, `quota-exceeded`, `trial-warning`,
+`trial-depleted`, `trial-expiry`, `payment-failed` and
+`subscription-confirmed`.
 
 ## Environment
 
@@ -1936,6 +2103,7 @@ chain to tables that already exist.
 - `@intelligo-dev/core/money`
 - `@intelligo-dev/core/request-context`
 - `@intelligo-dev/core/prompt`
+- `@intelligo-dev/core/testing`
 - `@intelligo-dev/core/logger`
 
 [npm](https://www.npmjs.com/package/@intelligo-dev/core) · [source](https://github.com/intelligo-dev/intelligo/tree/main/packages/core)
@@ -2029,11 +2197,33 @@ every other guard treats that session as signed out. After it,
 `purgeDeletedAccounts`, called from the maintenance route, deletes the
 account and erases the user from the memory audit.
 
+`@intelligo-dev/auth/testing` is for an app's integration tests.
+`createTestWorkspace(prefix)` signs two users up through Better-Auth and has
+the second join the first one's workspace by invitation; `asActor(actor, fn)`
+runs a call as one of them. `leaks(outcome, victim, args)` lists what of
+another workspace's is in an answer, and `fingerprintRows(workspace)` hashes
+every row reachable from a workspace, in every table that names one, so a
+test can assert that nothing moved. `dropTestWorkspaces` removes them.
+
+```ts
+import {
+  asActor,
+  createTestWorkspace,
+  leaks,
+} from "@intelligo-dev/auth/testing";
+
+const mine = await createTestWorkspace(`mine-${Date.now()}`);
+const theirs = await createTestWorkspace(`theirs-${Date.now()}`);
+const outcome = await asActor(mine.owner, () => listOrders(theirs.workspaceId));
+expect(leaks(outcome, theirs, [theirs.workspaceId])).toEqual([]);
+```
+
 ## Entry points
 
 - `@intelligo-dev/auth`
 - `@intelligo-dev/auth/client`
 - `@intelligo-dev/auth/edge`
+- `@intelligo-dev/auth/testing`
 
 [npm](https://www.npmjs.com/package/@intelligo-dev/auth) · [source](https://github.com/intelligo-dev/intelligo/tree/main/packages/auth)
 
@@ -2241,6 +2431,26 @@ at nothing against the cap and its tokens count when it settles. The price
 is in the deployment's currency and the provider cost in US dollars, a whole
 number of micros, zero or more: anything else is refused before the run is
 held or recorded.
+
+## A bounded wait for a workspace's lock
+
+Admission, a hold's extension, settlement and a credit adjustment each take
+one lock per workspace for the length of their transaction. By default a
+transaction waits for it as long as it takes, so one that stalls while
+holding it leaves every later request for that workspace waiting on a pooled
+connection. `setWorkspaceLockTimeout(3_000)`, called once from the composition
+root, bounds the wait:
+
+- admission and extension refuse with `workspace_busy` and a `retryAt` a
+  second away, having decided nothing; the chat transport answers 429
+  `RATE_LIMITED` with `reasonCode: "workspace_busy"` and `Retry-After`;
+- settlement, whose charge is owed, waits again, three times in all, before
+  the timeout becomes its error and the execution is left for `reconcile`;
+- a credit adjustment or reversal throws Postgres' `55P03` to its caller.
+
+It is off unless set. Choose a value above a settlement's usual length and
+well under the route's time limit, and watch the refusals before relying on
+it.
 
 ## Rate limits and the payment provider
 
@@ -2457,9 +2667,61 @@ whose process died: it asks `findSettlement` whether the charge committed,
 confirms it onto the row or re-runs settlement from the recorded usage. A
 `running` row that outlived the threshold is charged the usage `run.progress()`
 recorded on it while the run went on — a multi-step run calls it after each
-model call — and failed, its hold released, when nothing was recorded. `findStaleExecutions` finds
-the candidates; `listExecutions`, `summarizeExecutions` and
+model call — and failed, its hold released, when nothing was recorded. The
+threshold counts from when the run was last heard from: each `run.progress()`
+and each extended hold stamps `last_progress_at`, so a long run that still
+reports its steps is left alone, and one that never reports is counted from
+its start. `findStaleExecutions` finds the candidates by the same rule; `listExecutions`, `summarizeExecutions` and
 `summarizeExecutionsByDay` read the record for a usage page.
+
+## A model call outside the chat transport
+
+A job, a route of your own or a script wraps its model call with the runner,
+which begins the execution, settles what the result reports and releases the
+hold when the call throws:
+
+```ts
+import { runWithExecution } from "@intelligo-dev/executions/runner";
+
+const result = await runWithExecution(
+  { executions, workspaceId, userId, capability: "report.write", model },
+  () => generateText({ model: provider(model), prompt })
+);
+```
+
+It reads the usage shapes providers emit (`totalUsage` before `usage`, cache
+counts under any of their spellings) and settles against the model the run
+was admitted with. A refusal throws `ExecutionRefusedError` with the
+entitlement's `reasonCode`. `streamWithExecution` hands back the stream with
+`settle` and `abort` for a run whose usage is known only at its end.
+
+Work the deployment gives away, such as a welcome message or a nightly
+digest, is begun with `billTo: "platform"`, on `executions.begin` or either
+runner:
+
+```ts
+await runWithExecution(
+  {
+    executions,
+    workspaceId,
+    capability: "digest.write",
+    model,
+    billTo: "platform",
+  },
+  () => generateText({ model: provider(model), prompt })
+);
+```
+
+The run is admitted whatever the workspace has left and nothing of the
+workspace's is held or charged. It stays the workspace's run: it is on its
+execution list and in its usage records, with a charge of zero and the real
+provider cost, and a registered spend cap still holds it, counts it and can
+refuse it. `reconcile()` settles such a run the same way, from the payer the
+row holds.
+
+One request id is one attempt. A retried job begins a new execution; passing
+an earlier attempt's `requestId` again throws `request_id_taken`, which means
+that attempt exists and is settled or will be reconciled.
 
 ## Model pricing
 
@@ -2501,6 +2763,7 @@ figures as money in micros.
 
 - `@intelligo-dev/executions`
 - `@intelligo-dev/executions/pricing`
+- `@intelligo-dev/executions/runner`
 - `@intelligo-dev/executions/db`
 
 [npm](https://www.npmjs.com/package/@intelligo-dev/executions) · [source](https://github.com/intelligo-dev/intelligo/tree/main/packages/executions)
@@ -2572,7 +2835,7 @@ route to get:
 | `cors`                        | Origins an embedded widget may call from                                                                                                                                                                                            |
 | `deriveTitle`                 | The conversation's title, sync or model-written                                                                                                                                                                                     |
 | `persist`                     | Where the turn's messages go                                                                                                                                                                                                        |
-| `onTurn`                      | Telemetry: start, complete, fail, refuse, approval, feedback                                                                                                                                                                        |
+| `onTurn`                      | Telemetry: start, step, complete, fail, refuse, approval, feedback                                                                                                                                                                  |
 | `messages(request)`           | Refusal copy in the caller's locale                                                                                                                                                                                                 |
 | `authenticate`, `rateLimit`   | The defaults are the framework's; a worker or a test can replace them                                                                                                                                                               |
 
@@ -2623,6 +2886,39 @@ already spent, so a refused turn still pays for its summary. An
 unregistered `model` throws `UnknownModelError` at the call rather than
 bill at another model's price.
 
+A turn the product itself will not run is refused by throwing
+`ChatTurnRefusal` from `resolveAgent` or `prepareMessages`:
+
+```ts
+import { ChatTurnRefusal } from "@intelligo-dev/chat";
+
+prepareMessages: async (turn, messages) => {
+  if (!(await profileComplete(turn.actor))) {
+    throw new ChatTurnRefusal({
+      reasonCode: "profile_incomplete",
+      message: t("chat.completeProfileFirst"),
+    });
+  }
+  return { messages };
+},
+```
+
+The transport answers 422 `REFUSED` (or the 400 or 403 the refusal names)
+with that message and `reasonCode`, fires `onTurn.refuse` and not
+`onTurn.fail`, and starts no run; tokens already reported with
+`turn.addUsage` are still charged. The message is shown as it is, so it is
+written in the reader's language. Any other throw is still a 500.
+
+Once a turn is admitted, `turn.executionId` and `turn.requestId` name the
+execution it is billed as: what a trace span or a product's own record
+carries to be joined to the charge. Both are undefined in `resolveAgent` and
+`prepareMessages`, which run before admission.
+
+When the default window leaves earlier messages out of what the model is
+shown, the stream carries a transient `data-chat-compaction` part; the
+registry's chat page tells the reader. A product that windows for itself
+(`prepareMessages`, `windowing: false`) writes its own with `turn.write`.
+
 `turn.state` is a `Map` that lives for one request and is shared by every
 seam that receives the turn — `resolveAgent`, `prepareMessages`, tools,
 `streamTurn`, `persist`, the `onTurn` events — so what one of them reads
@@ -2669,7 +2965,17 @@ for a public page; who a share link opens for is
 the composition root: `"public"` (anyone with the link, the default),
 `"workspace"` (signed-in members of the conversation's workspace) or `"off"`
 (no link opens, publishing is refused and the share button is not shown).
-`recordChatFeedback` records a vote and tells the hook.
+A product whose customers decide this for themselves binds
+`setConversationSharingResolver((workspaceId) => mode)` beside it, and each
+workspace then follows its own answer; a resolver that throws is read as
+`"off"`. A workspace's owner sees what it has shared, and takes a link back,
+on the workspace settings page (`listSharedConversations` and
+`unshareConversation`, which the caller authorizes).
+`recordChatFeedback` records a vote and tells `onTurn.feedback`, with what
+produced the reply read from the stored message: the conversation's
+`agentId`, the `modelId` the reply ran on and its `executionId`, so a
+thumbs-down can be counted per model and traced to its run. A `reason` the
+page collected is kept with the vote and passed on.
 Stored attachments mount two more handlers, `createChatUploadHandler` and
 `createChatAttachmentHandler`.
 
@@ -2702,6 +3008,30 @@ reply's metadata carries `stopReason: "hold_refused"` and the port's code
 as `stopCode`, which the `chat` item reads to say whose limit ended the
 reply, and `onTurn.complete` gets `stopReason` and `holdRefusal` with
 that code. A `streamTurn` runtime runs its own loop and is held whole.
+
+A runtime that switches to another model when the first fails declares the
+models it may answer with as the agent's `fallbackModelIds`. Admission then
+holds for the dearest of those and the turn's own model, so the hold covers
+whichever answers, and the runtime names the one that did by setting
+`turn.answeredBy`: the turn is settled at that model's price, and stored and
+reported under it. A model the agent did not declare is ignored with a
+warning, and the turn settles as the model it began on. The transport itself
+retries nothing.
+
+```ts
+resolveAgent: async () => ({
+  id: "support",
+  systemPrompt,
+  modelId: "anthropic/claude-sonnet-4-6",
+  fallbackModelIds: ["openai/gpt-5.4-mini"],
+}),
+streamTurn: (turn, prepared) =>
+  runWithFallback(prepared, {
+    onFallback: (modelId) => {
+      turn.answeredBy = modelId;
+    },
+  }),
+```
 
 `getChatQuotaState({ modelId })` is the same decision as a read, for a
 page that wants to say so before a turn is spent; `getChatQuotaStates({
@@ -2805,6 +3135,25 @@ export const DELETE = withWorkspace<{ params: Promise<{ id: string }> }>(
 );
 ```
 
+`errorResponse(error)` ends a handler's `catch` for an error the route has no
+answer of its own for. A typed error of the framework's (a service's
+`not_found`, `forbidden`, `invalid_input`, a guard's refusal) becomes its
+status and `{ "error": <code> }`; anything else is logged whole and answered
+as a 500 whose body is `{ "error": "internal_error" }`. The error's message
+never reaches the response:
+
+```ts
+import { errorResponse, withWorkspace } from "@intelligo-dev/next/route";
+
+export const GET = withWorkspace(async (request, { workspace, user }) => {
+  try {
+    return Response.json(await conversations.getConversation(actor, id));
+  } catch (error) {
+    return errorResponse(error);
+  }
+});
+```
+
 A route that begins an execution answers a refused one with
 `executionRefusalResponse(run)`: 402 `QUOTA_EXCEEDED` for what the workspace
 can fix by paying, 503 for what only the deployment can (`MODEL_UNAVAILABLE`,
@@ -2819,8 +3168,52 @@ registry item's actions:
 import type { ActionResult } from "@intelligo-dev/next";
 ```
 
+`actionFailure(scope, error, message)` ends an action's `catch` for an error
+it has no copy of its own for. It logs the error itself under `scope` (stack
+and cause; the logger takes credentials out of the text) and returns
+`message` as the failure, so the error's own text never reaches the form. A
+caller the auth guard refused is not logged:
+
+```ts
+import { actionFailure } from "@intelligo-dev/next";
+
+try {
+  await orders.cancel(id);
+  return { success: true, data: undefined };
+} catch (error) {
+  if (isOrderError(error)) return { success: false, error: t(error.code) };
+  return actionFailure("orders", error, t("errors.generic"));
+}
+```
+
+Every route under `withAuth`, `withWorkspace`, `withRole` or `withCronSecret`
+runs under its request's id — the `x-request-id` it arrived with, or a new
+one — so each line the handler and the code below it log carries
+`requestId`.
+
+`contentSecurityPolicy(options)` from `@intelligo-dev/next/csp` writes a
+policy for scripts, styles, images, frames and form targets as a
+`Content-Security-Policy-Report-Only` header: the browser reports what it
+would block and blocks nothing, until you send the same value under the
+enforcing name. It returns the `{ key, value }` pair `headers()` in
+`next.config.mjs` takes, allows the app itself by default, and takes the
+hosts your pages use (`script`, `connect`, `img`, `frame`, `formAction`), a
+per-request `nonce`, a `reportUri` and `development`. A source that is not
+a scheme or a host throws:
+
+```js
+// next.config.mjs
+import { contentSecurityPolicy } from "@intelligo-dev/next/csp";
+
+const reported = contentSecurityPolicy({
+  development: process.env.NODE_ENV !== "production",
+  img: ["https://lh3.googleusercontent.com"],
+});
+```
+
 The subpaths are separate so that binding the request context does not load
-the configured Better-Auth server instance.
+the configured Better-Auth server instance, and so that `/csp`, which imports
+nothing, loads from a config file.
 
 ## Why a package
 
@@ -2833,6 +3226,7 @@ it anywhere else — is what makes that true.
 
 - `@intelligo-dev/next`
 - `@intelligo-dev/next/auth`
+- `@intelligo-dev/next/csp`
 - `@intelligo-dev/next/route`
 
 [npm](https://www.npmjs.com/package/@intelligo-dev/next) · [source](https://github.com/intelligo-dev/intelligo/tree/main/packages/next)
@@ -2885,6 +3279,30 @@ reads the trail most recent first, paginated by `before`.
 `audit_events` refuses `UPDATE` and `DELETE` at the database level, with one
 exception: the `ON DELETE SET NULL` the foreign keys perform, so deleting a
 workspace does not require deleting its trail.
+
+## A workspace's own security history
+
+Who invited, removed or promoted whom, who left, who took ownership and who
+deleted the workspace: `@intelligo-dev/auth`'s team and workspace services say
+so to a port once the change is made, and `recordSecurityEvent` writes it as a
+row of that workspace's trail. A new app binds the two in its composition
+root; an existing one adds:
+
+```ts
+import { recordSecurityEvent } from "@intelligo-dev/audit";
+import { setSecurityEventHandler } from "@intelligo-dev/auth";
+
+setSecurityEventHandler(recordSecurityEvent);
+```
+
+The actions are `member.invited`, `invitation.cancelled`, `member.joined`,
+`member.removed`, `member.role_changed`, `member.left`,
+`workspace.ownership_transferred`, `workspace.updated` and
+`workspace.deleted` (`SECURITY_EVENT` in `@intelligo-dev/auth`). A row carries
+ids and roles and no email address. One made while a platform admin acted as
+the user is a `support` row with the admin's id in `metadata.impersonatedBy`.
+A failed write never fails the change it describes. A product's own services
+emit through the same port with `emitSecurityEvent`.
 
 ## Sinks
 
@@ -2960,40 +3378,58 @@ const result = await drain(
 // { claimed, succeeded, failed, unhandled, deferred }
 ```
 
+The options:
+
+| Option             | What it sets                                                                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `limit`            | The most jobs one drain claims. Default 10                                                                                                             |
+| `deadlineMs`       | Stop claiming this long after the drain began, so a run fits its route's time limit                                                                    |
+| `untilEmpty`       | Keep claiming past `limit` until nothing is due. Bound it with `deadlineMs`                                                                            |
+| `concurrency`      | How many jobs run at once. Default 1; each is still claimed alone, as its worker becomes free                                                          |
+| `abandonedAfterMs` | How long a `running` job is left to its worker before another may claim it. Default thirty minutes; every worker draining one queue should agree on it |
+| `kinds`            | Claim jobs of these kinds only: enqueue work and drain its kind to start it now, not at the next scheduled drain                                       |
+
+A handler's second argument is an `AbortSignal` that aborts once the job has
+run for `abandonedAfterMs`: from then on another worker may claim it, so a
+handler that can stop should.
+
+```ts
+"export.build": async (job, signal) => {
+  for (const chunk of chunksOf(job.payload)) {
+    if (signal.aborted) throw new Error("out of time; the next attempt resumes");
+    await writeChunk(chunk);
+  }
+},
+```
+
 ### Drain on a schedule
 
 The framework runs no worker. The maintenance route that
 `intelligo add maintenance` writes prunes the queue but does not drain it,
 because only the application has the handlers. Give the drain a route of its
-own, behind the same `CRON_SECRET`, and schedule it beside maintenance:
+own, behind the same `CRON_SECRET`, and schedule it beside maintenance.
+`intelligo add jobs` writes this route and an empty `lib/job-handlers.ts`,
+and schedules it every minute in `vercel.json` when the app has none:
 
 ```ts title="app/api/cron/jobs/route.ts"
-import { timingSafeEqual } from "node:crypto";
-
 import { drain } from "@intelligo-dev/jobs";
+import { withCronSecret } from "@intelligo-dev/next/route";
 
 import { composeIntelligo } from "@/lib/intelligo";
-import { handlers } from "@/lib/jobs";
+import { handlers } from "@/lib/job-handlers";
 
 export const maxDuration = 60;
 
-function authorized(request: Request): boolean {
-  const secret = process.env.CRON_SECRET;
-  const header = request.headers.get("authorization") ?? "";
-  if (!secret || secret.length < 32) return false;
-  const expected = Buffer.from(`Bearer ${secret}`);
-  const given = Buffer.from(header);
-  return given.length === expected.length && timingSafeEqual(given, expected);
-}
-
-export async function GET(request: Request) {
-  if (!authorized(request)) return new Response(null, { status: 403 });
+export const GET = withCronSecret(async () => {
   composeIntelligo();
   return Response.json(
-    await drain(handlers, { limit: 25, deadlineMs: 45_000 })
+    await drain(handlers, { untilEmpty: true, deadlineMs: 45_000 })
   );
-}
+});
 ```
+
+`withCronSecret` answers 401 to a caller without the bearer and 403 to
+everyone while `CRON_SECRET` is unset or shorter than 32 characters.
 
 Recurring work is a handler that enqueues its own next run:
 
@@ -3012,13 +3448,64 @@ Recurring work is a handler that enqueues its own next run:
 In development, call the route by hand or in a loop:
 `curl -H "Authorization: Bearer $CRON_SECRET" localhost:4002/api/cron/jobs`.
 
+### Enqueue with your own write
+
+A job that must exist exactly when a row of yours does is enqueued in the
+same transaction: kept if it commits, gone if it rolls back.
+
+```ts
+import { db } from "@intelligo-dev/core/db";
+import { enqueue } from "@intelligo-dev/jobs";
+
+await db.transaction(async (tx) => {
+  await tx.insert(orders).values(order);
+  await enqueue({ kind: "order.confirm", payload: { id: order.id } }, { tx });
+});
+```
+
+### One job for one thing
+
+Work asked for from several places and wanted once takes a `dedupeKey`.
+While a job of that kind waits or runs under the key, `enqueue` adds
+nothing and returns that job's id; once it has finished, the key is free.
+
+```ts
+await enqueue({
+  kind: "workspace.sync",
+  workspaceId,
+  dedupeKey: workspaceId,
+});
+```
+
+### Retrying a failed job
+
+`retryJob(id)` puts a failed job back in the queue, due now and with its
+attempts returned; `retryFailedJobs({ kind })` does it for every failed
+job of a kind, or of all kinds, up to 500 a call, and returns how many.
+Neither retries a job whose dedupe key another job already holds. The
+admin console's operations page has the button.
+
+### A handler that calls a model
+
+A handler runs once per attempt, and each attempt that calls a model is its
+own execution: wrap the call with `runWithExecution` from
+`@intelligo-dev/executions/runner` and let it mint the request id. Do not
+derive the id from the job's: the second attempt would be refused as
+`request_id_taken`, because the first attempt's execution exists and is
+settled or waiting for `reconcile`. A handler that must not pay twice for one
+piece of work records its result under the job's id and returns early when it
+finds one.
+
 ## What the queue guarantees
 
 - **No double-processing.** Claiming is `FOR UPDATE SKIP LOCKED`, so several
   workers drain the same queue and each takes different rows. A worker writes
-  to a job only while it still holds the claim: a job another worker claimed
-  again while it waited in a batch is skipped, and a late outcome never
-  overwrites the newer one.
+  to a job only while it still holds the claim, so a late outcome never
+  overwrites a newer one.
+- **One job held at a time.** A drain claims a job only to run it at once, and
+  the next only when that one has ended. A handler that takes the worker down
+  with it, by a crash or a function killed at its time limit, strands that one
+  job; the rest stay `pending` with no attempt spent.
 - **A recorded outcome.** A handler runs once per attempt: a failed status
   write is retried rather than counted as a handler failure, and one job's
   failed write does not stop the rest of the batch.
@@ -3029,8 +3516,9 @@ In development, call the route by hand or in a loop:
   after its handler started is claimed again, so a handler must finish well
   inside that — until it has used its attempts: a handler that keeps killing
   its worker ends `failed`.
-- **A drain fits its time limit.** With `deadlineMs`, jobs claimed but not
-  started by then go back without spending an attempt (`deferred`).
+- **A drain fits its time limit.** With `deadlineMs`, no job is claimed after
+  that long, so none spends an attempt it had no time for. `deferred` in the
+  result is always 0 and is kept for callers that read it.
 - **An unknown kind costs nothing.** A job with no handler in this worker goes
   back without spending an attempt, a minute behind the jobs the worker can
   run — another deployment may know it.
@@ -3264,11 +3752,12 @@ to the new application, which is where `intelligo` comes from afterwards.
 pnpm dlx @intelligo-dev/cli create my-app   # a registry-ready Next.js app, plus the pages you pick
 pnpm dlx @intelligo-dev/cli create my-app --items chat,billing-settings --yes   # no questions
 pnpm dlx @intelligo-dev/cli create . --name "Acme Audit"   # into the current, empty directory (a .git may be there)
-intelligo add <feature>                # generate consumer-owned source (maintenance, vitest)
+intelligo add <feature>                # generate consumer-owned source (maintenance, jobs, vitest)
 intelligo doctor                       # what is misconfigured, and why it matters
 intelligo migrate                      # apply the framework chain
 intelligo migrate --check [--json]     # compare the chain with the database, change nothing
 intelligo admin grant <email>          # make a signed-up user a platform admin
+intelligo upgrade [--json] [--offline] # the plan for moving to this CLI's version, in order; changes nothing
 intelligo upgrade --check              # what a template upgrade would change
 intelligo sync [items…]                # install registry pages from this release, seams kept
 intelligo sync --check                 # exit 1 when an installed page drifted from the registry
@@ -3319,6 +3808,31 @@ currency matches the code's, and whether the database keeps time in UTC. The
 schema's timestamps carry no zone, so a database on local time stamps rows
 hours away from the times the app compares them with.
 
+`intelligo doctor --actions` also reads the app's source. A browser can call
+every exported async function of a `"use server"` module and every verb a
+`route.ts` exports, so each must reach a guard: `requireAuth`,
+`requireWorkspace` or `requireRole`, directly or through a helper in the same
+module, or a route wrapped in `withAuth`, `withWorkspace`, `withRole` or
+`withCronSecret`. One that reaches none is an error, and the command exits 1.
+The app says what the check cannot see in `intelligo.manifest.json`, by hand:
+
+```json
+{
+  "actions": {
+    "guards": ["@/lib/guards#requireMember"],
+    "public": {
+      "actions/status.ts#getStatus": "the login page's health line: no data of any workspace"
+    }
+  }
+}
+```
+
+`guards` are functions of the app's own that refuse a caller, named by what
+they are imported as; `public` are the ones anyone may call, each with why.
+The check proves that a guard is called, not that the queries after it are
+scoped to the workspace: that is what the isolation helpers in
+`@intelligo-dev/auth/testing` are for. It loads TypeScript from the app.
+
 ### Other locales
 
 The registry ships English (`messages/en/<item>.json`). When the app's
@@ -3346,8 +3860,12 @@ billing product and the default page title. The scaffold carries its own
 `.gitignore`. Under pnpm, an app outside any workspace also gets a
 `pnpm-workspace.yaml` that declines the dependency build scripts pnpm 11 would
 stop the install over and allows the shadcn CLI's `pnpm add` at the root (with
-an `.npmrc` saying the same to pnpm 9). An app created inside a pnpm workspace
-gets neither; its `next.config.mjs` reads the workspace root's `.env.local` and
+an `.npmrc` saying the same to pnpm 9). An app outside any workspace, under
+any package manager, also gets a `.env.local`: its `.env.example` with a
+`BETTER_AUTH_SECRET` generated for it, readable by its owner alone, never
+written over a file that is there and not recorded in the manifest. An app
+created inside a pnpm workspace
+gets none of these; its `next.config.mjs` reads the workspace root's `.env.local` and
 `.env` instead, as `doctor` and `migrate` do. When another package in that workspace already
 has the app's name (a root named after the product, say), the app's package is
 `@<scope>/<directory>` instead, the scope being the root's scope or name.
@@ -3421,14 +3939,21 @@ intelligo create [dir]      Scaffold an app, then install the registry pages you
                             --usd-rate 3450, --yes, --no-install, --name <name>)
 intelligo doctor            Report configuration and migration-chain problems, and,
                             with DATABASE_URL, the database's (--offline skips it;
-                            --json for CI)
+                            --json for CI; --actions also checks that every server
+                            action and route handler of the app reaches a guard)
 intelligo migrate           Apply the framework's migration chain to DATABASE_URL
+                            (--json: one object, `action` apply | noop | refuse)
 intelligo migrate --check   Compare the framework's and the app's migrations to a database
                             (--json: one object whose `state` is up_to_date | pending |
                             fresh | ahead | unmanaged | legacy)
 intelligo admin grant <email>  Make a signed-up user a platform admin (--force in production)
 intelligo admin revoke <email> Take platform admin away and end its sessions (--force in production)
-intelligo add <feature>     Generate consumer-owned source (--force to overwrite)
+intelligo add <feature>     Generate consumer-owned source (--force to overwrite;
+                            --dry-run lists the files and writes nothing)
+intelligo upgrade           The plan for moving this app to the CLI's version, in
+                            order: packages, database, pages, your files,
+                            deprecations. Changes nothing (--json; --offline
+                            skips the database)
 intelligo upgrade --check   Show what a template upgrade would change (--json)
 intelligo upgrade --diff <path>    How your copy differs from the current template
 intelligo upgrade --accept <path>  Keep your copy; stop reporting it as a conflict
@@ -3438,7 +3963,8 @@ intelligo sync [items…]     Install registry pages from this release's registr
                             hand-edited files; --check only reports, exit 1 on drift,
                             --json for CI; --diff <path> compares a file, a seam
                             included, with what the registry ships)
-intelligo remove <item>     Delete an installed page's files and forget it (seams stay)
+intelligo remove <item>     Delete an installed page's files and forget it (seams stay;
+                            --dry-run lists the files and deletes nothing)
 intelligo --version         Print the CLI's version
 Exit codes: 0 done, 1 a check found problems or the command failed,
 2 the command was used wrongly.
@@ -3489,6 +4015,7 @@ their own, and refuse to overwrite the latter.
 | --- | --- |
 | `pnpm-standalone` | pnpm settings for an app that is its own workspace root: dependency build scripts declined, so pnpm 10+ installs without a prompt, and `pnpm add` allowed at the root for the shadcn CLI. `intelligo create` writes it when pnpm installs an app outside any workspace — `pnpm-workspace.yaml`, `.npmrc` |
 | `maintenance` | A CRON_SECRET-gated GET /api/cron/maintenance that reconciles stale executions, drops expired reservations and rate-limit buckets, expires trials and lapsed plan grants, prunes old jobs and read notifications, purges accounts whose deletion grace period has ended and deletes what uploads leave behind — scheduled every five minutes, in vercel.json when the app has none — `app/api/cron/maintenance/route.ts` |
+| `jobs` | A CRON_SECRET-gated GET /api/cron/jobs that drains the job queue with the handlers in lib/job-handlers.ts, which is yours to fill in — scheduled every minute, in vercel.json when the app has none — `app/api/cron/jobs/route.ts`, `lib/job-handlers.ts` |
 | `vitest` | A Vitest setup for the app's own tests: the `@` alias, a `server-only` stub, and the `@intelligo-dev/*` packages inlined so the stub reaches them — `vitest.config.ts`, `tests/stubs/server-only.ts` |
 
 ## doctor
@@ -4385,6 +4912,56 @@ The mapper is read on every sign-in, so registering it after the auth module loa
 
 In client components, import from `@intelligo-dev/auth/client`: `authClient`, plus `useSession`, `signIn`, `signUp` and `signOut` taken from it. Server code never imports this subpath.
 
+### Your own Better-Auth plugins
+
+The instance is the framework's, and a product adds to it: a plugin, a session setting, a field on the user, a request hook. `configureAuth` takes them and returns the same instance with your plugin in its types. Call it from a file the composition root imports, so it has run before anything is served:
+
+```ts title="lib/auth.ts"
+import { passkey } from "@better-auth/passkey";
+import { configureAuth } from "@intelligo-dev/auth";
+
+import { passkeys } from "@/lib/db/schema";
+
+export const auth = configureAuth({
+  plugins: [passkey()],
+  // The table behind the plugin's model: yours, in your schema and migrations.
+  tables: { passkey: passkeys },
+  session: { expiresIn: 60 * 60 * 24 * 30 },
+});
+```
+
+```ts title="lib/intelligo.ts"
+import "@/lib/auth";
+```
+
+Your code calls the plugin's endpoints on what `lib/auth.ts` exports; the guards and services keep using the framework's `auth`, which is that instance. What the framework relies on stays: its own plugins (`organization`, `admin` and the declared OAuth providers), its database hooks and the `deletedAt` user field. A plugin that takes one of those ids is refused, and so is a call made after the instance has served a request in production, because the requests before it ran without your plugin.
+
+The instance is built on first use, not at import. The client half of a plugin goes into a client of your own, which your components use beside the framework's `authClient`:
+
+```ts title="lib/auth-client.ts"
+import { passkeyClient } from "@better-auth/passkey/client";
+import { createIntelligoAuthClient } from "@intelligo-dev/auth/client";
+
+export const authClient = createIntelligoAuthClient({
+  plugins: [passkeyClient()],
+});
+```
+
+### Passwords and sessions
+
+The instance holds the password rule on every path that sets one: sign-up, reset and change take a password of 8 to 128 characters with an upper-case letter, a lower-case one and a number, whatever form or client sent it. A product with another rule passes it to `configureAuth`:
+
+```ts title="lib/auth.ts"
+export const auth = configureAuth({
+  passwordRule: (password) =>
+    password.length < 14 ? "A password is at least 14 characters." : null,
+});
+```
+
+Two-step sign-in is part of the instance: a person who sets an authenticator app up is asked for its six-digit code after the password, or for one of the backup codes shown at setup. The sign-in form asks in place, and nothing is signed in until a code is accepted. Sign-in is unchanged for everyone who has not set it up.
+
+The `security-settings` block is the page for a signed-in person: change the password, which signs the account out everywhere else, turn two-step sign-in on or off, and see and end the sessions it is signed in from. Its list comes from `createAccountSecurityService()`, whose `listSessions`, `revokeSession` and `revokeOtherSessions` each resolve the caller and look a session up among the caller's own. An admin acting as a user reads the list and can end nothing: the password, the email, the account's deletion and its sessions are the owner's.
+
 ## Invitations and the team service
 
 `createTeamService(ports)` owns membership: `inviteMember`, `cancelInvitation`, `removeMember`, `updateMemberRole`, `acceptInvitation`, `rejectInvitation` and the lists. Each method authorizes itself. What the auth package must not know arrives as a port, bound in a file you own:
@@ -4436,6 +5013,8 @@ The first time a user gets a workspace, `ensureUserWorkspace` calls `onWorkspace
 ## Platform admins
 
 A platform admin is a row, not a workspace role: `users.role` holds `platform-admin`. List emails in `PLATFORM_ADMIN_EMAILS`, comma-separated; `requirePlatformAdmin()` promotes a listed user into the column the first time it runs, and throws `"Insufficient permissions"` for anyone with neither. The allowlist counts a verified address only; on a development machine with no email provider, verify through the link the console provider logs, or run `intelligo admin grant <email>`, which writes the column directly. Never gate a cross-workspace surface on `owner`: every signup owns a workspace.
+
+`PLATFORM_ADMIN_REQUIRE_2FA=true` holds the console to admins who have turned two-step sign-in on: one without it is refused, and promoted only once they have it.
 
 Impersonation goes through `startImpersonation({ targetUserId, reason })` and `stopImpersonation({ targetUserId })` from `@intelligo-dev/admin`. Starting requires a platform admin and a reason, writes the audit event first and aborts if it cannot be written, lasts at most 30 minutes, and refuses another admin as the target; stopping is audited too. `impersonateUser` in `@intelligo-dev/auth` verifies the caller is a platform admin and the target is not, but writes no audit event, so call the admin functions instead.
 
@@ -4545,7 +5124,7 @@ Every variable is listed in [Environment](/docs/getting-started/environment).
 
 ## Email
 
-Sign-ups are held for email verification only when a provider is configured. Without one, verification, invitation and reset links are printed to the server log in development; in production startup refuses this unless `EMAIL_PROVIDER=console`, which also leaves sign-ups unverified. Set a provider key, and set `EMAIL_FROM` to an address on a domain your provider lets you send from — there is no built-in sender, so with Resend and no `EMAIL_FROM` every send fails and startup warns about it. Loops takes the sender from each template.
+Sign-ups are held for email verification only when a provider is configured. Without one, verification, invitation and reset links are printed to the server log in development; in production startup refuses this unless `EMAIL_PROVIDER=console`, which also leaves sign-ups unverified. Set a provider key, and set `EMAIL_FROM` to an address on a domain your provider lets you send from — there is no built-in sender, so with Resend and no `EMAIL_FROM` every send fails and startup warns about it. Loops takes the sender from each template. For any other provider (SES, Postmark, an SMTP relay), set `EMAIL_PROVIDER=custom` and bind it from `lib/intelligo.ts` with `setEmailProvider` from `@intelligo-dev/core/email`, before `assertEnv()`: startup refuses the variable with nothing bound.
 
 ## The Stripe webhook
 
@@ -4714,6 +5293,53 @@ A table scoped to a workspace or a user needs a real `users` row and a real `org
 
 Point `TEST_DATABASE_URL` at a database of its own, migrated with `intelligo migrate`, never at the app's `DATABASE_URL`: the fixtures write and delete. Name these files `*.integration.test.ts` and keep them out of `pnpm test`'s default run with an `exclude` in `vitest.config.ts`, so a plain test run needs no database.
 
+## Another workspace cannot reach it
+
+The check the framework runs on its own actions is yours to run on the ones you write: act as one workspace on another's ids, and assert that nothing of the other's came back and none of its rows moved. `@intelligo-dev/auth/testing` makes the two workspaces the way people make them (a sign-up through Better-Auth, a member who accepted an invitation), so each actor has a session cookie a guard accepts.
+
+```ts title="actions/__tests__/orders.integration.test.ts"
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  asActor,
+  createTestWorkspace,
+  dropTestWorkspaces,
+  fingerprintRows,
+  leaks,
+  type TestWorkspace,
+} from "@intelligo-dev/auth/testing";
+import { closeTestClient, useTestDatabase } from "@intelligo-dev/core/testing";
+
+describe.skipIf(!process.env.TEST_DATABASE_URL)("orders", () => {
+  let mine: TestWorkspace;
+  let theirs: TestWorkspace;
+
+  beforeAll(async () => {
+    useTestDatabase();
+    const run = Date.now();
+    mine = await createTestWorkspace(`mine-${run}`);
+    theirs = await createTestWorkspace(`theirs-${run}`);
+  });
+  afterAll(async () => {
+    await dropTestWorkspaces([mine, theirs]);
+    await closeTestClient();
+  });
+
+  it("does not list another workspace's orders", async () => {
+    const { listOrders } = await import("@/actions/orders");
+    const before = await fingerprintRows(theirs);
+
+    const outcome = await asActor(mine.owner, () =>
+      listOrders(theirs.workspaceId)
+    );
+
+    expect(leaks(outcome, theirs, [theirs.workspaceId])).toEqual([]);
+    expect(await fingerprintRows(theirs)).toEqual(before);
+  });
+});
+```
+
+`useTestDatabase()` points the framework at `TEST_DATABASE_URL` and refuses a production process. `leaks` looks for the other workspace's canary and ids in whatever the call answered; put `theirs.canary` in the free-text fields of the rows you seed for it. `fingerprintRows` hashes every row reachable from the workspace in every table that names a workspace, a user or a conversation, your own tables included, so a write that should not have happened shows as a changed hash. It proves what these calls did, not that every query in the app is scoped.
+
 ## Driving the chat from a script
 
 An eval or a smoke scenario talks to `/api/chat` the way the browser does. Sign in with Better-Auth's `POST /api/auth/sign-in/email`, sending an `Origin` header equal to `NEXT_PUBLIC_APP_URL` (the CSRF check refuses a request without one), and keep the session cookie it sets. Post each turn to `/api/chat` with that cookie and the same `Origin`, in the body the AI SDK's `DefaultChatTransport` sends: `{ id, messages, trigger: "submit-message" }`, where `id` is the conversation and `messages` ends with the new user `UIMessage` (the transport reads the earlier turns from what it stored). The answer is the AI SDK's UI message stream: the SDK's stream reader turns it into the assistant message with its text, tool and `data-*` parts. The turn's token usage is on the message's `metadata.usage`.
@@ -4826,6 +5452,705 @@ A tool that hands these rows to the model gives it a source for every date and f
 
 ---
 
+# Errors and logging
+
+Source: https://intelligo.dev/docs/guides/errors-and-logging
+
+At the end of this page a failed request can be followed from the id a reader quotes to the lines it wrote and the run it started.
+
+## What a log line is
+
+`createLogger("orders")` from `@intelligo-dev/core/logger` writes one JSON line per call, with the logger's name as `module`. The framework's own packages log the same way, so your lines and its lines read as one stream.
+
+```ts
+import { createLogger } from "@intelligo-dev/core/logger";
+
+const log = createLogger("orders");
+log.info("Order placed", { orderId, workspaceId });
+log.error("Payment failed", { error });
+```
+
+Every line is redacted before it is written. A credential field is replaced, and anything shaped like a secret is taken out of an error's text. In production an email address and an id are shortened as well.
+
+| Variable       | What it does                                                                                                                                                                        |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LOG_LEVEL`    | `fatal`, `error`, `warn`, `info`, `debug` or `trace`. Unset, production logs at `info` and everything else at `debug`.                                                              |
+| `LOG_FULL_IDS` | `1` writes the ids of runs, requests, jobs and conversations whole in production, so a line can be looked up against its row. Ids of people and workspaces, and emails, stay short. |
+
+## Read one request's lines together
+
+Work wrapped in `withLogContext` carries its fields on every line it writes, and on every line of the work it starts. A nested call adds to the fields around it, a line's own data wins over both, and a concurrent request keeps its own.
+
+```ts
+import { requestIdFrom, withLogContext } from "@intelligo-dev/core/logger";
+
+await withLogContext({ requestId: requestIdFrom(request.headers) }, () =>
+  handle(request)
+);
+```
+
+`requestIdFrom` returns the `x-request-id` the request arrived with when that is shaped like an id (letters, digits, `.`, `_`, `:` and `-`, 128 characters at most), and a new one otherwise. A proxy that sets the header therefore gives a request one id on both sides.
+
+You rarely write that call yourself:
+
+- The chat route's `POST` and `DELETE` run under the request's id.
+- So does every Route Handler wrapped in `withAuth`, `withWorkspace`, `withRole` or `withCronSecret` from `@intelligo-dev/next/route`.
+- A chat refusal's JSON body carries the same id as `requestId`, so a reader can quote it and you can search your logs for it.
+
+A job, a script or a route with no guard is the case for wrapping the work yourself.
+
+## A Server Action that fails
+
+A Server Action returns its failure to a form, so the error's own text must not be what it returns. `actionFailure` from `@intelligo-dev/next` ends the `catch`: it logs the error itself, with its stack and cause, under the name you give, and returns the message you chose.
+
+```ts
+import { actionFailure } from "@intelligo-dev/next";
+
+export async function placeOrder(input: unknown) {
+  const t = await getTranslations("orders");
+  try {
+    const { workspace } = await requireWorkspace();
+    await orders.place(workspace.id, parse(input));
+    return { success: true as const };
+  } catch (error) {
+    if (isOrderError(error)) return { success: false, error: t(error.code) };
+    return actionFailure("orders", error, t("errors.generic"));
+  }
+}
+```
+
+Handle the errors you have copy for first. A caller the auth guard refused, signed out or not a member, is not a fault: `actionFailure` returns the message for it and logs nothing.
+
+## A Route Handler that fails
+
+A route answers with a status, so the same job has a different shape there. `errorResponse` from `@intelligo-dev/next/route` ends the `catch`: a typed error of the framework's becomes its status and `{ "error": <code> }`, and anything else is logged whole and answered as a 500 whose body says only `internal_error`.
+
+```ts title="app/api/orders/[id]/route.ts"
+import { errorResponse, withWorkspace } from "@intelligo-dev/next/route";
+
+export const GET = withWorkspace<{ params: Promise<{ id: string }> }>(
+  async (request, { workspace }, { params }) => {
+    try {
+      const { id } = await params;
+      return Response.json(await orders.get(workspace.id, id));
+    } catch (error) {
+      if (isOrderError(error)) {
+        return Response.json({ error: error.code }, { status: 422 });
+      }
+      return errorResponse(error);
+    }
+  }
+);
+```
+
+A service's `not_found` is a 404, `forbidden` a 403, `invalid_input` a 400, a conflict such as `already_member` a 409, and `rate_limited` a 429. The client switches on the code; the error's message stays in the log.
+
+## Errors Next.js catches
+
+An error thrown while rendering a page, in a Server Action or in a Route Handler reaches `onRequestError` in `instrumentation.ts`. The scaffold's version logs one line with the route and never the request's headers or cookies. The route-error boundaries report only what reaches the browser, so this is where a server failure is seen at all.
+
+<!-- snippet: packages/cli/templates/app-scaffold/instrumentation.ts.tpl#onRequestError -->
+
+```ts title="instrumentation.ts"
+export const onRequestError: Instrumentation.onRequestError = async (
+  error,
+  request,
+  context
+) => {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  const { createLogger } = await import("@intelligo-dev/core/logger");
+  const failure = error as { message?: unknown; digest?: unknown };
+  createLogger("server").error("Request failed", {
+    error:
+      typeof failure?.message === "string" ? failure.message : String(error),
+    digest: typeof failure?.digest === "string" ? failure.digest : undefined,
+    method: request.method,
+    path: request.path.split("?")[0],
+    route: context.routePath,
+    routeType: context.routeType,
+  });
+};
+```
+
+The `digest` is what the browser's error page shows in production. A reader who quotes it gives you this line.
+
+## Send every line to your tracker
+
+`setLogSink` hands each line the framework and your app write to a function of yours as well as to stdout. Bind it once, in `composeIntelligo()`.
+
+```ts title="lib/intelligo.ts"
+import { setLogSink } from "@intelligo-dev/core/logger";
+
+setLogSink((record) => {
+  if (record.level === "error") tracker.captureMessage(record.msg, record);
+  else tracker.addBreadcrumb(record);
+});
+```
+
+The record is the line as written: `level`, `module`, `msg`, then the context and the data, already redacted. A line below `LOG_LEVEL` never reaches the sink, and a sink that throws is ignored, so a tracker that is down does not take a request with it. `setLogSink(null)` unbinds it.
+
+## Find the run a ticket quotes
+
+Two ids are easy to confuse.
+
+- The HTTP request's id is the `requestId` in the log context and in a chat refusal's body. It names one request to your server. Search your logs for it.
+- A run has an execution id and a request id of its own: `turn.executionId` and `turn.requestId` in the chat transport, and `executionId` on every `onTurn` event. They name one execution row.
+
+The admin console finds a run by either of the run's ids. On a workspace's page, the executions list's search box takes an execution id or a request id and opens that run: who paid, its tokens, what was held and charged, the provider's cost, why it was refused or failed, and its conversation. An unsettled execution on the operations page links to the same panel.
+
+To get from one to the other, log the run where it starts. `onTurn.start` runs inside the request's log context, so its line carries the HTTP request's id beside the execution's:
+
+```ts title="lib/chat-server-config.ts"
+onTurn: {
+  start: ({ executionId }) => log.info("Turn started", { executionId }),
+},
+```
+
+With `LOG_FULL_IDS=1` a production line writes both ids whole.
+
+---
+
+# Background jobs
+
+Source: https://intelligo.dev/docs/guides/background-jobs
+
+At the end of this page a job enqueued by a Server Action runs on a schedule, retries when its handler throws, and shows up in the admin console when it runs out of attempts.
+
+The queue is one table, `jobs`, in the framework's schema. `intelligo migrate` creates it. There is no worker process: a route of yours drains the queue when a scheduler calls it.
+
+## Enqueue
+
+```ts
+import { enqueue } from "@intelligo-dev/jobs";
+
+await enqueue({
+  kind: "digest.send",
+  workspaceId,
+  payload: { userId },
+});
+```
+
+`kind` names the handler. `workspaceId` is the workspace the work belongs to, or `null` for work no workspace owns. Two more fields are optional: `runAt` (not before this time) and `maxAttempts` (3 by default).
+
+A job that must exist exactly when a row of yours does is enqueued in the same transaction. It is kept if the transaction commits and gone if it rolls back:
+
+```ts
+await db.transaction(async (tx) => {
+  await tx.insert(orders).values(order);
+  await enqueue({ kind: "order.confirm", payload: { id: order.id } }, { tx });
+});
+```
+
+Work asked for from several places and wanted once takes a `dedupeKey`. While a job of that kind waits or runs under the key, `enqueue` adds nothing and returns that job's id:
+
+```ts
+await enqueue({ kind: "workspace.sync", workspaceId, dedupeKey: workspaceId });
+```
+
+## Write the handlers
+
+```bash
+pnpm exec intelligo add jobs
+```
+
+That writes the drain route and an empty `lib/job-handlers.ts`, and records both in `intelligo.manifest.json`. Handlers are a map from `kind` to a function, kept in that one file so the drain route and your tests import the same map.
+
+```ts title="lib/job-handlers.ts"
+import type { JobHandler } from "@intelligo-dev/jobs";
+
+export const handlers: Record<string, JobHandler> = {
+  "digest.send": async (job) => {
+    await sendDigest(job.workspaceId, job.payload);
+  },
+  "export.build": async (job, signal) => {
+    for (const chunk of chunksOf(job.payload)) {
+      if (signal.aborted) throw new Error("out of time; the next attempt resumes");
+      await writeChunk(chunk);
+    }
+  },
+};
+```
+
+A handler runs once per attempt, so write it to be safe to run again. One that throws puts the job back, one more minute later per attempt. After `maxAttempts` the job is `failed` and keeps its last error. The `signal` aborts once the job has run for thirty minutes, the point at which another worker may claim it.
+
+The job carries the `workspaceId` it was enqueued with. Scope every query in the handler by it, as you would in a route.
+
+## Drain on a schedule
+
+The route `intelligo add jobs` wrote is yours from then on:
+
+<!-- snippet: packages/cli/templates/jobs/jobs-route.ts.tpl#GET -->
+
+```ts title="app/api/cron/jobs/route.ts"
+export const GET = withCronSecret(async () => {
+  composeIntelligo();
+  const result = await drain(handlers, {
+    untilEmpty: true,
+    deadlineMs: DEADLINE_MS,
+  });
+  if (result.failed > 0 || result.unhandled > 0) {
+    log.warn("The drain left jobs unfinished", { ...result });
+  }
+  return Response.json(result);
+});
+```
+
+`deadlineMs` stops the drain claiming new jobs in time for the route's own limit, so no job spends an attempt it had no time for. Schedule the route beside maintenance, with the same `CRON_SECRET`. On Vercel, `add jobs` writes the every-minute entry to `vercel.json` when the app has none, and tells you the line to add when it has one; on another host, a scheduler of your own calls the route with `Authorization: Bearer $CRON_SECRET`.
+
+In development, call it by hand:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" localhost:3000/api/cron/jobs
+```
+
+The maintenance route prunes finished jobs but does not drain the queue, because only your app has the handlers.
+
+## Recurring work
+
+A handler that enqueues its own next run is a schedule:
+
+```ts
+"digest.daily": async () => {
+  await sendDailyDigests();
+  await enqueue({
+    kind: "digest.daily",
+    workspaceId: null,
+    payload: {},
+    runAt: new Date(Date.now() + 24 * 60 * 60_000),
+  });
+},
+```
+
+## A handler that calls a model
+
+Each attempt that calls a model is its own execution. Wrap the call with `runWithExecution` and let it mint the request id:
+
+```ts
+import { runWithExecution } from "@intelligo-dev/executions/runner";
+
+"report.write": async (job) => {
+  if (!job.workspaceId) return;
+  const result = await runWithExecution(
+    { executions, workspaceId: job.workspaceId, capability: "report.write", model },
+    () => generateText({ model: provider(model), prompt })
+  );
+  await saveReport(job.id, result.text);
+},
+```
+
+Do not derive the request id from the job's id: the second attempt would be refused as `request_id_taken`, because the first attempt's execution exists. A handler that must not pay twice for one piece of work records its result under the job's id and returns early when it finds one.
+
+Work the deployment gives away takes `billTo: "platform"` in the same options: the workspace's balance is neither checked nor charged, and the run still counts against a spend cap.
+
+## A signup bootstrap that is retried
+
+What a new workspace starts with (trial credits, a welcome note) runs once, in the background, when the workspace is created: `onWorkspaceCreated` in `lib/workspace-bootstrap.ts`. A failure there is logged and never run again, so a billing outage during a signup leaves that workspace without its trial. Put it on the queue and it is retried:
+
+```ts title="lib/job-handlers.ts"
+import { runWorkspaceCreated } from "@intelligo-dev/auth";
+import type { JobHandler } from "@intelligo-dev/jobs";
+
+export const WORKSPACE_BOOTSTRAP = "workspace.bootstrap";
+
+export const handlers: Record<string, JobHandler> = {
+  [WORKSPACE_BOOTSTRAP]: (job) => runWorkspaceCreated(job.payload),
+};
+```
+
+```ts title="lib/intelligo.ts"
+import { setWorkspaceCreatedDelivery } from "@intelligo-dev/auth";
+import { drain, enqueue } from "@intelligo-dev/jobs";
+
+import { WORKSPACE_BOOTSTRAP, handlers } from "@/lib/job-handlers";
+
+setWorkspaceCreatedDelivery(async (created) => {
+  await enqueue({
+    kind: WORKSPACE_BOOTSTRAP,
+    workspaceId: created.workspaceId,
+    payload: created,
+    dedupeKey: created.workspaceId,
+  });
+  // The first attempt now, not at the next scheduled drain.
+  await drain(handlers, { kinds: [WORKSPACE_BOOTSTRAP], limit: 1 });
+});
+```
+
+The first attempt still runs at signup, so a new user finds their trial when the dashboard opens; one that fails waits for the scheduled drain. Because it can run twice for one workspace, the handler has to be safe to repeat: `provisionTrialCredits` is, and a grant of your own should carry a key the second run finds. If the queue itself cannot take the job, the handler runs once as it would without a delivery.
+
+## When a job fails
+
+`listFailedJobs()` reads the jobs that ran out of attempts, newest first, and the admin console's operations page lists them with a retry button. `retryJob(id)` puts one back in the queue, due now with its attempts returned, and `retryFailedJobs({ kind })` does it for every failed job of a kind.
+
+The [package page](/docs/packages/jobs) lists every option of `drain` and what the queue guarantees.
+
+---
+
+# Upgrading
+
+Source: https://intelligo.dev/docs/guides/upgrading
+
+**Upgrading from 1.2.x to 1.3.0.** `1.3.0` is the first stable release of the 1.3 line; `1.3.0-next.1` and
+`1.3.0-next.2` were its prereleases. This guide is the upgrade in the
+order it is executed: packages, database, installed pages, the app's own
+files, then the checks. The detail behind each step is in `CHANGELOG.md`
+under `[1.3.0]`, `[1.3.0-next.2]` and `[1.3.0-next.1]`.
+
+Do it on a branch, against a copy of the production database.
+
+## 1. Packages
+
+Every `@intelligo-dev/*` package moves together; mixing versions is
+unsupported. `intelligo doctor` (1.3.0) reports an error when the
+installed ones differ, or when two copies of `@intelligo-dev/core` are
+installed.
+
+```bash
+pnpm add @intelligo-dev/core@1.3.0 @intelligo-dev/auth@1.3.0 \
+  @intelligo-dev/billing@1.3.0 @intelligo-dev/executions@1.3.0 \
+  @intelligo-dev/chat@1.3.0 @intelligo-dev/next@1.3.0 # …every one you use
+pnpm add -D @intelligo-dev/cli@1.3.0
+```
+
+## 2. Database
+
+```bash
+pnpm exec intelligo migrate
+pnpm exec intelligo migrate --check
+```
+
+Three migrations since 1.2.4, and all only add, so they can run ahead of
+the deploy:
+
+- `0010_deployment_spend` adds the `deployment_spend_daily` table, a
+  `provider_estimate_micros` column on `credit_reservations` with an
+  index on its status and expiry, and a `provider_cost_micros` column
+  on `executions`.
+- `0011_list_indexes` adds two indexes, one on `conversations` (a
+  reader's own list, newest change first) and one on `usage_records`
+  (the whole ledger, newest first). Each blocks writes to its table
+  while it builds, so on a table of many millions of rows run it in a
+  quiet window.
+- `0012_maintenance_runs` adds the `maintenance_runs` table: one row
+  per scheduled route, written by the route when it runs.
+- `0013_jobs_dedupe` adds a nullable `dedupe_key` column to `jobs` and
+  a unique index on a kind and its key over the jobs still waiting or
+  running. Existing rows have no key and are not in it.
+- `0014_execution_progress` adds a nullable `last_progress_at` column
+  to `executions`. A run in flight during the deploy has none and is
+  counted from its start, as before.
+- `0015_cache_token_counts` adds nullable `cache_read_tokens` and
+  `cache_write_tokens` columns to `usage_records` and `executions`.
+  Existing rows keep null: what they read from a cache is not known.
+- `0016_message_origin` adds nullable `execution_id` and `model_id`
+  columns to `messages`, and a nullable `reason` to `votes`. A reply
+  stored before it has neither; a vote on one is reported with the
+  conversation's model and no run.
+- `0017_run_payer` adds a nullable `bill_to` column to `usage_records`
+  and `executions`. It is `platform` on a run begun with
+  `billTo: "platform"` and null on every other row, old and new: the
+  workspace paid.
+- `0018_message_stop_reason` adds nullable `stop_reason` and `stop_code`
+  columns to `messages`. A reply stored before it has neither and reads
+  as finished.
+- `0019_two_factor` adds the `two_factor` table and a
+  `two_factor_enabled` column on `users`, false for everyone until they
+  set an authenticator up.
+
+`intelligo doctor` now warns when the database keeps time off UTC. The
+schema's timestamps carry no zone, so a database on local time stamps
+rows hours away from the times the app compares them with: a pending
+local payment is never settled. If it warns:
+
+```sql
+ALTER DATABASE <name> SET timezone TO 'UTC';
+```
+
+and reconnect. Rows already written keep the local time they were
+stamped with.
+
+## 3. Installed pages
+
+```bash
+pnpm exec intelligo sync --check   # what will change
+pnpm exec intelligo sync
+```
+
+Sync installs four new seams, each empty or a no-op as shipped, so
+nothing changes until you fill them in, and one new component, which
+every password field now uses:
+
+| File                                 | Item               | What it sets                                         |
+| ------------------------------------ | ------------------ | ---------------------------------------------------- |
+| `lib/brand-config.tsx`               | `app-shell`        | the product's mark and name in the sidebar           |
+| `lib/auth-config.tsx`                | `auth-login`       | the mark, frame and label style of the sign-in pages |
+| `lib/dashboard-panels.tsx`           | `dashboard`        | the product's own server components on the dashboard |
+| `lib/privacy-export.ts`              | `privacy-settings` | what the product adds to a person's data export      |
+| `components/auth/password-input.tsx` | `auth-login`       | not a seam: the password field with a show button    |
+
+**Seams that got shorter.** Four seams no longer carry the types their
+values are written against, nor the framework's own defaults: those now
+arrive in files a sync keeps current. Your seam files are not touched
+and keep working as they are.
+
+| Seam                         | Its types and defaults now live in                         |
+| ---------------------------- | ---------------------------------------------------------- |
+| `lib/shell-config.tsx`       | `lib/seams/shell.ts`                                       |
+| `lib/chat-config.tsx`        | `lib/seams/chat.ts`                                        |
+| `lib/chat-renderers.tsx`     | `components/chat/renderers/` (`types`, `cards`, `resolve`) |
+| `lib/chat-canvas-config.tsx` | `components/chat/canvas/` (`types`, `kinds`, `resolve`)    |
+
+To take the shorter form, keep your entries and replace the rest of the
+file with the registry's: import the types from the synced file, and for
+the two configs write `defineShellConfig({ … })` or
+`defineChatConfig({ … })`. A field added in a later release is then
+yours to set without another edit.
+
+**A file you edited by hand.** Sync refuses to replace it without
+`--force`. Three ways on, per file:
+
+- the edit is now a seam above: take the registry's file (`--force`) and
+  set the seam;
+- the edit is yours to keep: list the path under `registry.owned` in
+  `intelligo.manifest.json` with the reason. Sync then keeps your copy,
+  `sync --check` passes, and a release that changes the registry's
+  version of the file is reported as `owned-changed`;
+- neither: move what the change does into a seam or a message file.
+
+```json
+{
+  "registry": {
+    "owned": {
+      "components/chat/message.tsx": "our own reply footer"
+    }
+  }
+}
+```
+
+**Your stylesheet.** The design-system base writes its tokens into
+`app/globals.css`. A sync that changes a token's value now copies your
+stylesheet to `.intelligo/backup/` and names the tokens. To keep your
+own through every sync, list `app/globals.css` under `registry.owned`.
+The file is then yours to keep current: when a release adds a token, the
+sync names it and you add it, with the registry's value or your own.
+
+**Messages.** New keys arrive in the files sync merges: `password.show`,
+`password.hide` and the keys under `twoFactor` in `auth-login`; `route.spendCapReached`,
+`creditBanner.spendCap`, `creditBanner.spendCapUntil`,
+`creditBanner.spendCapDescription`, `message.unanswered`, the four
+`message.stopped.*` keys and the five under `canvas.unsaved` in `chat`;
+`revenue.ledger.platformPaid` and the keys under `workspace.executions`
+in `admin-console`; `errors.alreadyInvited` and
+`errors.alreadyMember` in `team-settings`; `impersonation.acting` and
+`impersonation.stop` in `app-shell`; the keys under `types` in
+`notifications`, one title and one message for each built-in
+notification, which is how a notification now reads in a locale of your
+own. Add them to any locale you own that
+the registry does not ship.
+
+**A dependency sync raises.** The auth forms are now built against
+`@hookform/resolvers` 7 (it was 5), and sync moves an app on an older
+major up to it. A form of your own that uses the package moves with it:
+run `pnpm type-check` after the sync, and read that package's release
+notes for 6 and 7 if a resolver of yours stops compiling.
+
+## 4. The app's own files
+
+Scaffold files are yours, so `intelligo upgrade --check` lists what the
+templates changed and you apply it.
+
+**`proxy.ts`** (app-scaffold 1.29.0). Record the path each request asks
+for, so a reader sent to sign in or to onboarding comes back to it:
+
+```ts
+import type { NextRequest } from "next/server";
+import createIntlMiddleware from "next-intl/middleware";
+
+import { recordRequestedPath } from "@intelligo-dev/auth/edge";
+
+import { routing } from "./i18n/routing";
+
+const intl = createIntlMiddleware(routing);
+
+export default function proxy(request: NextRequest) {
+  recordRequestedPath(request);
+  return intl(request);
+}
+```
+
+Without it the redirects carry no `?next=`, as before. A proxy that
+already redirects on its own keeps doing so; add the call before it.
+
+**`instrumentation.ts`** (app-scaffold 1.29.0). Export `onRequestError`
+to log every server error Next.js catches; the template has it.
+
+**`app/api/health/route.ts` and `app/api/health/detail/route.ts`**
+(app-scaffold 1.30.0). Two new routes, both optional: a public one that
+answers `ok` or `unavailable` for a load balancer or an uptime monitor,
+and one behind the cron secret that returns every integration check as
+JSON. `intelligo upgrade --check` lists them as missing; copy them from
+the template if you want them.
+
+**`app/api/cron/maintenance/route.ts`** (maintenance 1.8.0). A route
+written from the 1.2 template lacks two steps the template has had
+since 1.4.0. Without them a deleted account is never removed once its
+grace period (`ACCOUNT_DELETION_GRACE_DAYS`, 30 by default) ends, and
+read notifications are kept for ever. Add both to the route's summary:
+
+```ts
+import { eraseActorFromAuditEvents } from "@intelligo-dev/audit";
+import { purgeDeletedAccounts } from "@intelligo-dev/auth";
+import { pruneNotifications } from "@intelligo-dev/core/notifications";
+
+// Read notifications older than 90 days; unread ones stay.
+await pruneNotifications(new Date(Date.now() - 90 * 24 * 60 * 60_000));
+// Accounts whose grace period has ended, and their trace in the audit trail.
+await purgeDeletedAccounts({
+  beforePurge: async (userId) => {
+    await eraseActorFromAuditEvents(userId);
+  },
+});
+```
+
+The template also wraps its handler in `withCronSecret` from
+`@intelligo-dev/next/route` in place of its own bearer check; nothing
+changes for the scheduler. And it now expires trials and lapsed plan
+grants before it reconciles, and gives reconciling a time budget: after
+an incident a backlog of stale executions used to end the run at
+`maxDuration` with every later step unrun, on every run until it
+cleared. What the budget leaves is in the summary as
+`reconcileDeferred`. A third new step, `pruneExpiredAuthRows()` from
+`@intelligo-dev/auth`, deletes sessions and verification tokens that
+expired more than a week ago; without it both tables grow by a row per
+sign-in and per email sent. And the route's last step is
+`recordMaintenanceRun(MAINTENANCE_RUN, { ok, summary })` from
+`@intelligo-dev/admin`: the new `maintenance` health check reads it and
+reports `down` once three expected runs are missed, which is how anyone
+learns that a scheduler stopped. Until a route records a run the check
+reads `unconfigured` and alarms nobody. It expects a run every five
+minutes; on another schedule, call `setMaintenanceCadence(everyMs)` in
+`lib/intelligo.ts`.
+`intelligo upgrade --diff app/api/cron/maintenance/route.ts` shows the
+current template against your route.
+
+## 5. Changes of behaviour to check
+
+From the prereleases (`### Upgrading` under each):
+
+- **`createNotification` returns its metadata parsed.** Code that ran
+  `JSON.parse(created.metadata)` reads `created.metadata` as an object.
+- **A `streamTurn` runtime's reasoning reaches the reader only with
+  `reasoning: true`** in the chat server config, as on the `streamText`
+  path.
+- **The admin plugin's user writes answer 404 over HTTP.** A browser
+  client that called `authClient.admin.createUser` and its siblings
+  calls them from the server through `auth.api`.
+- **`saveMessageAsArtifact` takes `{ conversationId, messageId, title? }`.**
+  `intelligo sync chat` brings the action and the page that calls it.
+
+From 1.3.0:
+
+- **The chat and upload routes take a write only from the app's own
+  origin, or one in `cors.origins`.** A page on another origin that
+  calls them with the reader's cookie, such as a widget embedded on
+  another site or a client served from its own host, is answered 401
+  until its origin is listed. A caller that sends no `Origin` (a server,
+  a script, a native client) is unaffected.
+- **A tool-using chat turn is held a step at a time**, at the agent's
+  own output cap. A plan with a small allowance can now start turns it
+  was refused before; a turn whose next step cannot be held ends with
+  the steps it took (`stopReason: "hold_refused"`).
+- **The workspace ceiling counts owned workspaces.** Five remains the
+  default; someone invited into five can now create their own. Set
+  another ceiling with `setWorkspaceCeiling(n)`.
+- **Sidebar section labels are sentence case**, the workspace switcher
+  shows no slug, and a reply's sources come before its actions.
+- **An image document loads only from a host you named.** A generated
+  image saved as its own data (`data:`, `blob:`) is drawn as before; one
+  saved as an `https` address is drawn only under a prefix in
+  `imageHosts` of `lib/chat-config.tsx`, and shows as its address
+  otherwise. An app that stores generated images on its own storage
+  names that host there, and passes the same list to the artifacts
+  page's `DocumentList` as `imagePrefixes`.
+- **Enter takes the highlighted `/` command or `@` mention** while the
+  picker is open, and no longer sends the message.
+- **Closing the canvas with an unsaved edit asks first**: save, discard
+  or keep editing.
+- **The Better-Auth instance is built on first use**, not when
+  `@intelligo-dev/auth` loads. A test that rebuilds it under another
+  environment (`vi.resetModules()` and a fresh `import`) also clears the
+  registry ref it is kept in:
+  `createRegistryRef("auth/instance", null).set(null)` from
+  `@intelligo-dev/core/registry`.
+- **The server holds the password rule.** A new password on sign-up,
+  reset and change needs 8 to 128 characters with an upper-case letter,
+  a lower-case one and a number, which the installed forms already
+  asked for. A product whose own form asks for something else gives its
+  rule to `configureAuth({ passwordRule })`. Passwords already set are
+  not checked.
+- **An admin acting as a user cannot change that user's password or
+  email, delete the account or end its sessions.** Those endpoints
+  answer 403 to an impersonated session.
+
+## 6. Optional: what 1.3.0 adds
+
+- A cap on what the deployment spends, for a free tier or a launch:
+  `registerSpendCap({ dailyUsd, totalUsd })` in `lib/intelligo.ts`.
+- `setPersonalWorkspaceName(fn)` names the workspace made at signup.
+- The invitation page shows a product's own label for an invitation's
+  `productFields`: add `productFields.<field>.<value>` to the
+  `invitation-accept` messages.
+- Work the deployment gives away: `billTo: "platform"` on
+  `executions.begin` and on `runWithExecution`. The workspace's balance
+  is neither checked nor charged, and a spend cap still counts the run.
+- Your own Better-Auth plugins, session settings and user fields:
+  `configureAuth({ plugins, tables, session, user, hooks })` in a
+  `lib/auth.ts` the composition root imports, and
+  `createIntelligoAuthClient({ plugins })` for the client half.
+- A security page: `pnpm exec shadcn add @intelligo/security-settings`
+  installs `/settings/security`, where a person changes their password,
+  turns two-step sign-in on or off, and sees and ends the sessions their
+  account is signed in from. Without the page nobody can turn two-step
+  sign-in on, and sign-in is as it was; the synced `auth-login` form
+  already asks for the code of an account that has it.
+  `PLATFORM_ADMIN_REQUIRE_2FA=true` refuses the console to a platform
+  admin without it. Add
+  its tab to `lib/settings-nav.ts` (`value: "security"`, `href:
+"/settings/security"`, `titleKey: "settings-shell.tabs.security"`) and
+  the `tabs.security` key to the `settings-shell` messages.
+- A signup bootstrap that is retried: `setWorkspaceCreatedDelivery` puts
+  the created workspace on the job queue and `runWorkspaceCreated` is
+  its handler (the background jobs guide has both bindings). The handler
+  must be safe to run twice for one workspace.
+- A sharing mode per workspace:
+  `setConversationSharingResolver((workspaceId) => mode)` beside
+  `setConversationSharing`. The workspace settings page now lists what
+  a workspace has shared for its owner, who can take a link back; new
+  message keys under `shared` in `workspace-settings`.
+- A runtime that falls back to another model: the agent's
+  `fallbackModelIds`, and `turn.answeredBy` for the one that answered.
+- Three more response headers, which a new app sends (app-scaffold
+  1.33.0): add `object-src 'none'; base-uri 'self'` to the
+  `Content-Security-Policy` in `next.config.mjs`, with a
+  `Permissions-Policy` and a `Cross-Origin-Opener-Policy` of
+  `same-origin-allow-popups` beside it. `contentSecurityPolicy()` from
+  `@intelligo-dev/next/csp` writes a report-only policy for scripts,
+  images and frames to try before enforcing one.
+
+## 7. Checks
+
+```bash
+pnpm exec intelligo doctor
+pnpm exec intelligo sync --check
+pnpm exec intelligo migrate --check
+pnpm type-check && pnpm build   # and your own tests, if the app has any
+```
+
+## Earlier releases
+
+- [Upgrading from 1.0.0-beta.6 to 1.0.0-beta.14](https://github.com/intelligo-dev/intelligo/blob/main/docs/migrations/1.0.0-beta.14.md)
+
+---
+
 # Security model
 
 Source: https://intelligo.dev/docs/security
@@ -4855,7 +6180,7 @@ Intelligo is the half of your product that decides who someone is, which workspa
 - **Text you put in a prompt.** The framework adds no user text to a system prompt. When you do, pass it through `sanitizeForSystemPrompt` (one layer of English phrases and structural markers; extend the patterns for your language).
 - **What the model's output may load.** Set `imageHosts` and `linkHosts` in `lib/chat-config.tsx` for any model that reads pages you do not control.
 - **Secrets and their rotation.** `BETTER_AUTH_SECRET`, `CRON_SECRET`, Stripe and provider keys live in your host's secret store.
-- **The network edge.** TLS, `AUTH_TRUSTED_PROXIES` behind a proxy chain, WAF and DDoS protection, and request-body limits for routes you add. The scaffold's `next.config.mjs` sends HSTS, nosniff, a referrer policy and a `Content-Security-Policy` that carries only `frame-ancestors 'none'`: extend that header with `script-src` and the rest, and keep `frame-ancestors`.
+- **The network edge.** TLS, `AUTH_TRUSTED_PROXIES` behind a proxy chain, WAF and DDoS protection, and request-body limits for routes you add. The scaffold's `next.config.mjs` sends HSTS, nosniff, a referrer policy, a `Permissions-Policy`, a `Cross-Origin-Opener-Policy` and a `Content-Security-Policy` that refuses framing, plugins and a foreign `<base>` and says nothing about scripts, frames or form targets: extend that header with `script-src` and the rest, and keep what it has.
 - **The database.** A runtime role with data access only, separate from the role that runs `intelligo migrate`, so the app cannot drop the audit triggers; backups and point-in-time recovery.
 - **Your own queries and routes.** Anything you add must filter by workspace itself; the framework cannot see it.
 - **Operations.** Scheduling the maintenance route and watching its result, and the [production checklist](/docs/security/production-checklist).
@@ -4973,7 +6298,7 @@ const STALE_AFTER_MS = 10 * 60_000;
 
 ## Edge and database
 
-- [ ] TLS everywhere. The scaffold sends HSTS, nosniff, a referrer policy and a `Content-Security-Policy` of only `frame-ancestors 'none'`. Extend that header in `next.config.mjs` with `script-src` and the rest, and keep `frame-ancestors`.
+- [ ] TLS everywhere. The scaffold sends HSTS, nosniff, a referrer policy, a `Permissions-Policy` that switches off the camera, geolocation, payment and USB, `Cross-Origin-Opener-Policy: same-origin-allow-popups`, and a `Content-Security-Policy` of `frame-ancestors 'none'; object-src 'none'; base-uri 'self'`. Extend that header in `next.config.mjs` with `script-src`, `frame-src`, `form-action` and the rest, and keep what it has. Add to the `Permissions-Policy` any feature a page of yours uses.
 - [ ] Migrations run as their own deploy step with an owner role: `DATABASE_URL=<owner-role url> pnpm exec intelligo migrate`. The app's runtime `DATABASE_URL` uses a role with data access only (no DDL, no trigger changes), so a build that migrates with the runtime URL has to change.
 - [ ] Backups and point-in-time recovery are on, and a restore has been tested.
 - [ ] `pnpm db:check` (`intelligo migrate --check`) reports nothing pending after each deploy.
@@ -5536,11 +6861,12 @@ The console's reads are paged. Health probes report a failing check as `down` wi
 
 ## Elevation of privilege
 
-| Threat                                | Control                                                                                            | Yours                                                      |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| An impersonation that lasts           | The session is capped (below)                                                                      | —                                                          |
-| Spending or deleting as the customer  | While impersonating, checkout, the billing portal, local payments and account deletion are refused | Refuse the same in your own actions with `isImpersonating` |
-| Using the console while impersonating | The session is the target's, so the console answers 404 until the impersonation ends               | —                                                          |
+| Threat                                | Control                                                                                                                                                                          | Yours                                                      |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| An impersonation that lasts           | The session is capped (below), and the `app-shell` item shows a banner on every page naming who is being acted as, with the control that ends it and records the end             | —                                                          |
+| Spending or deleting as the customer  | While impersonating, checkout, the billing portal, local payments and account deletion are refused                                                                               | Refuse the same in your own actions with `isImpersonating` |
+| Deciding for the workspace            | While impersonating, removing a member, changing a member's role, transferring ownership and deleting the workspace are refused (`forbidden`) by the team and workspace services | Refuse the same in your own actions with `isImpersonating` |
+| Using the console while impersonating | The session is the target's, so the console answers 404 until the impersonation ends                                                                                             | —                                                          |
 
 <!-- snippet: packages/auth/src/request-hardening.ts#IMPERSONATION_SECONDS -->
 
@@ -5554,3 +6880,83 @@ export const IMPERSONATION_SECONDS = 30 * 60;
 - An impersonation that simply expires has a start event and no stop event.
 - A page visit whose audit write fails is not recorded; only actions are refused in that case.
 - A platform admin can read every tenant's data. The role is the control, and the audit trail is how its use is reviewed.
+
+---
+
+# Content security policy
+
+Source: https://intelligo.dev/docs/security/content-security-policy
+
+A new app refuses framing, plugins and a foreign `<base>` on every response. It says nothing about which scripts, styles, images or frames a page may load, because that depends on your analytics, sign-in providers and embeds. `contentSecurityPolicy` writes that part as a report-only header, so you can see what it would block before it blocks anything.
+
+## What the scaffold sends
+
+`headers()` in `next.config.mjs` sends these on every response:
+
+| Header                       | Value                                                              |
+| ---------------------------- | ------------------------------------------------------------------ |
+| `Content-Security-Policy`    | `frame-ancestors 'none'; object-src 'none'; base-uri 'self'`       |
+| `Permissions-Policy`         | `camera=(), geolocation=(), payment=(), usb=(), microphone=(self)` |
+| `Cross-Origin-Opener-Policy` | `same-origin-allow-popups`                                         |
+| `X-Frame-Options`            | `DENY`                                                             |
+| `X-Content-Type-Options`     | `nosniff`                                                          |
+| `Referrer-Policy`            | `strict-origin-when-cross-origin`                                  |
+| `Strict-Transport-Security`  | `max-age=63072000; includeSubDomains`                              |
+
+The microphone stays on for the page itself because the composer's voice input uses it. Add any other feature a page of yours uses to the `Permissions-Policy`.
+
+## Turn on the report-only policy
+
+`contentSecurityPolicy` from `@intelligo-dev/next/csp` returns one `{ key, value }` pair, the shape `headers()` takes. Its key is `Content-Security-Policy-Report-Only`: the browser reports each violation in its console, and to `reportUri` when you give one, and blocks nothing.
+
+```js title="next.config.mjs"
+import { contentSecurityPolicy } from "@intelligo-dev/next/csp";
+
+const reported = contentSecurityPolicy({
+  development: process.env.NODE_ENV !== "production",
+  img: ["https://lh3.googleusercontent.com"],
+  reportUri: "/api/csp-report",
+});
+
+// In headers(), beside the headers the scaffold already sends:
+//   headers: [reported, { key: "Content-Security-Policy", value: "…" }, …]
+```
+
+With no options the policy lets a page load from the app itself and nothing else:
+
+| Directive                                   | Allows                                                    |
+| ------------------------------------------- | --------------------------------------------------------- |
+| `default-src`                               | The app                                                   |
+| `script-src`                                | The app and inline scripts, which Next.js hydrates with   |
+| `style-src`                                 | The app and inline styles, which the components write     |
+| `img-src`, `media-src`                      | The app, `data:` and `blob:`                              |
+| `font-src`                                  | The app and `data:`                                       |
+| `connect-src`                               | The app: the chat stream and every action are same-origin |
+| `frame-src`                                 | The app                                                   |
+| `worker-src`                                | The app and `blob:`                                       |
+| `form-action`                               | The app, and Stripe's checkout and billing portal         |
+| `object-src`, `base-uri`, `frame-ancestors` | Nothing, the app, and nothing                             |
+
+## Hosts to add
+
+The framework's own pages load nothing from another host. What you configure does:
+
+| You use                                | Add                                                                                                                       |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in with Google or GitHub          | `img`: the provider's avatar host, such as `https://lh3.googleusercontent.com` or `https://avatars.githubusercontent.com` |
+| Stored attachments with signed URLs    | `img`: your bucket's host                                                                                                 |
+| `imageHosts` in `lib/chat-config.tsx`  | `img`: the same hosts                                                                                                     |
+| An analytics tag                       | `script` and `connect`: its hosts                                                                                         |
+| A local payment provider's hosted page | `formAction`: its host                                                                                                    |
+| An embedded video or widget            | `frame`: its host                                                                                                         |
+
+A source is a scheme (`https:`) or a host with its scheme, with an optional wildcard label, port and path. Anything else throws when the config loads, so a typo cannot end a directive early.
+
+## Before you enforce it
+
+Run with the report-only header until a normal session reports nothing, then send the same `value` under `Content-Security-Policy`, joined to the three directives the scaffold already has.
+
+Two things to check first:
+
+- **Inline scripts.** Without a nonce the policy allows every inline script, which is what an injected script would be. Passing `nonce` replaces that with `'nonce-…' 'strict-dynamic'`. A nonce is per request, so it is set in `proxy.ts`, every page becomes dynamically rendered, and Next.js must see the header on the request to stamp its own scripts: follow the Next.js content security policy guide for that wiring.
+- **The HTML preview.** An artifact's HTML or SVG preview is a sandboxed `srcdoc` frame, and a `srcdoc` frame inherits the policy of the page around it. Under an enforced nonce policy the preview's own inline scripts carry no nonce and do not run. Open a preview while the policy is still report-only and read what it reports before you enforce a nonce.

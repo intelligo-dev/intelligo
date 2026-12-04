@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseEnv } from "node:util";
 
@@ -49,4 +50,38 @@ export function loadAppEnv(
     }
   }
   return loaded;
+}
+
+/**
+ * Gives a new app the `.env.local` it needs before it can start: the
+ * app's `.env.example` as written, with a `BETTER_AUTH_SECRET` generated
+ * here, so the one value nobody should invent by hand is already
+ * strong and no two apps share it. `DATABASE_URL` stays empty: which
+ * database is the developer's to say.
+ *
+ * Never replaces a file that is there, whatever it holds: the write
+ * fails on an existing path, and that answers false. The file is
+ * readable by its owner alone, and is not recorded in the manifest —
+ * it is the developer's, and a secret.
+ */
+export function writeLocalEnv(appRoot: string): boolean {
+  const secret = randomBytes(32).toString("base64");
+  const example = path.join(appRoot, ".env.example");
+  const SECRET_LINE = /^BETTER_AUTH_SECRET=.*$/m;
+  const template = existsSync(example) ? readFileSync(example, "utf8") : "";
+  const content = SECRET_LINE.test(template)
+    ? template.replace(SECRET_LINE, `BETTER_AUTH_SECRET=${secret}`)
+    : `${template}${template && !template.endsWith("\n") ? "\n" : ""}` +
+      `${/^DATABASE_URL=/m.test(template) ? "" : "DATABASE_URL=\n"}` +
+      `BETTER_AUTH_SECRET=${secret}\n`;
+  try {
+    writeFileSync(path.join(appRoot, ".env.local"), content, {
+      flag: "wx",
+      mode: 0o600,
+    });
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
+    throw error;
+  }
 }

@@ -45,6 +45,9 @@ const state = vi.hoisted(() => ({
 
 vi.mock("./queries", () => ({
   getWorkspaceBilling: mocks.getWorkspaceBilling,
+  // The plan's name, from the same fake a test steers the plan with.
+  getWorkspacePlanSlug: async (...args: unknown[]) =>
+    (await mocks.getWorkspaceBilling(...args))?.plan?.slug ?? "free",
 }));
 vi.mock("./quota-usage", () => ({
   getCurrentMonthlyUsage: mocks.getCurrentMonthlyUsage,

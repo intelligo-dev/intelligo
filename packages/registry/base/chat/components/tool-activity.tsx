@@ -28,12 +28,12 @@ import {
   ReasoningContent,
   ReasoningTrigger,
 } from "@/components/ui/ai-reasoning";
-import {
-  resolveToolRenderer,
-  toolLabel,
-  type ToolActivityRow,
-  type ToolRendererProps,
-} from "@/lib/chat-renderers";
+import { toolLabel } from "@/components/chat/renderers/cards";
+import { resolveToolRenderer } from "@/components/chat/renderers/resolve";
+import type {
+  ToolActivityRow,
+  ToolRendererProps,
+} from "@/components/chat/renderers/types";
 import {
   isSettledToolState,
   primaryInput,

@@ -84,7 +84,12 @@ d("crash and disconnect between admission and settlement (integration)", () => {
   /** Make a running row look older than any abandonment cutoff. */
   const backdate = (executionId: string) =>
     client.query(
-      `UPDATE executions SET started_at = started_at - interval '1 day' WHERE id = $1`,
+      // Started a day ago and, where it reported progress, last heard
+      // from a day ago: the sweep counts from the later of the two.
+      `UPDATE executions
+          SET started_at = started_at - interval '1 day',
+              last_progress_at = last_progress_at - interval '1 day'
+        WHERE id = $1`,
       [executionId]
     );
 

@@ -31,15 +31,34 @@ import { drizzle as drizzlePostgres } from "drizzle-orm/node-postgres";
 import { Pool as NeonPool, neonConfig } from "@neondatabase/serverless";
 import pkg from "pg";
 const { Pool } = pkg;
+import { createLogger } from "../logger";
+import { createRegistryRef } from "../registry";
 import * as schema from "./schema";
+
+const log = createLogger("db");
 
 export type DbDriver = "pg" | "neon-serverless";
 
-type Db = ReturnType<typeof drizzleNeon> | ReturnType<typeof drizzlePostgres>;
+/** The database handle, on whichever driver the connection string selects. */
+export type Db =
+  ReturnType<typeof drizzleNeon> | ReturnType<typeof drizzlePostgres>;
+
+/** What `db.transaction(async (tx) => …)` hands its callback. */
+export type DbTransaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/**
+ * The handle or an open transaction. A write that takes one can be made
+ * part of the caller's own transaction: a product's row and the job,
+ * or the notification, that goes with it are then kept or undone
+ * together.
+ */
+export type DbExecutor = Db | DbTransaction;
 
 const options = { schema, casing: "snake_case" } as const;
 
-let cached: Db | null = null;
+// The one pool, in the shared registry: a second copy of this module
+// would otherwise open a second pool against a database sized for one.
+const cached = createRegistryRef<Db | null>("core/db", null);
 
 /** Connection settings both drivers' pools take. */
 export function poolOptions(
@@ -54,7 +73,9 @@ export function poolOptions(
 }
 
 function onPoolError(error: Error) {
-  console.error(`[db] idle connection error: ${error.message}`);
+  // Through the logger: a driver's error can quote the connection
+  // string, and the logger takes credentials out of an error's text.
+  log.error("An idle database connection failed", { error });
 }
 
 /**
@@ -128,8 +149,11 @@ function initDb(): Db {
 }
 
 function resolveDb(): Db {
-  if (!cached) cached = initDb();
-  return cached;
+  const existing = cached.get();
+  if (existing) return existing;
+  const created = initDb();
+  cached.set(created);
+  return created;
 }
 
 // Proxy keeps the ergonomic `db.select()...` shape for all call

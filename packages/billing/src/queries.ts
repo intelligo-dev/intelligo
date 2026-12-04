@@ -52,6 +52,60 @@ export type QueryPlanLimits = {
 };
 
 /**
+ * A plan row whose `limits` column is not an object of numbers. The
+ * column is text an operator can edit, so this names the plan to fix
+ * instead of surfacing as a `SyntaxError` from every limit check.
+ */
+export class PlanLimitsError extends Error {
+  readonly code = "invalid_plan_limits";
+
+  constructor(readonly planId: string) {
+    super(
+      `Plan "${planId}" has limits that are not a JSON object of numbers. ` +
+        `Fix the plans row, or run the plan seeding again.`
+    );
+    this.name = "PlanLimitsError";
+  }
+}
+
+export function isPlanLimitsError(error: unknown): error is PlanLimitsError {
+  return (
+    error instanceof Error &&
+    (error as { code?: unknown }).code === "invalid_plan_limits"
+  );
+}
+
+/**
+ * A plan row's limits, typed. Every value must be a number: `"5"` in
+ * place of `5` would compare as text and admit past the limit.
+ *
+ * @throws {PlanLimitsError} naming the plan, when the column holds
+ *   anything else.
+ */
+export function parsePlanLimits(plan: {
+  id: string;
+  limits: string;
+}): QueryPlanLimits {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(plan.limits);
+  } catch {
+    throw new PlanLimitsError(plan.id);
+  }
+  if (
+    typeof parsed !== "object" ||
+    parsed === null ||
+    Array.isArray(parsed) ||
+    !Object.values(parsed).every(
+      (value) => typeof value === "number" && Number.isFinite(value)
+    )
+  ) {
+    throw new PlanLimitsError(plan.id);
+  }
+  return parsed as QueryPlanLimits;
+}
+
+/**
  * Get workspace subscription with plan details
  * Returns subscription + plan or null if no subscription exists
  */
@@ -151,6 +205,23 @@ export async function getWorkspaceBilling(
     billingMode: subscriptionData.subscription.billingMode as
       "subscription" | "credit",
   };
+}
+
+/**
+ * The slug of the plan in force, as `getWorkspaceBilling` has it, from
+ * the subscription's own row: for a caller that needs the plan's name
+ * and nothing else, such as a rate limit on every request. `"free"`
+ * for a workspace with no subscription, or one that no longer entitles.
+ */
+export async function getWorkspacePlanSlug(
+  workspaceId: string,
+  reader: BillingReader = db
+): Promise<string> {
+  const found = await getWorkspaceSubscription(workspaceId, reader);
+  if (!found || !subscriptionEntitles(found.subscription.status)) {
+    return "free";
+  }
+  return found.plan?.slug ?? "free";
 }
 
 /**
@@ -284,7 +355,7 @@ export async function checkPlanLimit(
     throw new Error("No plan found for workspace");
   }
 
-  const limits = JSON.parse(billing.plan.limits) as QueryPlanLimits;
+  const limits = parsePlanLimits(billing.plan);
   const limit = limits[limitKey] ?? 0;
 
   // Unlimited (-1) always allowed
@@ -325,5 +396,5 @@ export async function getWorkspacePlanLimits(
     throw new Error("No plan found for workspace");
   }
 
-  return JSON.parse(billing.plan.limits) as QueryPlanLimits;
+  return parsePlanLimits(billing.plan);
 }

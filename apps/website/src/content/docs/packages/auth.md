@@ -90,10 +90,32 @@ every other guard treats that session as signed out. After it,
 `purgeDeletedAccounts`, called from the maintenance route, deletes the
 account and erases the user from the memory audit.
 
+`@intelligo-dev/auth/testing` is for an app's integration tests.
+`createTestWorkspace(prefix)` signs two users up through Better-Auth and has
+the second join the first one's workspace by invitation; `asActor(actor, fn)`
+runs a call as one of them. `leaks(outcome, victim, args)` lists what of
+another workspace's is in an answer, and `fingerprintRows(workspace)` hashes
+every row reachable from a workspace, in every table that names one, so a
+test can assert that nothing moved. `dropTestWorkspaces` removes them.
+
+```ts
+import {
+  asActor,
+  createTestWorkspace,
+  leaks,
+} from "@intelligo-dev/auth/testing";
+
+const mine = await createTestWorkspace(`mine-${Date.now()}`);
+const theirs = await createTestWorkspace(`theirs-${Date.now()}`);
+const outcome = await asActor(mine.owner, () => listOrders(theirs.workspaceId));
+expect(leaks(outcome, theirs, [theirs.workspaceId])).toEqual([]);
+```
+
 ## Entry points
 
 - `@intelligo-dev/auth`
 - `@intelligo-dev/auth/client`
 - `@intelligo-dev/auth/edge`
+- `@intelligo-dev/auth/testing`
 
 [npm](https://www.npmjs.com/package/@intelligo-dev/auth) · [source](https://github.com/intelligo-dev/intelligo/tree/main/packages/auth)

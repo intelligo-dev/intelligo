@@ -38,6 +38,7 @@ import { WorkspaceSettingsForm } from "@showcase/components/workspace/workspace-
 import { ProfileSettingsForm } from "@showcase/components/profile/profile-settings-form";
 import { ExportDataButton } from "@showcase/components/privacy/export-data-button";
 import { FactList } from "@showcase/components/privacy/fact-list";
+import { MemoryList } from "@showcase/components/privacy/memory-list";
 import { PricingContent } from "@showcase/components/billing/pricing-content";
 import { CreditBundles } from "@showcase/components/billing/credit-bundles";
 import { PortalButton } from "@showcase/components/billing/portal-button";
@@ -70,6 +71,7 @@ import {
   CHECKOUT_SESSION,
   DOCUMENTS,
   FACTS,
+  MEMORIES,
   INVITATION,
   INVITATIONS,
   MEMBERS,
@@ -492,6 +494,15 @@ function SettingsPrivacy() {
           </CardHeader>
           <CardContent>
             <FactList initialFacts={FACTS} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("page.memories.title")}</CardTitle>
+            <CardDescription>{t("page.memories.description")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <MemoryList initialMemories={MEMORIES} />
           </CardContent>
         </Card>
         <Card>

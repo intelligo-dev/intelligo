@@ -1,0 +1,2 @@
+CREATE INDEX "conversations_workspace_user_updated_idx" ON "conversations" USING btree ("workspace_id","user_id","updated_at" DESC NULLS LAST);--> statement-breakpoint
+CREATE INDEX "usage_records_recorded_at_id_idx" ON "usage_records" USING btree ("recorded_at" DESC NULLS LAST,"id" DESC NULLS LAST);

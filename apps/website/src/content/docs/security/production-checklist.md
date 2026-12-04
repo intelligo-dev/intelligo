@@ -97,7 +97,7 @@ const STALE_AFTER_MS = 10 * 60_000;
 
 ## Edge and database
 
-- [ ] TLS everywhere. The scaffold sends HSTS, nosniff, a referrer policy and a `Content-Security-Policy` of only `frame-ancestors 'none'`. Extend that header in `next.config.mjs` with `script-src` and the rest, and keep `frame-ancestors`.
+- [ ] TLS everywhere. The scaffold sends HSTS, nosniff, a referrer policy, a `Permissions-Policy` that switches off the camera, geolocation, payment and USB, `Cross-Origin-Opener-Policy: same-origin-allow-popups`, and a `Content-Security-Policy` of `frame-ancestors 'none'; object-src 'none'; base-uri 'self'`. Extend that header in `next.config.mjs` with `script-src`, `frame-src`, `form-action` and the rest, and keep what it has. Add to the `Permissions-Policy` any feature a page of yours uses.
 - [ ] Migrations run as their own deploy step with an owner role: `DATABASE_URL=<owner-role url> pnpm exec intelligo migrate`. The app's runtime `DATABASE_URL` uses a role with data access only (no DDL, no trigger changes), so a build that migrates with the runtime URL has to change.
 - [ ] Backups and point-in-time recovery are on, and a restore has been tested.
 - [ ] `pnpm db:check` (`intelligo migrate --check`) reports nothing pending after each deploy.

@@ -1,12 +1,15 @@
 /**
  * One workspace, for support: its plan, credit and members, its payments
- * and recent executions — and the three things support may do about them:
+ * and its executions, each opening in a panel and found by the id a
+ * ticket quotes — and the three things support may do about them:
  * grant a plan, add credit, act as a member. Each needs a reason and is
  * audited, or refused when the audit row cannot be written. The product's
  * own panels for the workspace follow (`adminConfig.workspacePanels`).
  */
 
 import {
+  countWorkspaceExecutions,
+  getExecutionDetail,
   getWorkspace,
   listPayments,
   listWorkspaceExecutions,
@@ -23,24 +26,52 @@ import { PageTitle } from "@/components/admin/page-title";
 import { Panel, Stat } from "@/components/admin/panel";
 import { settled } from "@/components/admin/settled";
 import {
-  ExecutionTable,
+  ExecutionList,
   MemberTable,
   PaymentTable,
 } from "@/components/admin/workspace-tables";
 import { SupportActions } from "@/components/admin/support-actions";
 import { adminConfig } from "@/lib/admin-config";
 import { adminFormat } from "@/lib/admin-format";
+import {
+  readListQuery,
+  type ListQuery,
+  type ListSearchParams,
+} from "@/lib/admin-list";
 import { adminPage } from "@/lib/admin-page";
 import { planName } from "@/lib/plan-copy";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * A page of the workspace's runs and the one open in the panel. A search
+ * is an execution or request id: it finds that run alone, or nothing.
+ */
+async function readExecutions(workspaceId: string, query: ListQuery) {
+  const [found, open] = await Promise.all([
+    query.q ? getExecutionDetail(query.q, { workspaceId }) : null,
+    query.open ? getExecutionDetail(query.open, { workspaceId }) : null,
+  ]);
+  if (query.q) {
+    const rows = found ? [found.execution] : [];
+    return { rows, total: rows.length, open };
+  }
+  const [rows, total] = await Promise.all([
+    listWorkspaceExecutions(workspaceId, query.size, query.offset),
+    countWorkspaceExecutions(workspaceId),
+  ]);
+  return { rows, total, open };
+}
+
 export default async function AdminWorkspacePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ workspaceId: string }>;
+  searchParams: Promise<ListSearchParams>;
 }) {
   const { workspaceId } = await params;
+  const query = readListQuery(await searchParams);
   await adminPage("admin.workspace.viewed", {
     kind: "workspace",
     id: workspaceId,
@@ -56,7 +87,7 @@ export default async function AdminWorkspacePage({
       getWorkspaceBilling(workspaceId),
       listWorkspaceMembers(workspaceId),
       listPayments({ workspaceId, limit: 20 }),
-      listWorkspaceExecutions(workspaceId, 20),
+      readExecutions(workspaceId, query),
       getBillingSettings(),
       (async () =>
         (await adminConfig.workspacePanels?.(workspaceId)) ?? null)(),
@@ -117,8 +148,13 @@ export default async function AdminWorkspacePage({
       <Panel title={t("executions.title")}>
         {settled(
           executions,
-          (rows) => (
-            <ExecutionTable rows={rows} />
+          (page) => (
+            <ExecutionList
+              rows={page.rows}
+              total={page.total}
+              query={query}
+              open={page.open}
+            />
           ),
           "admin-console.reads.executions"
         )}

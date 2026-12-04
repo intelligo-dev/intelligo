@@ -41,9 +41,13 @@ export default async function ConversationPage({
   const [conversationResult, quotaState, quotaStates, models] =
     await Promise.all([
       loadConversationForChat(id),
-      getChatQuotaState(),
+      // The workspace is already resolved: neither read looks it up again.
+      getChatQuotaState(undefined, workspace.id),
       modelOptions.then((options) =>
-        getChatQuotaStates(options.map((option) => option.id))
+        getChatQuotaStates(
+          options.map((option) => option.id),
+          workspace.id
+        )
       ),
       modelOptions,
     ]);

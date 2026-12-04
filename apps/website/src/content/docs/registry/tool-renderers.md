@@ -11,7 +11,7 @@ The chat speaks the AI SDK's `UIMessage` — text, reasoning, tool calls with th
 A tool with no entry renders as a **row** in the agent's activity stream ("Searched the web ▸"). An entry turns it into a **card**, or refines the row:
 
 ```tsx title="lib/chat-renderers.tsx"
-export const TOOL_RENDERERS: Record<string, ToolRenderer | ComponentType<ToolRendererProps>> = {
+export const TOOL_RENDERERS: Record<string, ToolRendererEntry> = {
   saveArtifact: { component: ArtifactLinkCard, canvas: { kind: "text" } },
   getWeather: WeatherCard,
   lookupInvoice: { label: "invoices.lookingUp" },
@@ -28,6 +28,16 @@ export const TOOL_RENDERERS: Record<string, ToolRenderer | ComponentType<ToolRen
 | `canvas`    | The output also lives in the side panel; `lib/chat-canvas-config.tsx` decides how its `kind` renders                        |
 
 There is no `register()` call: the object is plain source, populated at build time.
+
+The seam holds the two maps and nothing else. The props a card takes (`ToolRendererProps`, in `components/chat/renderers/types.ts`), the cards the chat ships (`components/chat/renderers/cards.tsx`) and the code that reads the maps are installed files that `intelligo sync` keeps current, so a release can add a prop or fix a card without touching your seam. A card of your own imports its props from there:
+
+```tsx title="components/chat/tools/weather-card.tsx"
+import type { ToolRendererProps } from "@/components/chat/renderers/types";
+
+export function WeatherCard({ output, state }: ToolRendererProps) {
+  // …
+}
+```
 
 ## Cards can act
 

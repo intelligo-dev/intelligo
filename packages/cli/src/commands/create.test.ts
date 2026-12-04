@@ -235,6 +235,32 @@ describe("createApp", () => {
     expect(() => create(target)).not.toThrow();
   });
 
+  it("gives an app outside any workspace a .env.local with a secret of its own", () => {
+    const target = path.join(workdir, "acme");
+
+    const result = create(target);
+
+    const env = readFileSync(path.join(target, ".env.local"), "utf8");
+    expect(env).toMatch(/^BETTER_AUTH_SECRET=.{32,}$/m);
+    expect(env).toMatch(/^DATABASE_URL=$/m);
+    // The developer's file, and a secret: not a generated file the
+    // manifest tracks or an upgrade compares.
+    expect(result.written).not.toContain(".env.local");
+    expect(JSON.stringify(readManifest(target))).not.toContain(".env.local");
+  });
+
+  it("leaves a workspace member without one: the workspace root's env files are its own", () => {
+    writeFileSync(
+      path.join(workdir, "pnpm-workspace.yaml"),
+      "packages:\n  - apps/*\n"
+    );
+    const member = path.join(workdir, "apps", "acme");
+
+    create(member);
+
+    expect(existsSync(path.join(member, ".env.local"))).toBe(false);
+  });
+
   it("depends on published versions, not the workspace protocol", () => {
     // `workspace:*` outside a workspace fails the install with
     // "workspace protocol used outside a workspace".
@@ -374,6 +400,28 @@ describe("formatNextSteps", () => {
       installed: true,
     });
     expect(steps.split("\n")[0]).toBe("cd acme");
+  });
+
+  it("says to copy the example when the app has no env file yet", () => {
+    const steps = formatNextSteps(path.join(workdir, "nothing-here"), {
+      packageManager: "pnpm",
+      installed: true,
+    });
+    expect(steps).toContain("cp .env.example .env.local");
+  });
+
+  it("says only the database is left to set when create wrote the env file", () => {
+    const target = path.join(workdir, "acme");
+    create(target);
+
+    const steps = formatNextSteps(target, {
+      packageManager: "pnpm",
+      installed: true,
+    });
+
+    expect(steps).not.toContain("cp .env.example");
+    expect(steps).toMatch(/set DATABASE_URL in \.env\.local/);
+    expect(steps).not.toMatch(/and BETTER_AUTH_SECRET/);
   });
 });
 

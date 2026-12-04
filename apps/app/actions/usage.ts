@@ -15,7 +15,11 @@
 
 import { getTranslations } from "next-intl/server";
 
-import { requireWorkspace } from "@intelligo-dev/auth";
+import { createLogger } from "@intelligo-dev/core/logger";
+
+const log = createLogger("usage");
+
+import { isAuthGuardError, requireWorkspace } from "@intelligo-dev/auth";
 import {
   getRequestHeaders,
   resolveTimeZone,
@@ -354,7 +358,11 @@ export async function getUsageOverview(): Promise<ActionResult<UsageOverview>> {
         })),
       },
     };
-  } catch {
+  } catch (error) {
+    // A caller the guard refused is not a fault.
+    if (!isAuthGuardError(error)) {
+      log.error("Could not load the usage overview", { error });
+    }
     return {
       success: false,
       // Always the translated key — a raw Error#message can carry
@@ -387,7 +395,11 @@ export async function getUsagePeriodSummary(
       filter
     );
     return { success: true, data };
-  } catch {
+  } catch (error) {
+    // A caller the guard refused is not a fault.
+    if (!isAuthGuardError(error)) {
+      log.error("Could not load the usage summary", { error });
+    }
     return {
       success: false,
       error: t("errors.loadSummary"),

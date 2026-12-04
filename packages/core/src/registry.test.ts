@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createRegistry, createRegistryRef } from "./registry";
+import {
+  createRegistry,
+  createRegistryRef,
+  describeComposition,
+} from "./registry";
 
 /** A key nothing else uses, so the global registry stays clean. */
 const key = () => `test/${crypto.randomUUID()}`;
@@ -128,5 +132,80 @@ describe("createRegistryRef", () => {
     expect(createRegistry<string>(`ref/${k}`).get("value")).toBe("initial");
     // And it does not squat on the plain key of the same name.
     expect(createRegistry<string>(k).size).toBe(0);
+  });
+});
+
+describe("describeComposition", () => {
+  const entry = (k: string) =>
+    describeComposition().find((described) => described.key === k);
+
+  it("lists a registry with how many entries it holds", () => {
+    const k = key();
+    const plans = createRegistry<object>(k);
+    expect(entry(k)).toEqual({ key: k, kind: "map", bound: false, size: 0 });
+
+    plans.set("free", {});
+    plans.set("pro", {});
+    expect(entry(k)).toEqual({ key: k, kind: "map", bound: true, size: 2 });
+  });
+
+  it("lists a single value as bound once it holds something", () => {
+    const k = key();
+    const ref = createRegistryRef<unknown>(k, null);
+    expect(entry(k)).toEqual({ key: k, kind: "ref", bound: false, size: 0 });
+
+    ref.set(() => "a secret-bearing function");
+    expect(entry(k)).toEqual({ key: k, kind: "ref", bound: true, size: 1 });
+
+    ref.set(undefined);
+    expect(entry(k)).toMatchObject({ bound: false, size: 0 });
+  });
+
+  it("counts what a single value holds when it is a collection", () => {
+    const k = key();
+    const ref = createRegistryRef<unknown>(k, null);
+
+    ref.set(new Map([["a", 1]]));
+    expect(entry(k)).toMatchObject({ bound: true, size: 1 });
+    ref.set(new Set([1, 2, 3]));
+    expect(entry(k)).toMatchObject({ bound: true, size: 3 });
+    ref.set(["x", "y"]);
+    expect(entry(k)).toMatchObject({ bound: true, size: 2 });
+    // An empty collection is a seam nobody filled.
+    ref.set([]);
+    expect(entry(k)).toMatchObject({ bound: false, size: 0 });
+    ref.set(new Map());
+    expect(entry(k)).toMatchObject({ bound: false, size: 0 });
+  });
+
+  it("names a single value by its own key, without the storage prefix", () => {
+    const k = key();
+    createRegistryRef<string>(k, "x");
+    const keys = describeComposition().map((described) => described.key);
+    expect(keys).toContain(k);
+    expect(keys).not.toContain(`ref/${k}`);
+  });
+
+  it("carries no value: only keys, kinds and counts", () => {
+    const k = key();
+    createRegistry<string>(k).set("stripe", "sk_live_do_not_print");
+    createRegistryRef<string>(`${k}-ref`, "postgres-password");
+
+    const text = JSON.stringify(describeComposition());
+    expect(text).not.toContain("sk_live_do_not_print");
+    expect(text).not.toContain("postgres-password");
+    expect(text).not.toContain("stripe");
+  });
+
+  it("is sorted by key, and leaves the rest of the global scope alone", () => {
+    createRegistry<string>(key());
+    const stray = Symbol.for(`test/not-a-registry/${crypto.randomUUID()}`);
+    (globalThis as unknown as Record<symbol, unknown>)[stray] = { map: 1 };
+
+    const keys = describeComposition().map((described) => described.key);
+
+    expect(keys).toEqual([...keys].sort());
+    expect(keys.some((k) => k.includes("not-a-registry"))).toBe(false);
+    delete (globalThis as unknown as Record<symbol, unknown>)[stray];
   });
 });

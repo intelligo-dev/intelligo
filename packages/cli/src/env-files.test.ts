@@ -1,9 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { parseEnv } from "node:util";
 
-import { loadAppEnv } from "./env-files.js";
+import { loadAppEnv, writeLocalEnv } from "./env-files.js";
 
 let dir: string;
 beforeEach(() => {
@@ -93,5 +101,74 @@ describe("loadAppEnv inside a pnpm workspace", () => {
     const env: NodeJS.ProcessEnv = {};
     expect(loadAppEnv(outside, env)).toEqual([]);
     expect(env).toEqual({});
+  });
+});
+
+describe("writeLocalEnv", () => {
+  const local = () => readFileSync(path.join(dir, ".env.local"), "utf8");
+  const EXAMPLE = [
+    "# Postgres with the pgvector extension.",
+    "DATABASE_URL=",
+    "",
+    "# At least 32 characters.",
+    "BETTER_AUTH_SECRET=",
+    "# BETTER_AUTH_SECRET=commented",
+    "NEXT_PUBLIC_APP_URL=http://localhost:3000",
+    "",
+  ].join("\n");
+
+  it("copies .env.example with a secret generated for this app", () => {
+    writeFileSync(path.join(dir, ".env.example"), EXAMPLE);
+
+    expect(writeLocalEnv(dir)).toBe(true);
+
+    const values = parseEnv(local());
+    expect(values.BETTER_AUTH_SECRET!.length).toBeGreaterThanOrEqual(32);
+    // The database is still the developer's to name.
+    expect(values.DATABASE_URL).toBe("");
+    expect(values.NEXT_PUBLIC_APP_URL).toBe("http://localhost:3000");
+    // Everything else is the example as written, comments included.
+    expect(
+      local().replace(/^BETTER_AUTH_SECRET=.+$/m, "BETTER_AUTH_SECRET=")
+    ).toBe(EXAMPLE);
+  });
+
+  it("makes a different secret for every app", () => {
+    writeFileSync(path.join(dir, ".env.example"), EXAMPLE);
+    const other = mkdtempSync(path.join(tmpdir(), "intelligo-env-"));
+    writeFileSync(path.join(other, ".env.example"), EXAMPLE);
+
+    writeLocalEnv(dir);
+    writeLocalEnv(other);
+
+    const secret = (root: string) =>
+      parseEnv(readFileSync(path.join(root, ".env.local"), "utf8"))
+        .BETTER_AUTH_SECRET;
+    expect(secret(dir)).not.toBe(secret(other));
+    rmSync(other, { recursive: true, force: true });
+  });
+
+  it("never touches an env file that is already there", () => {
+    writeFileSync(path.join(dir, ".env.example"), EXAMPLE);
+    writeFileSync(path.join(dir, ".env.local"), "BETTER_AUTH_SECRET=mine\n");
+
+    expect(writeLocalEnv(dir)).toBe(false);
+    expect(local()).toBe("BETTER_AUTH_SECRET=mine\n");
+  });
+
+  it("writes the two required variables when the app has no example to copy", () => {
+    expect(writeLocalEnv(dir)).toBe(true);
+
+    const values = parseEnv(local());
+    expect(Object.keys(values).sort()).toEqual([
+      "BETTER_AUTH_SECRET",
+      "DATABASE_URL",
+    ]);
+    expect(values.BETTER_AUTH_SECRET!.length).toBeGreaterThanOrEqual(32);
+  });
+
+  it("is readable by its owner alone", () => {
+    writeLocalEnv(dir);
+    expect(statSync(path.join(dir, ".env.local")).mode & 0o077).toBe(0);
   });
 });

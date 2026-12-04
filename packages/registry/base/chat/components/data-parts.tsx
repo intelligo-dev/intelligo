@@ -42,7 +42,7 @@ import {
   ArtifactCard,
   useArtifactStream,
 } from "@/components/chat/artifact-card";
-import type { DataRendererProps } from "@/lib/chat-renderers";
+import type { DataRendererProps } from "./renderers/types";
 
 export function ChatTaskCard({ data }: DataRendererProps) {
   const t = useTranslations("chat");

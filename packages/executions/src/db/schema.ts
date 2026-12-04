@@ -58,6 +58,13 @@ export const executions = pgTable(
     inputTokens: integer("input_tokens"),
     outputTokens: integer("output_tokens"),
     totalTokens: integer("total_tokens"),
+    /**
+     * Of `inputTokens`, those the provider read from and wrote to its
+     * prompt cache. Null when the run reported neither. Kept so a run
+     * settled from this row is priced at the cache rates it earned.
+     */
+    cacheReadTokens: integer("cache_read_tokens"),
+    cacheWriteTokens: integer("cache_write_tokens"),
     /** Authoritative charge in micros of `currency`, mirrored from usage_records. */
     chargedMicros: bigint("charged_micros", { mode: "number" }),
     /** Worst-case estimate held at admission, in micros of `currency`. */
@@ -73,6 +80,12 @@ export const executions = pgTable(
      * is not its tokens (a search API's per-call fee). Null otherwise.
      */
     providerCostMicros: bigint("provider_cost_micros", { mode: "number" }),
+    /**
+     * `platform` when the deployment paid for the run instead of the
+     * workspace; null when the workspace did, and on every row written
+     * before the column existed.
+     */
+    billTo: text("bill_to"),
     /** What this row's amounts are denominated in; null until one is set. */
     currency: text("currency"),
     /** Populated on status=refused: why entitlement said no. */
@@ -80,6 +93,12 @@ export const executions = pgTable(
     /** Populated on status=failed. */
     errorMessage: text("error_message"),
     startedAt: timestamp("started_at").notNull().defaultNow(),
+    /**
+     * When the run last said it was alive: a `progress()` call or an
+     * extended hold. Null until it has. A `running` row is taken for
+     * abandoned by how long ago this was, or `startedAt` without it.
+     */
+    lastProgressAt: timestamp("last_progress_at"),
     finishedAt: timestamp("finished_at"),
     durationMs: integer("duration_ms"),
     metadata: jsonb("metadata").$type<Record<string, unknown>>(),

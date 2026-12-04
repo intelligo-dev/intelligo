@@ -9,7 +9,15 @@
  * the right roles; the integration suites prove what a guard refuses.
  */
 
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
+
+import {
+  FRAMEWORK_GUARDS,
+  checkActions,
+} from "../../packages/cli/src/commands/doctor-actions";
+import { APPS_DIR } from "./tree";
 
 import {
   calledNames,
@@ -36,12 +44,16 @@ const GUARDED_SERVICES: Record<string, string> = {
     "refuses without a session, and a session older than the deletion or an impersonated one",
   "@intelligo-dev/admin#startImpersonation":
     "requireAdminOrRefuse before anything else",
+  "@intelligo-dev/admin#stopImpersonation":
+    "refuses a session that carries no impersonatedBy stamp, or one that is another user's: the stamp is the authority, since the session is the target's and no platform admin can be asked for",
   "@/lib/team#team":
     "createTeamService: every method resolves the actor with requireAuth, requireWorkspace or requireRole, except getUserInvitations, which Better-Auth's own session check refuses",
   "@/lib/workspace#workspace":
     "createWorkspaceService: every method resolves the actor with requireAuth, requireWorkspace or requireRole",
   "@/lib/profile#profile":
     "createProfileService: every method resolves the user with requireAuth",
+  "@/lib/account-security#accountSecurity":
+    "createAccountSecurityService: every method resolves the user with requireAuth, and looks a session up among the caller's own",
   "@/lib/onboarding-profile#profile":
     "createProfileService: every method resolves the user with requireAuth",
   "@/lib/onboarding#onboarding":
@@ -133,6 +145,28 @@ describe("every server action reaches an auth guard", () => {
     expect(
       Object.keys(GUARDED_SERVICES).filter((key) => !used.has(key))
     ).toEqual([]);
+  });
+});
+
+describe("the check an app runs on itself (`intelligo doctor --actions`)", () => {
+  it("knows every guard and guarded service this suite does", () => {
+    const missing = [...GUARDS, ...Object.keys(GUARDED_SERVICES)].filter(
+      (key) => !FRAMEWORK_GUARDS.has(key)
+    );
+    expect(
+      missing,
+      "add them to FRAMEWORK_GUARDS in packages/cli/src/commands/doctor-actions.ts"
+    ).toEqual([]);
+  });
+
+  it("passes the reference app as it is installed: its actions, its routes and the scaffold's", () => {
+    const results = checkActions(path.join(APPS_DIR, "app"));
+    expect(results.map((result) => [result.name, result.status])).toEqual([
+      ["actions", "ok"],
+    ]);
+    // Enough was read for the verdict to mean something.
+    const checked = Number(/^(\d+) /.exec(results[0]!.detail)?.[1]);
+    expect(checked).toBeGreaterThan(40);
   });
 });
 

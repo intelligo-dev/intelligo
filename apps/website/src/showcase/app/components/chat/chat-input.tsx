@@ -43,7 +43,8 @@ import {
   usePromptInputAttachments,
   type PromptInputError,
 } from "@showcase/components/ui/ai-prompt-input";
-import { chatConfig, type ChatMention } from "@showcase/lib/chat-config";
+import { chatConfig } from "@showcase/components/chat/chat-seam";
+import type { ChatMention } from "@showcase/lib/seams/chat";
 
 interface ChatInputProps {
   conversationId: string;
@@ -202,11 +203,7 @@ export function ChatInput({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
-            if (menu.open && (event.key === "Escape" || event.key === "Tab")) {
-              event.preventDefault();
-              menu.close();
-              return;
-            }
+            if (menu.onKeyDown(event)) return;
             if (
               event.key === "ArrowUp" &&
               event.currentTarget.value === "" &&
@@ -221,6 +218,7 @@ export function ChatInput({
           disabled={disabled}
           placeholder={placeholder}
           aria-label={placeholder}
+          {...menu.textareaProps}
         />
         <PromptInputFooter>
           <PromptInputTools>
@@ -292,6 +290,9 @@ export function ChatInput({
           query={menu.query}
           onSelect={menu.select}
           emptyLabel={t("composer.noResults")}
+          activeValue={menu.activeValue}
+          onActiveChange={menu.setActiveValue}
+          onElements={menu.onElements}
         />
       </div>
       {compact ? null : (

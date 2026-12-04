@@ -101,9 +101,61 @@ whose process died: it asks `findSettlement` whether the charge committed,
 confirms it onto the row or re-runs settlement from the recorded usage. A
 `running` row that outlived the threshold is charged the usage `run.progress()`
 recorded on it while the run went on — a multi-step run calls it after each
-model call — and failed, its hold released, when nothing was recorded. `findStaleExecutions` finds
-the candidates; `listExecutions`, `summarizeExecutions` and
+model call — and failed, its hold released, when nothing was recorded. The
+threshold counts from when the run was last heard from: each `run.progress()`
+and each extended hold stamps `last_progress_at`, so a long run that still
+reports its steps is left alone, and one that never reports is counted from
+its start. `findStaleExecutions` finds the candidates by the same rule; `listExecutions`, `summarizeExecutions` and
 `summarizeExecutionsByDay` read the record for a usage page.
+
+## A model call outside the chat transport
+
+A job, a route of your own or a script wraps its model call with the runner,
+which begins the execution, settles what the result reports and releases the
+hold when the call throws:
+
+```ts
+import { runWithExecution } from "@intelligo-dev/executions/runner";
+
+const result = await runWithExecution(
+  { executions, workspaceId, userId, capability: "report.write", model },
+  () => generateText({ model: provider(model), prompt })
+);
+```
+
+It reads the usage shapes providers emit (`totalUsage` before `usage`, cache
+counts under any of their spellings) and settles against the model the run
+was admitted with. A refusal throws `ExecutionRefusedError` with the
+entitlement's `reasonCode`. `streamWithExecution` hands back the stream with
+`settle` and `abort` for a run whose usage is known only at its end.
+
+Work the deployment gives away, such as a welcome message or a nightly
+digest, is begun with `billTo: "platform"`, on `executions.begin` or either
+runner:
+
+```ts
+await runWithExecution(
+  {
+    executions,
+    workspaceId,
+    capability: "digest.write",
+    model,
+    billTo: "platform",
+  },
+  () => generateText({ model: provider(model), prompt })
+);
+```
+
+The run is admitted whatever the workspace has left and nothing of the
+workspace's is held or charged. It stays the workspace's run: it is on its
+execution list and in its usage records, with a charge of zero and the real
+provider cost, and a registered spend cap still holds it, counts it and can
+refuse it. `reconcile()` settles such a run the same way, from the payer the
+row holds.
+
+One request id is one attempt. A retried job begins a new execution; passing
+an earlier attempt's `requestId` again throws `request_id_taken`, which means
+that attempt exists and is settled or will be reconciled.
 
 ## Model pricing
 
@@ -145,6 +197,7 @@ figures as money in micros.
 
 - `@intelligo-dev/executions`
 - `@intelligo-dev/executions/pricing`
+- `@intelligo-dev/executions/runner`
 - `@intelligo-dev/executions/db`
 
 [npm](https://www.npmjs.com/package/@intelligo-dev/executions) · [source](https://github.com/intelligo-dev/intelligo/tree/main/packages/executions)

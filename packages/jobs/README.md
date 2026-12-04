@@ -54,40 +54,58 @@ const result = await drain(
 // { claimed, succeeded, failed, unhandled, deferred }
 ```
 
+The options:
+
+| Option             | What it sets                                                                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `limit`            | The most jobs one drain claims. Default 10                                                                                                             |
+| `deadlineMs`       | Stop claiming this long after the drain began, so a run fits its route's time limit                                                                    |
+| `untilEmpty`       | Keep claiming past `limit` until nothing is due. Bound it with `deadlineMs`                                                                            |
+| `concurrency`      | How many jobs run at once. Default 1; each is still claimed alone, as its worker becomes free                                                          |
+| `abandonedAfterMs` | How long a `running` job is left to its worker before another may claim it. Default thirty minutes; every worker draining one queue should agree on it |
+| `kinds`            | Claim jobs of these kinds only: enqueue work and drain its kind to start it now, not at the next scheduled drain                                       |
+
+A handler's second argument is an `AbortSignal` that aborts once the job has
+run for `abandonedAfterMs`: from then on another worker may claim it, so a
+handler that can stop should.
+
+```ts
+"export.build": async (job, signal) => {
+  for (const chunk of chunksOf(job.payload)) {
+    if (signal.aborted) throw new Error("out of time; the next attempt resumes");
+    await writeChunk(chunk);
+  }
+},
+```
+
 ### Drain on a schedule
 
 The framework runs no worker. The maintenance route that
 `intelligo add maintenance` writes prunes the queue but does not drain it,
 because only the application has the handlers. Give the drain a route of its
-own, behind the same `CRON_SECRET`, and schedule it beside maintenance:
+own, behind the same `CRON_SECRET`, and schedule it beside maintenance.
+`intelligo add jobs` writes this route and an empty `lib/job-handlers.ts`,
+and schedules it every minute in `vercel.json` when the app has none:
 
 ```ts title="app/api/cron/jobs/route.ts"
-import { timingSafeEqual } from "node:crypto";
-
 import { drain } from "@intelligo-dev/jobs";
+import { withCronSecret } from "@intelligo-dev/next/route";
 
 import { composeIntelligo } from "@/lib/intelligo";
-import { handlers } from "@/lib/jobs";
+import { handlers } from "@/lib/job-handlers";
 
 export const maxDuration = 60;
 
-function authorized(request: Request): boolean {
-  const secret = process.env.CRON_SECRET;
-  const header = request.headers.get("authorization") ?? "";
-  if (!secret || secret.length < 32) return false;
-  const expected = Buffer.from(`Bearer ${secret}`);
-  const given = Buffer.from(header);
-  return given.length === expected.length && timingSafeEqual(given, expected);
-}
-
-export async function GET(request: Request) {
-  if (!authorized(request)) return new Response(null, { status: 403 });
+export const GET = withCronSecret(async () => {
   composeIntelligo();
   return Response.json(
-    await drain(handlers, { limit: 25, deadlineMs: 45_000 })
+    await drain(handlers, { untilEmpty: true, deadlineMs: 45_000 })
   );
-}
+});
 ```
+
+`withCronSecret` answers 401 to a caller without the bearer and 403 to
+everyone while `CRON_SECRET` is unset or shorter than 32 characters.
 
 Recurring work is a handler that enqueues its own next run:
 
@@ -106,13 +124,64 @@ Recurring work is a handler that enqueues its own next run:
 In development, call the route by hand or in a loop:
 `curl -H "Authorization: Bearer $CRON_SECRET" localhost:4002/api/cron/jobs`.
 
+### Enqueue with your own write
+
+A job that must exist exactly when a row of yours does is enqueued in the
+same transaction: kept if it commits, gone if it rolls back.
+
+```ts
+import { db } from "@intelligo-dev/core/db";
+import { enqueue } from "@intelligo-dev/jobs";
+
+await db.transaction(async (tx) => {
+  await tx.insert(orders).values(order);
+  await enqueue({ kind: "order.confirm", payload: { id: order.id } }, { tx });
+});
+```
+
+### One job for one thing
+
+Work asked for from several places and wanted once takes a `dedupeKey`.
+While a job of that kind waits or runs under the key, `enqueue` adds
+nothing and returns that job's id; once it has finished, the key is free.
+
+```ts
+await enqueue({
+  kind: "workspace.sync",
+  workspaceId,
+  dedupeKey: workspaceId,
+});
+```
+
+### Retrying a failed job
+
+`retryJob(id)` puts a failed job back in the queue, due now and with its
+attempts returned; `retryFailedJobs({ kind })` does it for every failed
+job of a kind, or of all kinds, up to 500 a call, and returns how many.
+Neither retries a job whose dedupe key another job already holds. The
+admin console's operations page has the button.
+
+### A handler that calls a model
+
+A handler runs once per attempt, and each attempt that calls a model is its
+own execution: wrap the call with `runWithExecution` from
+`@intelligo-dev/executions/runner` and let it mint the request id. Do not
+derive the id from the job's: the second attempt would be refused as
+`request_id_taken`, because the first attempt's execution exists and is
+settled or waiting for `reconcile`. A handler that must not pay twice for one
+piece of work records its result under the job's id and returns early when it
+finds one.
+
 ## What the queue guarantees
 
 - **No double-processing.** Claiming is `FOR UPDATE SKIP LOCKED`, so several
   workers drain the same queue and each takes different rows. A worker writes
-  to a job only while it still holds the claim: a job another worker claimed
-  again while it waited in a batch is skipped, and a late outcome never
-  overwrites the newer one.
+  to a job only while it still holds the claim, so a late outcome never
+  overwrites a newer one.
+- **One job held at a time.** A drain claims a job only to run it at once, and
+  the next only when that one has ended. A handler that takes the worker down
+  with it, by a crash or a function killed at its time limit, strands that one
+  job; the rest stay `pending` with no attempt spent.
 - **A recorded outcome.** A handler runs once per attempt: a failed status
   write is retried rather than counted as a handler failure, and one job's
   failed write does not stop the rest of the batch.
@@ -123,8 +192,9 @@ In development, call the route by hand or in a loop:
   after its handler started is claimed again, so a handler must finish well
   inside that — until it has used its attempts: a handler that keeps killing
   its worker ends `failed`.
-- **A drain fits its time limit.** With `deadlineMs`, jobs claimed but not
-  started by then go back without spending an attempt (`deferred`).
+- **A drain fits its time limit.** With `deadlineMs`, no job is claimed after
+  that long, so none spends an attempt it had no time for. `deferred` in the
+  result is always 0 and is kept for callers that read it.
 - **An unknown kind costs nothing.** A job with no handler in this worker goes
   back without spending an attempt, a minute behind the jobs the worker can
   run — another deployment may know it.

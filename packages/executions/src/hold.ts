@@ -24,6 +24,7 @@ export async function recordExtendedHold(
     .set({
       reservedMicros: sql`coalesce(${executions.reservedMicros}, 0) + ${amount}`,
       currency,
+      lastProgressAt: new Date(),
     })
     .where(
       and(

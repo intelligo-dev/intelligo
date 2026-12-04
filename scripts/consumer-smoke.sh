@@ -11,10 +11,13 @@
 #   2. every registry item installs through the packed CLI's
 #      `intelligo sync`, and `sync --check` finds no drift;
 #   3. the full app type-checks, builds, serves /registry-smoke and
-#      redirects an unauthenticated /dashboard to login.
+#      redirects an unauthenticated /dashboard to login;
+#   4. with SMOKE_DATABASE_URL naming an empty Postgres database: the
+#      packed CLI migrates it and reports nothing pending, a person
+#      signs up over HTTP, and a chat turn runs on the stub model.
 #
 # Expects `pnpm turbo build` and `pnpm registry:build` to have run.
-# Needs no database: nothing here queries one.
+# Steps 1 to 3 need no database: nothing in them queries one.
 #
 # Usage: scripts/consumer-smoke.sh [work-dir]   (default: a mktemp dir)
 set -euo pipefail
@@ -158,6 +161,42 @@ case "$dashboard" in
   302 | 303 | 307 | 308) ;;
   *) fail "expected /dashboard to redirect to login, got $dashboard" ;;
 esac
+
+if [ -n "${SMOKE_DATABASE_URL:-}" ]; then
+  step "an empty database: the packed CLI migrates it, a person signs up and a chat turn runs"
+  export DATABASE_URL=$SMOKE_DATABASE_URL
+  origin="http://localhost:$APP_PORT"
+  pnpm exec intelligo migrate || fail "intelligo migrate failed on an empty database"
+  pnpm exec intelligo migrate --check || fail "intelligo migrate --check reports pending migrations right after a migrate"
+
+  start signed-in
+  probe "$origin/registry-smoke" >/dev/null
+  jar="$WORK/cookies.txt"
+  rm -f "$jar"
+  signup=$(curl -s -o "$WORK/sign-up.json" -w '%{http_code}' -c "$jar" \
+    -X POST "$origin/api/auth/sign-up/email" \
+    -H 'content-type: application/json' -H "origin: $origin" \
+    -d "{\"name\":\"Consumer Smoke\",\"email\":\"smoke-$(date +%s)-$$@example.test\",\"password\":\"Consumer-Smoke-1\"}" || true)
+  [ "$signup" = "200" ] || { cat "$WORK/sign-up.json" 2>/dev/null; stop; fail "expected 200 from sign-up, got $signup"; }
+  grep -q 'session_token' "$jar" || { stop; fail "the sign-up set no session cookie"; }
+
+  conversation=$(node -e 'console.log(crypto.randomUUID())')
+  turn=$(curl -s -o "$WORK/turn.txt" -w '%{http_code}' -b "$jar" --max-time 60 \
+    -X POST "$origin/api/chat" \
+    -H 'content-type: application/json' -H "origin: $origin" \
+    -d "{\"id\":\"$conversation\",\"trigger\":\"submit-message\",\"messages\":[{\"id\":\"smoke-message-1\",\"role\":\"user\",\"parts\":[{\"type\":\"text\",\"text\":\"ping from the consumer smoke\"}]}]}" || true)
+  stop
+  echo "sign-up answered $signup, the chat turn answered $turn"
+  [ "$turn" = "200" ] || { head -c 600 "$WORK/turn.txt" 2>/dev/null; fail "expected 200 from /api/chat, got $turn"; }
+  # The stub model's reply arrives a word at a time, and the turn ends.
+  grep -q '"type":"text-delta"' "$WORK/turn.txt" \
+    || { head -c 600 "$WORK/turn.txt"; fail "the chat turn's stream carries no text"; }
+  grep -q '"type":"finish"' "$WORK/turn.txt" \
+    || { tail -c 600 "$WORK/turn.txt"; fail "the chat turn's stream did not finish"; }
+else
+  echo
+  echo "SMOKE_DATABASE_URL is not set: the migrate, sign-up and chat-turn steps were skipped"
+fi
 
 echo
 echo "consumer-smoke: ok ($version, from tarballs, outside the monorepo)"

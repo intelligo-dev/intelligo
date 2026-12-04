@@ -80,6 +80,8 @@ const ACTIONS: Record<string, Check> = {
   "admin-console/actions.ts creditAction.formData": "object",
   "admin-console/actions.ts impersonateAction._prev": "unread",
   "admin-console/actions.ts impersonateAction.formData": "object",
+  "admin-console/actions.ts retryJobAction._prev": "unread",
+  "admin-console/actions.ts retryJobAction.formData": "object",
   "admin-console/actions.ts updateBillingSettingsAction._prev": "unread",
   "admin-console/actions.ts updateBillingSettingsAction.formData": "object",
   "chat/actions.ts setConversationPinned.pinned": "flag",

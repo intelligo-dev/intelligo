@@ -6,6 +6,7 @@
 
 import type { Money } from "@intelligo-dev/core/money";
 
+import type { ExecutionPayer } from "./ports";
 import { PROVIDER_CURRENCY, type Workload } from "./pricing";
 
 /**
@@ -59,8 +60,28 @@ export type BeginExecutionInput = {
    * `price`.
    */
   providerCost?: Money;
+  /**
+   * Who pays: the workspace (the default) or the platform. A run the
+   * platform pays for is admitted whatever the workspace has left, holds
+   * and debits nothing of the workspace's, and is recorded with a charge
+   * of zero and its real provider cost, which a deployment's spend cap
+   * still counts and can refuse. The run stays the workspace's: it is
+   * on its execution list and its usage records.
+   */
+  billTo?: ExecutionPayer;
   metadata?: Record<string, unknown>;
 };
+
+/** The payer as the row and the ports carry it: unset when the workspace pays. */
+export function payerOf(billTo: unknown): "platform" | undefined {
+  if (billTo === undefined || billTo === null || billTo === "workspace") {
+    return undefined;
+  }
+  if (billTo === "platform") return "platform";
+  throw new Error(
+    `billTo is "workspace" or "platform", not ${JSON.stringify(billTo)}.`
+  );
+}
 
 export type CompleteExecutionInput = {
   usage?: {

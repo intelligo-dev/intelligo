@@ -39,6 +39,13 @@ describe("StoppedNote", () => {
     expect(html).not.toContain("message.stopped.balance");
   });
 
+  it("says a reply was interrupted when the reader stopped it or left", () => {
+    const html = render({ stopReason: "aborted" });
+    expect(html).toContain("message.stopped.interrupted");
+    expect(html).toContain('data-slot="message-stopped"');
+    expect(html).not.toContain("message.stopped.other");
+  });
+
   it("blames nobody when the step could not be held for another reason", () => {
     expect(
       render({ stopReason: "hold_refused", stopCode: "hold_failed" })

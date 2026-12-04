@@ -3,6 +3,7 @@
   "tabs": {
     "profile": "Profile",
     "billing": "Billing",
+    "security": "Security",
     "privacy": "Privacy",
     "team": "Team",
     "workspace": "Workspace"

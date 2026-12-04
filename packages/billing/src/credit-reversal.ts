@@ -26,6 +26,7 @@ import {
 import { createLogger } from "@intelligo-dev/core/logger";
 
 import { getStripe } from "./stripe";
+import { lockWorkspace } from "./workspace-lock";
 
 const log = createLogger("CreditReversal");
 
@@ -121,9 +122,7 @@ export async function reverseCreditPurchase(
 
   const result = await db.transaction(
     async (tx): Promise<CreditReversalResult> => {
-      await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtext(${purchase.workspaceId}))`
-      );
+      await lockWorkspace(tx, purchase.workspaceId);
       const [prior] = await tx
         .select({
           forKey: sql<string>`coalesce(sum(case when ${usageRecords.requestId} = ${requestId} then ${usageRecords.chargedMicros} else 0 end), 0)`,

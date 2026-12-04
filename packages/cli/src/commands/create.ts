@@ -41,6 +41,7 @@ import {
   type Command,
   type PackageManager,
 } from "../registry-items.js";
+import { writeLocalEnv } from "../env-files.js";
 
 export type CreateOptions = {
   /** Directory to create the app in; created if absent. */
@@ -179,6 +180,11 @@ export function createApp(options: CreateOptions): AddResult {
       ...currencyVariables(options.currency, options.usdRate),
     },
   });
+
+  // An app on its own starts with the env file it cannot boot without.
+  // A member of a workspace reads the root's, which is not this
+  // command's to write.
+  if (workspaceRoot === null) writeLocalEnv(target);
 
   // A member of a parent workspace installs from that root; a workspace
   // file of its own would take it out of it.
@@ -341,7 +347,11 @@ export function formatNextSteps(target: string, next: NextSteps): string {
   };
   return [
     `cd ${shellQuote(path.relative(process.cwd(), appRoot) || ".")}`,
-    "cp .env.example .env.local   # then set DATABASE_URL and BETTER_AUTH_SECRET",
+    // `create` wrote the file, with a generated secret, for an app
+    // outside a workspace: the database is all that is left to name.
+    existsSync(path.join(appRoot, ".env.local"))
+      ? "# set DATABASE_URL in .env.local (BETTER_AUTH_SECRET is generated)"
+      : "cp .env.example .env.local   # then set DATABASE_URL and BETTER_AUTH_SECRET",
     ...(next.pending?.length
       ? next.pending.map((c) => formatCommand(c, appRoot))
       : next.installed

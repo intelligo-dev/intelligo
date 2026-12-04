@@ -1,42 +1,17 @@
 /**
  * The Better-Auth instance: email + password, optional Google/GitHub OAuth,
  * organizations as workspaces, and the admin plugin for impersonation.
- * Configured at module load; reaches the database and email provider.
+ *
+ * It is built on first use, not when this module loads: a product that
+ * adds to it calls `configureAuth` from its composition root first, and
+ * a build can collect route metadata without the auth secret. The
+ * instance reaches the database and the email provider.
  */
 
-import { betterAuth } from "better-auth";
+import { betterAuth, type BetterAuthOptions } from "better-auth";
+import type { BetterAuthPlugin } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { admin, genericOAuth, organization } from "better-auth/plugins";
-import { createAccessControl } from "better-auth/plugins/access";
-import { defaultStatements, userAc } from "better-auth/plugins/admin/access";
-import { PLATFORM_ADMIN_ROLE } from "./roles";
-import { resolveTrustedOrigins } from "./trusted-origins";
-import {
-  AUTH_RATE_LIMIT,
-  AUTH_RATE_LIMIT_RULES,
-  displayNameProblem,
-  IMPERSONATION_SECONDS,
-  ipAddressOptions,
-  SERVICE_ONLY_ADMIN_PATHS,
-  SERVICE_ONLY_ORGANIZATION_PATHS,
-  SESSION_LIFETIME,
-  workspaceNameProblem,
-} from "./request-hardening";
-import { APIError } from "better-auth/api";
 
-/**
- * Access control for the platform role. Better-Auth refuses an `adminRoles`
- * entry no role definition backs ("Invalid admin roles"). `platform-admin`
- * may find users and impersonate one, which the admin package wraps with a
- * reason and an audit event, and nothing else of the plugin's: setting a
- * role, a password or an email, banning and deleting would happen with
- * neither.
- */
-const accessControl = createAccessControl(defaultStatements);
-const platformAdminRole = accessControl.newRole({
-  user: ["impersonate", "list", "get"],
-});
-const userRole = accessControl.newRole(userAc.statements);
 import { db } from "@intelligo-dev/core/db";
 import {
   users,
@@ -47,30 +22,41 @@ import {
   member,
   invitation,
   rateLimits,
+  twoFactor as twoFactorTable,
 } from "@intelligo-dev/core/db/schema";
 import {
   ConsoleProvider,
   getEmailProvider,
   sendVerifyEmail,
   sendPasswordResetEmail,
-  sendWelcomeEmail,
-  sendInvitationEmail,
 } from "@intelligo-dev/core/email";
-import { eq } from "drizzle-orm";
-import { invitationLinks } from "./invitation-links";
-import { oauthProviderConfigs } from "./oauth-providers";
-import { personalWorkspaceSlug } from "./workspace-slug";
-import { personalWorkspaceName, workspaceCreated } from "./workspace-bootstrap";
-import { workspaceCeilingReached } from "./workspace-ceiling";
-import { countOwnedWorkspaces } from "./workspace/ownership";
+import { appUrl } from "@intelligo-dev/core/env";
+import { createRegistryRef } from "@intelligo-dev/core/registry";
 import { runInBackground } from "@intelligo-dev/core/request-context";
+
+import {
+  AUTH_RATE_LIMIT,
+  AUTH_RATE_LIMIT_RULES,
+  ipAddressOptions,
+  SERVICE_ONLY_ADMIN_PATHS,
+  SERVICE_ONLY_ORGANIZATION_PATHS,
+  SESSION_LIFETIME,
+} from "./request-hardening";
+import {
+  passwordProblem,
+  requestRules,
+  type PasswordRule,
+} from "./request-rules";
+import { databaseHooks, type CreateOrganization } from "./server-hooks";
+import { FRAMEWORK_PLUGIN_IDS, frameworkPlugins } from "./server-plugins";
+import { resolveTrustedOrigins } from "./trusted-origins";
 
 /**
  * The origin this app is served from. `NEXT_PUBLIC_APP_URL` is required, but
- * auth is configured at module load, before any composition root asserts it,
- * and the absolute links in email still need a concrete host.
+ * this module loads before any composition root asserts it, and the
+ * absolute links in email still need a concrete host.
  */
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:4000";
+const APP_URL = appUrl();
 
 /**
  * Origins the CSRF check accepts. The fallback above must NOT apply here:
@@ -78,283 +64,279 @@ const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:4000";
  */
 const TRUSTED_ORIGINS = resolveTrustedOrigins(process.env);
 
-/** OAuth providers declared with OAUTH_PROVIDERS; see `oauth-providers.ts`. */
-const OAUTH_PROVIDERS = oauthProviderConfigs(process.env);
+type UserFields = NonNullable<
+  NonNullable<BetterAuthOptions["user"]>["additionalFields"]
+>;
 
-export const auth = betterAuth({
-  // Explicit, so the documented name is the one honoured; AUTH_SECRET is
-  // accepted as an alias.
-  secret: process.env.BETTER_AUTH_SECRET ?? process.env.AUTH_SECRET,
-  database: drizzleAdapter(db, {
-    provider: "pg",
-    schema: {
-      user: users,
-      session: sessions,
-      account: accounts,
-      verification: verifications,
-      organization: organizationTable,
-      member: member,
-      invitation: invitation,
-      rateLimit: rateLimits,
-    },
-  }),
+/**
+ * What a product adds to the instance. Everything here arrives beside
+ * what the framework sets, never in place of it: its plugins, its
+ * database hooks and the `deletedAt` user field stay.
+ */
+export interface AuthExtension<
+  Plugins extends BetterAuthPlugin[] = BetterAuthPlugin[],
+  Fields extends UserFields = UserFields,
+> {
+  /** Better-Auth plugins of the product's own. */
+  plugins?: Plugins;
+  /**
+   * The Drizzle tables behind the models those plugins declare, by model
+   * name. The product owns them: they are in its schema and its
+   * migrations.
+   */
+  tables?: Record<string, unknown>;
+  /** Laid over the framework's session lifetime, key by key. */
+  session?: NonNullable<BetterAuthOptions["session"]>;
+  /** Fields of the product's own on the user. */
+  user?: { additionalFields?: Fields };
+  /**
+   * Better-Auth's request hooks. `before` runs after the framework's own
+   * rules have passed the request.
+   */
+  hooks?: BetterAuthOptions["hooks"];
+  /**
+   * The product's password rule, in place of the framework's: why a new
+   * password is refused, or null. Held on sign-up, reset and change.
+   */
+  passwordRule?: PasswordRule;
+}
 
-  baseURL: APP_URL,
+/**
+ * The tables the adapter reads and writes, by Better-Auth model name: a
+ * product's plugin tables, then the framework's, which a product's entry
+ * of the same name does not replace.
+ */
+export function adapterTables(
+  extra: Record<string, unknown> = {}
+): Record<string, unknown> {
+  return {
+    ...extra,
+    user: users,
+    session: sessions,
+    account: accounts,
+    verification: verifications,
+    organization: organizationTable,
+    member: member,
+    invitation: invitation,
+    rateLimit: rateLimits,
+    twoFactor: twoFactorTable,
+  };
+}
 
-  user: {
-    additionalFields: {
-      // Carried on every session's user, so the guards can tell an
-      // account scheduled for deletion without another query. Never
-      // settable through the user API.
-      deletedAt: { type: "date", required: false, input: false },
-    },
-  },
+/** Sends in the background: the request does not wait for the provider. */
+function inBackground(what: string, sending: Promise<unknown>): void {
+  runInBackground(
+    sending.catch((err) =>
+      console.error(`[Auth] Failed to send ${what} email:`, err)
+    )
+  );
+}
 
-  emailAndPassword: {
-    enabled: true,
-    // Verification is required exactly when a verification email can be
-    // sent. Without a provider the link only reaches the server console,
-    // so requiring it would lock every new account out — in production
-    // as much as in development. `validateEnv` refuses that case in
-    // production unless EMAIL_PROVIDER=console.
-    requireEmailVerification: !(getEmailProvider() instanceof ConsoleProvider),
-    // A reset is what a user does when they think someone else has their
-    // password: every session open before it ends with it.
-    revokeSessionsOnPasswordReset: true,
-    sendResetPassword: async ({ user, url }) => {
-      runInBackground(
-        sendPasswordResetEmail({
-          to: user.email,
-          userName: user.name || user.email,
-          resetUrl: url,
-        }).catch((err) =>
-          console.error("[Auth] Failed to send password reset email:", err)
-        )
-      );
-    },
-  },
+function buildAuth<
+  Plugins extends BetterAuthPlugin[],
+  Fields extends UserFields,
+>(extension: AuthExtension<Plugins, Fields>) {
+  const createOrganization: CreateOrganization = (input) =>
+    (
+      auth as unknown as { api: { createOrganization: CreateOrganization } }
+    ).api.createOrganization(input);
 
-  emailVerification: {
-    sendVerificationEmail: async ({ user, url }) => {
-      runInBackground(
-        sendVerifyEmail({
-          to: user.email,
-          userName: user.name || user.email,
-          verificationUrl: url,
-        }).catch((err) =>
-          console.error("[Auth] Failed to send verification email:", err)
-        )
-      );
-    },
-    sendOnSignUp: true,
-    autoSignInAfterVerification: true,
-  },
+  return betterAuth({
+    // Explicit, so the documented name is the one honoured; AUTH_SECRET is
+    // accepted as an alias.
+    secret: process.env.BETTER_AUTH_SECRET ?? process.env.AUTH_SECRET,
+    database: drizzleAdapter(db, {
+      provider: "pg",
+      schema: adapterTables(extension.tables),
+    }),
 
-  socialProviders: {
-    // Each OAuth provider is enabled only when its env vars are set.
-    ...(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
-      ? {
-          google: {
-            clientId: process.env.GOOGLE_CLIENT_ID,
-            clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-          },
-        }
-      : {}),
+    baseURL: APP_URL,
 
-    ...(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET
-      ? {
-          github: {
-            clientId: process.env.GITHUB_CLIENT_ID,
-            clientSecret: process.env.GITHUB_CLIENT_SECRET,
-          },
-        }
-      : {}),
-  },
-
-  session: SESSION_LIFETIME,
-
-  trustedOrigins: TRUSTED_ORIGINS,
-
-  // Counted in the database rather than per process: a deployment with
-  // several instances, or a serverless one that starts a new process per
-  // burst, otherwise gives every instance its own allowance of sign-in
-  // and reset attempts.
-  rateLimit: {
-    ...AUTH_RATE_LIMIT,
-    customRules: AUTH_RATE_LIMIT_RULES,
-    storage: "database",
-    modelName: "rateLimit",
-  },
-
-  disabledPaths: [
-    ...SERVICE_ONLY_ORGANIZATION_PATHS,
-    ...SERVICE_ONLY_ADMIN_PATHS,
-  ],
-
-  advanced: {
-    ipAddress: ipAddressOptions(process.env),
-  },
-
-  databaseHooks: {
     user: {
-      create: {
-        before: async (user) => {
-          const problem = displayNameProblem(user.name);
-          if (problem) throw new APIError("BAD_REQUEST", { message: problem });
-          return { data: user };
-        },
-        after: async (user) => {
-          // Provision the personal workspace.
-          try {
-            const created = await auth.api.createOrganization({
-              // Deliberately no `headers`: the organization plugin throws
-              // UNAUTHORIZED when headers are present but carry no session,
-              // and an empty `new Headers()` counts as present. Omitting
-              // them takes the system path `body.userId` exists for.
-              body: {
-                name: personalWorkspaceName(user),
-                slug: personalWorkspaceSlug(user.email, user.id),
-                userId: user.id,
-              },
-            });
-            if (created) {
-              workspaceCreated({
-                workspaceId: created.id,
-                userId: user.id,
-                email: user.email,
-              });
-            }
-          } catch (error) {
-            // The slug is derived from the user, so a racing provisioner
-            // loses on `organization.slug`'s unique index: the workspace
-            // exists, which is the outcome this hook wanted. Anything else
-            // is worth ops visibility, but never fails the registration.
-            const message =
-              error instanceof Error ? error.message : String(error);
-            if (!/already exists|duplicate|unique|slug/i.test(message)) {
-              console.error(
-                "[user.create hook] Failed to create workspace:",
-                error
-              );
-            }
-          }
-
-          // Fire-and-forget: no retry or outbox, a failure is only logged.
-          const dashboardUrl = `${APP_URL}/dashboard`;
-          runInBackground(
-            sendWelcomeEmail({
-              to: user.email,
-              userName: user.name || user.email,
-              dashboardUrl,
-            }).catch((err) =>
-              console.error("[Auth] Failed to send welcome email:", err)
-            )
-          );
-        },
-      },
-      update: {
-        before: async (data) => {
-          const problem = displayNameProblem(data.name);
-          if (problem) throw new APIError("BAD_REQUEST", { message: problem });
-          return { data };
-        },
+      additionalFields: {
+        ...(extension.user?.additionalFields as Fields),
+        // Carried on every session's user, so the guards can tell an
+        // account scheduled for deletion without another query. Never
+        // settable through the user API.
+        deletedAt: { type: "date", required: false, input: false },
       },
     },
-    session: {
-      create: {
-        before: async (session): Promise<{ data: typeof session }> => {
-          // A user whose account is scheduled for deletion still gets a
-          // session: signing in is how they reach the restore screen.
-          // `getAuthSession` treats that session as signed out everywhere
-          // else (see `getPendingDeletion`).
 
-          // Set the active organization. Reads `member` directly because
-          // `/organization/list` resolves the user from a session, and this
-          // hook runs while that session is being created.
-          try {
-            const [membership] = await db
-              .select({ organizationId: member.organizationId })
-              .from(member)
-              .where(eq(member.userId, session.userId))
-              .orderBy(member.createdAt)
-              .limit(1);
-
-            if (membership) {
-              return {
-                data: {
-                  ...session,
-                  activeOrganizationId: membership.organizationId,
-                },
-              };
-            }
-          } catch (error) {
-            console.error(
-              "[session.create hook] Failed to set active org:",
-              error
-            );
-          }
-
-          return { data: session };
-        },
-      },
-    },
-  },
-
-  plugins: [
-    organization({
-      allowUserToCreateOrganization: async () => true,
-      // True refuses the creation. Counted in owned workspaces: one a
-      // person was invited into is not theirs to be limited by.
-      organizationLimit: async (user) =>
-        workspaceCeilingReached(await countOwnedWorkspaces(user.id)),
-      creatorRole: "owner",
-      sendInvitationEmail: async (data) => {
-        const { acceptUrl, declineUrl } = invitationLinks(APP_URL, data.id);
-        runInBackground(
-          sendInvitationEmail({
-            to: data.email,
-            inviterName: data.inviter?.user?.name || "A team member",
-            workspaceName: data.organization?.name || "a workspace",
-            role: data.role || "member",
-            acceptUrl,
-            declineUrl,
-          }).catch((err) =>
-            console.error("[Auth] Failed to send invitation email:", err)
-          )
+    emailAndPassword: {
+      enabled: true,
+      // Verification is required exactly when a verification email can be
+      // sent. Without a provider the link only reaches the server console,
+      // so requiring it would lock every new account out — in production
+      // as much as in development. `validateEnv` refuses that case in
+      // production unless EMAIL_PROVIDER=console.
+      requireEmailVerification: !(
+        getEmailProvider() instanceof ConsoleProvider
+      ),
+      // A reset is what a user does when they think someone else has their
+      // password: every session open before it ends with it.
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, url }) => {
+        inBackground(
+          "password reset",
+          sendPasswordResetEmail({
+            to: user.email,
+            userName: user.name || user.email,
+            resetUrl: url,
+          })
         );
       },
-      invitationExpiresIn: 60 * 60 * 24 * 7,
-      // A workspace's name is printed in invitation emails, so it is
-      // held to the name rule whichever path creates or renames it.
-      organizationHooks: {
-        beforeCreateOrganization: async ({ organization }) => {
-          const problem = workspaceNameProblem(organization.name);
-          if (problem) throw new APIError("BAD_REQUEST", { message: problem });
-        },
-        beforeUpdateOrganization: async ({ organization }) => {
-          const problem = workspaceNameProblem(organization.name);
-          if (problem) throw new APIError("BAD_REQUEST", { message: problem });
-        },
+    },
+
+    emailVerification: {
+      sendVerificationEmail: async ({ user, url }) => {
+        inBackground(
+          "verification",
+          sendVerifyEmail({
+            to: user.email,
+            userName: user.name || user.email,
+            verificationUrl: url,
+          })
+        );
       },
-    }),
-    /**
-     * Enabled for its impersonation endpoints, used by the console.
-     * `adminRoles` is a platform role, never a workspace one: every
-     * self-serve signup owns a workspace. `users.role` carries it;
-     * requirePlatformAdmin promotes from PLATFORM_ADMIN_EMAILS into it.
-     * Sessions are capped at 30 minutes, and one admin cannot impersonate
-     * another, which keeps the audit trail meaningful.
-     */
-    admin({
-      ac: accessControl,
-      roles: { user: userRole, [PLATFORM_ADMIN_ROLE]: platformAdminRole },
-      defaultRole: "user",
-      adminRoles: [PLATFORM_ADMIN_ROLE],
-      impersonationSessionDuration: IMPERSONATION_SECONDS,
-      allowImpersonatingAdmins: false,
-    }),
-    ...(OAUTH_PROVIDERS.length > 0
-      ? [genericOAuth({ config: OAUTH_PROVIDERS })]
-      : []),
-  ],
+      sendOnSignUp: true,
+      autoSignInAfterVerification: true,
+    },
+
+    socialProviders: {
+      // Each OAuth provider is enabled only when its env vars are set.
+      ...(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+        ? {
+            google: {
+              clientId: process.env.GOOGLE_CLIENT_ID,
+              clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+            },
+          }
+        : {}),
+
+      ...(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET
+        ? {
+            github: {
+              clientId: process.env.GITHUB_CLIENT_ID,
+              clientSecret: process.env.GITHUB_CLIENT_SECRET,
+            },
+          }
+        : {}),
+    },
+
+    session: extension.session
+      ? { ...SESSION_LIFETIME, ...extension.session }
+      : SESSION_LIFETIME,
+
+    trustedOrigins: TRUSTED_ORIGINS,
+
+    // Counted in the database rather than per process: a deployment with
+    // several instances, or a serverless one that starts a new process per
+    // burst, otherwise gives every instance its own allowance of sign-in
+    // and reset attempts.
+    rateLimit: {
+      ...AUTH_RATE_LIMIT,
+      customRules: AUTH_RATE_LIMIT_RULES,
+      storage: "database",
+      modelName: "rateLimit",
+    },
+
+    disabledPaths: [
+      ...SERVICE_ONLY_ORGANIZATION_PATHS,
+      ...SERVICE_ONLY_ADMIN_PATHS,
+    ],
+
+    advanced: {
+      ipAddress: ipAddressOptions(process.env),
+    },
+
+    databaseHooks: databaseHooks(APP_URL, createOrganization),
+
+    hooks: {
+      ...extension.hooks,
+      before: requestRules(
+        extension.passwordRule ?? passwordProblem,
+        extension.hooks?.before
+      ),
+    },
+
+    plugins: [
+      ...frameworkPlugins(APP_URL),
+      ...((extension.plugins ?? []) as Plugins),
+    ],
+  });
+}
+
+/** The instance as the framework builds it, with nothing added. */
+type FrameworkAuth = ReturnType<typeof buildAuth<[], Record<never, never>>>;
+
+/** The instance with a product's plugins and user fields in its types. */
+export type ConfiguredAuth<
+  Plugins extends BetterAuthPlugin[],
+  Fields extends UserFields,
+> = ReturnType<typeof buildAuth<Plugins, Fields>>;
+
+// In the shared registry: a second copy of this module would otherwise
+// build a second instance, without what the product configured.
+const built = createRegistryRef<FrameworkAuth | null>("auth/instance", null);
+const extension = createRegistryRef<AuthExtension>("auth/extension", {});
+
+function instance(): FrameworkAuth {
+  let current = built.get();
+  if (!current) {
+    current = buildAuth(extension.get()) as unknown as FrameworkAuth;
+    built.set(current);
+  }
+  return current;
+}
+
+/**
+ * The Better-Auth instance, built on first use. Typed as the framework
+ * builds it; a product that adds plugins uses what `configureAuth`
+ * returns, which is this same instance with their types.
+ */
+export const auth: FrameworkAuth = new Proxy({} as FrameworkAuth, {
+  get: (_target, property) => Reflect.get(instance(), property),
+  has: (_target, property) => Reflect.has(instance(), property),
+  ownKeys: () => Reflect.ownKeys(instance()),
+  getOwnPropertyDescriptor: (_target, property) => {
+    const descriptor = Reflect.getOwnPropertyDescriptor(instance(), property);
+    // A proxy may only report a property its own target lacks as
+    // configurable.
+    return descriptor && { ...descriptor, configurable: true };
+  },
 });
+
+/**
+ * Adds a product's plugins, session settings, user fields and request
+ * hooks to the instance. Call it once, from the composition root, before
+ * anything is served; it returns the instance with what was added in its
+ * types, for the product's own `lib/auth.ts` to export.
+ *
+ * Throws for a plugin that takes one of the framework's ids, and, in
+ * production, when the instance has already been used: requests served
+ * until then ran without what is being added.
+ */
+export function configureAuth<
+  const Plugins extends BetterAuthPlugin[] = [],
+  Fields extends UserFields = Record<never, never>,
+>(options: AuthExtension<Plugins, Fields>): ConfiguredAuth<Plugins, Fields> {
+  const taken = (options.plugins ?? []).find((plugin) =>
+    FRAMEWORK_PLUGIN_IDS.includes(plugin.id)
+  );
+  if (taken) {
+    throw new Error(
+      `configureAuth: the "${taken.id}" plugin is the framework's own and cannot be replaced.`
+    );
+  }
+  if (built.get() && process.env.NODE_ENV === "production") {
+    throw new Error(
+      "configureAuth must be called before the first request is served: " +
+        "call it from the composition root. The instance has already been used."
+    );
+  }
+  extension.set(options as AuthExtension);
+  // Outside production a reloaded module configures again: the next use
+  // builds from the new settings.
+  built.set(null);
+  return auth as unknown as ConfiguredAuth<Plugins, Fields>;
+}

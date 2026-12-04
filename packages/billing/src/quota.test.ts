@@ -99,6 +99,9 @@ const query = vi.hoisted(() => {
 
 vi.mock("./queries", () => ({
   getWorkspaceBilling: mocks.getWorkspaceBilling,
+  // The plan's name, from the same fake a test steers the plan with.
+  getWorkspacePlanSlug: async (...args: unknown[]) =>
+    (await mocks.getWorkspaceBilling(...args))?.plan?.slug ?? "free",
 }));
 vi.mock("./quota-usage", () => ({
   getCurrentMonthlyUsage: mocks.getCurrentMonthlyUsage,
@@ -236,6 +239,7 @@ import { money } from "@intelligo-dev/core/money";
 import {
   checkQuota,
   estimateQuota,
+  estimateQuotaForModels,
   extendReservation,
   releaseReservation,
   RESERVATION_TTL_MS,
@@ -487,6 +491,72 @@ describe("checkQuota is deprecated", () => {
     await reserveQuota("ws-1", { modelId: "m", requestId: "req-new" });
 
     expect(mocks.warnDeprecated).not.toHaveBeenCalled();
+  });
+});
+
+describe("estimateQuotaForModels", () => {
+  it("answers for each model from one read of the workspace's balances", async () => {
+    mocks.getWorkspaceBilling.mockClear();
+    mocks.getCurrentMonthlyUsage.mockClear();
+    mocks.getActiveTrialGrant.mockClear();
+    const models = ["google/gemini-2.5-flash", "model/b", "model/c"];
+
+    const estimates = await estimateQuotaForModels("ws-1", models);
+
+    expect(Object.keys(estimates)).toEqual(models);
+    for (const model of models) {
+      expect(estimates[model]).toEqual(
+        await estimateQuota("ws-1", { modelId: model })
+      );
+    }
+  });
+
+  it("reads the balances once, however many models are asked about", async () => {
+    await estimateQuota("ws-1", { modelId: "m" });
+    const once = {
+      billing: mocks.getWorkspaceBilling.mock.calls.length,
+      usage: mocks.getCurrentMonthlyUsage.mock.calls.length,
+      trial: mocks.getActiveTrialGrant.mock.calls.length,
+    };
+    mocks.getWorkspaceBilling.mockClear();
+    mocks.getCurrentMonthlyUsage.mockClear();
+    mocks.getActiveTrialGrant.mockClear();
+
+    await estimateQuotaForModels("ws-1", ["a", "b", "c", "d", "e"]);
+
+    expect({
+      billing: mocks.getWorkspaceBilling.mock.calls.length,
+      usage: mocks.getCurrentMonthlyUsage.mock.calls.length,
+      trial: mocks.getActiveTrialGrant.mock.calls.length,
+    }).toEqual(once);
+  });
+
+  it("a model with no registered price fails its own entry and no other", async () => {
+    mocks.estimateWorstCaseCharge.mockImplementation((modelId: string) => {
+      if (modelId === "bedrock/llama-4-70b") {
+        throw new pricing.UnknownModelError(modelId);
+      }
+      return { amount: 1, currency: "MNT" };
+    });
+
+    const estimates = await estimateQuotaForModels("ws-1", [
+      "google/gemini-2.5-flash",
+      "bedrock/llama-4-70b",
+    ]);
+
+    expect(estimates["bedrock/llama-4-70b"]).toMatchObject({
+      allowed: false,
+      code: "unknown_model",
+    });
+    expect(estimates["google/gemini-2.5-flash"]?.code).not.toBe(
+      "unknown_model"
+    );
+  });
+
+  it("asks nothing for an empty list", async () => {
+    mocks.getWorkspaceBilling.mockClear();
+    expect(await estimateQuotaForModels("ws-1", [])).toEqual({});
+    expect(mocks.getWorkspaceBilling).not.toHaveBeenCalled();
   });
 });
 

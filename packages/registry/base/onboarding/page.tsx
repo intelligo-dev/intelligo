@@ -29,7 +29,8 @@ export default async function OnboardingPage({
   const next = safeReturnPath(Array.isArray(raw) ? raw[0] : raw);
 
   // Outside `(app)`, so the shell's session check does not cover it.
-  if (!(await getAuthSession())) {
+  const session = await getAuthSession();
+  if (!session) {
     redirect({ href: withNext("/login", next), locale: await getLocale() });
   }
 
@@ -46,6 +47,10 @@ export default async function OnboardingPage({
     <OnboardingWizard
       initialStepId={state.currentStep}
       completeHref={next ?? undefined}
+      // The name given at sign-up: a step that asks for it starts filled.
+      initialAnswers={
+        session?.user.name ? { displayName: session.user.name } : undefined
+      }
     />
   );
 }

@@ -12,6 +12,8 @@ import type {
 } from "@intelligo-dev/admin";
 import { getTranslations } from "next-intl/server";
 
+import { retryJobAction } from "@/actions/admin-console";
+import { ActionForm } from "@/components/admin/action-form";
 import { Status } from "@/components/admin/panel";
 import { Link } from "@/i18n/navigation";
 import { adminFormat } from "@/lib/admin-format";
@@ -43,6 +45,15 @@ export async function FailedJobs({ rows }: { rows: Job[] }) {
               {job.lastError}
             </p>
           )}
+          <div className="mt-2">
+            <ActionForm
+              action={retryJobAction}
+              submit={t("retry")}
+              variant="outline"
+            >
+              <input type="hidden" name="jobId" value={job.id} />
+            </ActionForm>
+          </div>
         </li>
       ))}
     </ul>
@@ -64,7 +75,7 @@ export async function UnsettledExecutions({ rows }: { rows: Execution[] }) {
           <span className="font-medium">{e.capability}</span>
           <Status status={e.status} />
           <Link
-            href={`/admin/users/${e.workspaceId}`}
+            href={`/admin/users/${e.workspaceId}?open=${encodeURIComponent(e.id)}`}
             className="ml-auto text-xs underline underline-offset-2"
           >
             {t("workspace")}

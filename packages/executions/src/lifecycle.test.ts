@@ -187,6 +187,56 @@ describe("begin", () => {
     );
   });
 
+  it("carries who pays to admission, the row, each extension and settlement", async () => {
+    const checkEntitlement = vi.fn().mockResolvedValue({ allowed: true });
+    const extendHold = vi.fn().mockResolvedValue({ allowed: true });
+    const settleUsage = vi.fn().mockResolvedValue(undefined);
+    const executions = createExecutions({
+      checkEntitlement,
+      extendHold,
+      settleUsage,
+    });
+
+    const run = await executions.begin({
+      ...beginInput,
+      billTo: "platform",
+      stepwise: true,
+    });
+    await run.extend!({ workload: { inputTokens: 10 } });
+    await run.complete();
+
+    const platform = expect.objectContaining({ billTo: "platform" });
+    expect(checkEntitlement).toHaveBeenCalledWith(platform);
+    expect(insertedRow()).toMatchObject({ billTo: "platform" });
+    expect(extendHold).toHaveBeenCalledWith(platform);
+    expect(settleUsage).toHaveBeenCalledWith(platform);
+  });
+
+  it("leaves the payer off the row when the workspace pays", async () => {
+    const executions = createExecutions();
+
+    await executions.begin(beginInput);
+    await executions.begin({ ...beginInput, billTo: "workspace" });
+
+    expect(mocks.insertValues.mock.calls[0]![0]).toMatchObject({
+      billTo: null,
+    });
+    expect(mocks.insertValues.mock.calls[1]![0]).toMatchObject({
+      billTo: null,
+    });
+  });
+
+  it("refuses a payer it does not know, before anything is held or written", async () => {
+    const checkEntitlement = vi.fn();
+    const executions = createExecutions({ checkEntitlement });
+
+    await expect(
+      executions.begin({ ...beginInput, billTo: "nobody" as never })
+    ).rejects.toThrow(/billTo/);
+    expect(checkEntitlement).not.toHaveBeenCalled();
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
+
   it("refuses a provider cost without a fixed price", async () => {
     const executions = createExecutions();
     await expect(
@@ -526,6 +576,10 @@ describe("progress", () => {
       inputTokens: 30,
       outputTokens: 12,
       totalTokens: 42,
+      cacheReadTokens: null,
+      cacheWriteTokens: null,
+      // The run said it is alive: the sweep counts from here.
+      lastProgressAt: expect.any(Date),
     });
     // Only a running row: a claimed or finished row keeps its usage.
     expect(mocks.updateWhere).toHaveBeenCalledWith({
@@ -588,6 +642,7 @@ describe("stepwise holds", () => {
         values: ["reserved_micros", 40],
       },
       currency: "MNT",
+      lastProgressAt: expect.any(Date),
     };
     expect(updatedFields(0)).toEqual(grow);
     expect(updatedFields(1)).toEqual(grow);
@@ -801,6 +856,21 @@ describe("reconcile", () => {
       status: "succeeded",
       chargedMicros: 7,
     });
+  });
+
+  it("settles a platform-paid row as one, from the payer the row holds", async () => {
+    mocks.selectRows.mockResolvedValue([settlingRow({ billTo: "platform" })]);
+    const settleUsage = vi.fn().mockResolvedValue({ charged: money(0, "MNT") });
+    const executions = createExecutions({
+      settleUsage,
+      findSettlement: vi.fn().mockResolvedValue(null),
+    });
+
+    await executions.reconcile("e-1");
+
+    expect(settleUsage).toHaveBeenCalledWith(
+      expect.objectContaining({ requestId: "req-1", billTo: "platform" })
+    );
   });
 
   it("refuses to guess when no findSettlement port is bound", async () => {

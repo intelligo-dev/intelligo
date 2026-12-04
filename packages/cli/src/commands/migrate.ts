@@ -294,6 +294,22 @@ export function formatApplyResult(r: ApplyMigrationsResult): string {
   }
 }
 
+/**
+ * `migrate --json`: one object for a deploy script. `applied` is what
+ * this run applied, `adopted` what it recorded without running; both
+ * are empty for `noop` and `refuse`, and `reason` is set for `refuse`.
+ */
+export function formatApplyJson(r: ApplyMigrationsResult): string {
+  return JSON.stringify({
+    action: r.action,
+    exitCode: applyExitCode(r),
+    ...(r.action === "refuse" ? { reason: r.reason } : {}),
+    applied: r.action === "apply" ? r.pending : [],
+    adopted: r.action === "apply" ? r.adopted : [],
+    chainLength: r.chainLength,
+  });
+}
+
 export function applyExitCode(r: ApplyMigrationsResult): number {
   return r.action === "refuse" ? 1 : 0;
 }

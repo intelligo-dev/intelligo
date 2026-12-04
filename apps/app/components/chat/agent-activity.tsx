@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/ai-agent-activity";
 
 type ChainOfThoughtStepStatus = AgentStepStatus | "error";
-import type { DataRendererProps } from "@/lib/chat-renderers";
+import type { DataRendererProps } from "./renderers/types";
 
 type Snapshot = Record<string, unknown>;
 

@@ -32,7 +32,7 @@ order: 2
 | `EMAIL_FROM` | The sender of every email, on a domain verified with Resend. Required with RESEND_API_KEY: there is no built-in sender, so sends fail without it. Loops ignores it and takes the sender from each template. The scaffold sets `Acme <noreply@example.com>`. |
 | `APP_NAME`<br>`SUPPORT_EMAIL` | The product's name in every email's heading and footer; defaults to the display name in EMAIL_FROM. SUPPORT_EMAIL is the address the footer offers for replies; without it the footer offers none. The scaffold sets `Acme`. |
 | `LOOPS_API_KEY` | Loops sends by template id instead of HTML: map each template with LOOPS_TRANSACTIONAL_ID_&lt;KEY>, e.g. LOOPS_TRANSACTIONAL_ID_VERIFY_EMAIL. |
-| `EMAIL_PROVIDER` | With both keys set Resend wins; force one with resend \| loops \| console. |
+| `EMAIL_PROVIDER` | With both keys set Resend wins; force one with resend \| loops \| console. For a provider of your own (SES, Postmark, SMTP), set custom and bind it in lib/intelligo.ts with setEmailProvider from @intelligo-dev/core/email. |
 | `STRIPE_SECRET_KEY`<br>`STRIPE_WEBHOOK_SECRET` | Stripe. Billing pages say "not configured" until these are set; the webhook at /api/webhooks/stripe verifies with the secret. |
 | `STORAGE_BUCKET`<br>`STORAGE_REGION`<br>`STORAGE_ENDPOINT`<br>`STORAGE_ACCESS_KEY_ID`<br>`STORAGE_SECRET_ACCESS_KEY` | File storage for chat attachments in stored mode, on any S3-compatible bucket. Read by s3StorageFromEnv() once lib/intelligo.ts binds it with setStorageAdapter() (see @intelligo-dev/core's README). The bucket and both keys go together; the region defaults to auto. |
 | `PAYMENT_MODE` | Which registered payment provider serves payments outside Stripe (registerPaymentProvider in the composition root). Defaults to the in-memory mock, which production refuses. |
@@ -40,5 +40,7 @@ order: 2
 | `INTELLIGO_ALLOW_STUB_MODEL` | The stub refuses to reply in a production build, so a deployment that never bound a model fails loudly. Set to 1 for one meant to run on it. |
 | `CRON_SECRET` | Bearer token your scheduler sends to /api/cron/maintenance (`intelligo add maintenance`). At least 32 characters. |
 | `LOG_LEVEL` | How much the server logs: fatal, error, warn, info, debug or trace. Defaults to info in production and debug elsewhere. |
+| `LOG_FULL_IDS` | In production the log shortens every id. Set to 1 to write the ids of runs, requests, jobs and conversations whole, so a line can be looked up against its row. Ids of people and workspaces stay shortened. |
 | `PLATFORM_ADMIN_EMAILS` | Comma-separated emails allowed to reach the Intelligo admin console. Closed by default: with no value, nobody is a platform admin. |
+| `PLATFORM_ADMIN_REQUIRE_2FA` | Set to true to refuse the console to a platform admin who has not turned two-step sign-in on (Settings, Security). |
 | `ACCOUNT_DELETION_GRACE_DAYS` | Days a deleted account can still be restored before it is purged (default 30). The restore screen and the purge both read it. |

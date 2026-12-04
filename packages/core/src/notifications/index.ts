@@ -3,7 +3,7 @@
  * their notifications from every workspace.
  */
 
-import { db } from "../db";
+import { db, type DbExecutor } from "../db";
 import { notifications } from "../db/schema";
 import { eq, and, desc, count, lt } from "drizzle-orm";
 import type { CreateNotificationParams } from "./types";
@@ -25,8 +25,13 @@ export {
  * Creates a notification. `metadata` is stored as JSON text; the returned
  * row carries it parsed, as the reads do.
  */
-export async function createNotification(params: CreateNotificationParams) {
-  const [notification] = await db
+export async function createNotification(
+  params: CreateNotificationParams,
+  options: { tx?: DbExecutor } = {}
+) {
+  // With `tx`, part of the caller's transaction: the reader is told of
+  // what was kept, and not of what was undone.
+  const [notification] = await (options.tx ?? db)
     .insert(notifications)
     .values({
       userId: params.userId,
@@ -109,16 +114,17 @@ export async function markAllAsRead(userId: string) {
  * number deleted.
  */
 export async function pruneNotifications(olderThan: Date): Promise<number> {
-  const deleted = await db
+  // The count, not the rows: a first run on an old table deletes more
+  // ids than anyone wants sent back.
+  const { rowCount } = await db
     .delete(notifications)
     .where(
       and(
         eq(notifications.isRead, true),
         lt(notifications.createdAt, olderThan)
       )
-    )
-    .returning({ id: notifications.id });
-  return deleted.length;
+    );
+  return rowCount ?? 0;
 }
 
 function parseMetadata<T extends { metadata: string | null }>(

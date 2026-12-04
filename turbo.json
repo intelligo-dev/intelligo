@@ -70,7 +70,10 @@
         "hooks/**",
         "i18n/**",
         "proxy.ts",
-        "instrumentation.ts"
+        "instrumentation.ts",
+        "base/**",
+        "tests/**",
+        "$TURBO_ROOT$/eslint.config.mjs"
       ]
     },
     "type-check": {

@@ -39,6 +39,13 @@ export const usageRecords = pgTable(
     outputTokens: integer("output_tokens").notNull().default(0),
     totalTokens: integer("total_tokens").notNull().default(0),
     /**
+     * Of `inputTokens`, those the provider read from and wrote to its
+     * prompt cache. Null when the run reported neither, and on every
+     * row written before the columns existed.
+     */
+    cacheReadTokens: integer("cache_read_tokens"),
+    cacheWriteTokens: integer("cache_write_tokens"),
+    /**
      * What the provider charged, in USD micros. Integer on purpose: float
      * arithmetic accumulates sub-cent error over many records.
      */
@@ -55,6 +62,12 @@ export const usageRecords = pgTable(
       .notNull()
       .default(0),
     currency: text("currency").notNull().default("USD"),
+    /**
+     * `platform` when the deployment paid for the work: the charge is 0
+     * and the provider cost is real. Null when the workspace paid, and
+     * on every row written before the column existed.
+     */
+    billTo: text("bill_to"),
     /** Request correlation id for log tracing */
     requestId: text("request_id"),
     /**
@@ -83,6 +96,12 @@ export const usageRecords = pgTable(
       table.requestId
     ),
     index("usage_records_user_id_idx").on(table.userId),
+    // The whole ledger, newest first: the platform console's list and
+    // its windowed totals, which name no workspace.
+    index("usage_records_recorded_at_id_idx").on(
+      table.recordedAt.desc(),
+      table.id.desc()
+    ),
   ]
 );
 

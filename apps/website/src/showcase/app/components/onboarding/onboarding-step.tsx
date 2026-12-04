@@ -6,7 +6,7 @@
  * write your own step component and render it from the wizard.
  */
 
-import { useId } from "react";
+import { useId, type KeyboardEvent } from "react";
 import { useTranslations } from "use-intl";
 import { CheckCircle2 } from "lucide-react";
 
@@ -52,8 +52,41 @@ export function OnboardingStep({
   const headingId = useId();
   const canProceed = isStepComplete(step, answers);
 
+  /**
+   * A group of options is one tab stop, as a native radio group is: the
+   * arrow keys move to the next option and choose it, wrapping at the
+   * ends, and focus follows the choice.
+   */
+  function chooseWithArrows(
+    event: KeyboardEvent<HTMLButtonElement>,
+    fieldId: string,
+    values: string[],
+    index: number
+  ) {
+    const step =
+      event.key === "ArrowDown" || event.key === "ArrowRight"
+        ? 1
+        : event.key === "ArrowUp" || event.key === "ArrowLeft"
+          ? -1
+          : 0;
+    if (step === 0) return;
+    event.preventDefault();
+    const next = (index + step + values.length) % values.length;
+    onAnswerChange(fieldId, values[next]!);
+    const group = event.currentTarget.parentElement;
+    group?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
+  }
+
   return (
-    <div role="group" aria-labelledby={headingId}>
+    // A form, so Enter in a field moves on as it does everywhere else.
+    <form
+      aria-labelledby={headingId}
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canProceed && !isSubmitting) onNext();
+      }}
+    >
       <h2 id={headingId} className="text-xl font-semibold text-center mb-2">
         {tAny(step.titleKey)}
       </h2>
@@ -91,15 +124,26 @@ export function OnboardingStep({
                 role="radiogroup"
                 aria-labelledby={`${field.id}-label`}
               >
-                {(field.options ?? []).map((option) => {
+                {(field.options ?? []).map((option, index, options) => {
                   const selected = answers[field.id] === option.value;
+                  // Tab lands on the chosen option, or the first.
+                  const tabStop = answers[field.id] ? selected : index === 0;
                   return (
                     <button
                       key={option.value}
                       type="button"
                       role="radio"
                       aria-checked={selected}
+                      tabIndex={tabStop ? 0 : -1}
                       onClick={() => onAnswerChange(field.id, option.value)}
+                      onKeyDown={(event) =>
+                        chooseWithArrows(
+                          event,
+                          field.id,
+                          options.map((each) => each.value),
+                          index
+                        )
+                      }
                       className={`w-full flex items-center gap-3 rounded-lg border px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                         selected
                           ? "border-primary bg-primary/5"
@@ -143,14 +187,13 @@ export function OnboardingStep({
           </Button>
         )}
         <Button
-          type="button"
+          type="submit"
           className="flex-1"
-          onClick={onNext}
           disabled={!canProceed || isSubmitting}
         >
           {isSubmitting ? t("step.saving") : t("step.continue")}
         </Button>
       </div>
-    </div>
+    </form>
   );
 }

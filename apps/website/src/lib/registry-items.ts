@@ -52,6 +52,7 @@ const GROUPS: Record<RegistryGroup, string[]> = {
     "workspace-settings",
     "team-settings",
     "profile-settings",
+    "security-settings",
     "privacy-settings",
   ],
   Commerce: [

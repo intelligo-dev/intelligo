@@ -37,23 +37,41 @@ export async function ensureUserWorkspace(
   headers: Headers,
   options?: {
     onWorkspaceCreated?: WorkspaceCreatedHandler;
+    /**
+     * The session's active organization, when the caller already holds
+     * the session: `null` for a session that names none. Omitted, the
+     * session is read here.
+     */
+    activeOrganizationId?: string | null;
+    /**
+     * The user's workspaces, when the caller already listed them.
+     * Omitted, they are listed here.
+     */
+    organizations?: readonly { id: string }[];
   }
 ): Promise<string> {
-  log.info("Starting workspace check", { email: user.email });
+  // Runs on every render of the shell: not worth a line each time, and
+  // never one that carries an address.
+  log.debug("Starting workspace check", { userId: user.id });
 
-  const orgs = await auth.api.listOrganizations({
-    headers,
-  });
+  const orgs =
+    options?.organizations ??
+    (await auth.api.listOrganizations({
+      headers,
+    }));
 
-  log.info("Found organizations", { count: orgs?.length ?? 0 });
+  log.debug("Found organizations", { count: orgs?.length ?? 0 });
 
   if (orgs && orgs.length > 0 && orgs[0]) {
     // Keep a workspace the user switched to while they are still a
     // member; resetting to orgs[0] would undo every switch on re-render.
-    const current = await auth.api.getSession({ headers });
-    const active = (
-      current?.session as { activeOrganizationId?: string | null } | undefined
-    )?.activeOrganizationId;
+    const active =
+      options?.activeOrganizationId !== undefined
+        ? options.activeOrganizationId
+        : (
+            (await auth.api.getSession({ headers }))?.session as
+              { activeOrganizationId?: string | null } | undefined
+          )?.activeOrganizationId;
     if (active && orgs.some((org) => org.id === active)) {
       log.debug("Active workspace still valid, keeping it", { orgId: active });
       return active;
@@ -68,7 +86,7 @@ export async function ensureUserWorkspace(
       log.info("Set active organization", { orgId: orgs[0].id });
     } catch (error) {
       log.error("Failed to set active organization", {
-        error: error instanceof Error ? error.message : String(error),
+        error,
       });
       throw error;
     }
@@ -111,7 +129,7 @@ export async function ensureUserWorkspace(
       return orgsAfter[0].id;
     }
     log.error("Failed to create fallback workspace", {
-      error: error instanceof Error ? error.message : String(error),
+      error,
     });
     throw error;
   }
@@ -127,7 +145,7 @@ export async function ensureUserWorkspace(
     log.info("Set new workspace active", { workspaceId });
   } catch (error) {
     log.error("Failed to set the new workspace active", {
-      error: error instanceof Error ? error.message : String(error),
+      error,
     });
   }
 

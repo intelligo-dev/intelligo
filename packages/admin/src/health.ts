@@ -8,12 +8,16 @@ import "server-only";
  */
 
 import { db } from "@intelligo-dev/core/db";
-import { createRegistry } from "@intelligo-dev/core/registry";
+import {
+  createRegistry,
+  describeComposition,
+} from "@intelligo-dev/core/registry";
 import { executions as executionsTable } from "@intelligo-dev/executions";
 import { jobs } from "@intelligo-dev/jobs";
 import { and, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 
 import { assertPlatformAdmin } from "./gate";
+import { checkMaintenance } from "./maintenance";
 
 export type HealthStatus = "ok" | "degraded" | "down" | "unconfigured";
 
@@ -49,6 +53,9 @@ export function clearIntegrationProbes(): void {
   probes.clear();
 }
 
+/** The names Postgres gives UTC. */
+const UTC_NAMES = new Set(["UTC", "ETC/UTC", "GMT", "ETC/GMT", "UCT", "ZULU"]);
+
 /** How long a job may sit pending before the worker is presumed dead. */
 const JOB_BACKLOG_WARN_MS = 15 * 60_000;
 /** An execution stuck between running and settled past this is unsettled. */
@@ -58,8 +65,31 @@ async function checkDatabase(): Promise<
   Omit<IntegrationHealth, "key" | "label">
 > {
   const startedAt = Date.now();
-  await db.execute(sql`select 1`);
+  // One round trip for both questions: is it there, and what time does
+  // it keep.
+  const answer = (await db.execute(
+    sql`select current_setting('TimeZone') as tz`
+  )) as unknown;
   const latencyMs = Date.now() - startedAt;
+
+  // node-postgres answers `{ rows }`; a driver may answer the rows.
+  const rows = Array.isArray(answer)
+    ? answer
+    : (answer as { rows?: unknown[] } | undefined)?.rows;
+  const timeZone = (rows?.[0] as { tz?: unknown } | undefined)?.tz;
+  // The schema's timestamps carry no zone, so rows the database stamps
+  // (`now()`) and rows the app stamps agree only on UTC. Off it, a fresh
+  // execution looks stale, a job looks due hours early or late, and a
+  // pending local payment is never settled, all without an error.
+  if (typeof timeZone === "string" && !UTC_NAMES.has(timeZone.toUpperCase())) {
+    return {
+      status: "down",
+      detail:
+        `The database keeps time in ${timeZone}, and the schema's timestamps carry no zone. ` +
+        `Run ALTER DATABASE <name> SET timezone TO 'UTC'; and reconnect.`,
+      metrics: { latencyMs, timeZone },
+    };
+  }
 
   return {
     status: latencyMs > 1_000 ? "degraded" : "ok",
@@ -157,10 +187,48 @@ async function checkSettlement(): Promise<
   };
 }
 
+/**
+ * What the composition root bound in this process: each registry that
+ * holds something with its count, and each that holds nothing. A seam
+ * the app expected to fill and reads here as empty is a composition
+ * root that did not run in this process. Keys and counts only.
+ */
+async function checkComposition(): Promise<
+  Omit<IntegrationHealth, "key" | "label">
+> {
+  // The probe list is this page's own, not something an app composes.
+  const registries = describeComposition().filter(
+    (registry) => registry.key !== "admin/health-probes"
+  );
+  const bound = registries.filter((registry) => registry.bound);
+  const empty = registries.filter((registry) => !registry.bound);
+  const metrics = { bound: bound.length, empty: empty.length };
+  if (bound.length === 0) {
+    return {
+      status: "unconfigured",
+      detail:
+        "Nothing is bound in this process: the composition root has not run here.",
+      metrics,
+    };
+  }
+  return {
+    status: "ok",
+    detail:
+      `Bound: ${bound.map((r) => `${r.key} (${r.size})`).join(", ")}.` +
+      (empty.length > 0
+        ? ` Nothing bound to: ${empty.map((r) => r.key).join(", ")}.`
+        : ""),
+    metrics,
+  };
+}
+
 const BUILT_IN: IntegrationProbe[] = [
+  { key: "composition", label: "Composition", check: checkComposition },
   { key: "database", label: "Database", check: checkDatabase },
   { key: "jobs", label: "Job queue", check: checkJobs },
   { key: "settlement", label: "Execution settlement", check: checkSettlement },
+  // Last, and one query: whether the scheduled route still runs.
+  { key: "maintenance", label: "Maintenance", check: () => checkMaintenance() },
 ];
 
 /**
@@ -171,6 +239,16 @@ const BUILT_IN: IntegrationProbe[] = [
  */
 export async function getIntegrationHealth(): Promise<IntegrationHealth[]> {
   await assertPlatformAdmin();
+  return runIntegrationProbes();
+}
+
+/**
+ * The same checks with no gate of their own, for a caller that brings
+ * one: a route behind `withCronSecret` that a monitor polls, a deploy
+ * script. Never behind a page or a public route: the rows carry raw
+ * error messages and platform-wide counts.
+ */
+export async function runIntegrationProbes(): Promise<IntegrationHealth[]> {
   const all = [...BUILT_IN, ...probes.values()];
 
   return Promise.all(

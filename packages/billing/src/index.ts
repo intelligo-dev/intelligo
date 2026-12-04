@@ -38,10 +38,13 @@ export {
   getWorkspaceSubscription,
   getWorkspaceCreditBalance,
   getWorkspaceBilling,
+  getWorkspacePlanSlug,
   ensureFreeSubscription,
   getOrCreateStripeCustomer,
   checkPlanLimit,
   getWorkspacePlanLimits,
+  PlanLimitsError,
+  isPlanLimitsError,
 } from "./queries";
 export type { QueryPlanLimits } from "./queries";
 
@@ -73,6 +76,7 @@ export type { GrantPlanInput, GrantPlanResult } from "./plan-grant";
 export {
   checkQuota,
   estimateQuota,
+  estimateQuotaForModels,
   reserveQuota,
   extendReservation,
   recordTokenUsage,
@@ -98,6 +102,7 @@ export type {
 
 // The deployment's spend cap, across every workspace
 export { registerSpendCap, clearSpendCap, getSpendSummary } from "./spend-cap";
+export { setWorkspaceLockTimeout } from "./workspace-lock";
 export type { SpendCap, SpendSummary } from "./spend-cap";
 
 // Trial credits

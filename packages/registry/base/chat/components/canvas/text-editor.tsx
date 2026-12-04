@@ -25,7 +25,7 @@ import {
 import { EditorState, type Transaction } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 
-import type { CanvasContentProps } from "@/lib/chat-canvas-config";
+import type { CanvasContentProps } from "./types";
 
 function headingRule(level: number) {
   return textblockTypeInputRule(
@@ -74,10 +74,14 @@ export default function TextEditor({
   const readonlyRef = useRef(isReadonly);
   readonlyRef.current = isReadonly;
 
+  // What the editor is created with; later content arrives through
+  // the effect below.
+  const initialContent = useRef(content);
+
   useEffect(() => {
     if (!container.current || view.current) return;
     const state = EditorState.create({
-      doc: parse(content),
+      doc: parse(initialContent.current),
       plugins: [
         ...exampleSetup({ schema, menuBar: false }),
         inputRules({ rules: [1, 2, 3, 4, 5, 6].map(headingRule) }),

@@ -50,8 +50,9 @@ import {
 import { loadEarlierMessages } from "@/actions/chat";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "@/i18n/navigation";
-import { chatConfig, type ChatMention } from "@/lib/chat-config";
-import type { CanvasRef, ToolRendererActions } from "@/lib/chat-renderers";
+import { chatConfig } from "@/components/chat/chat-seam";
+import type { ChatMention } from "@/lib/seams/chat";
+import type { CanvasRef, ToolRendererActions } from "./renderers/types";
 import { useChatDraft } from "@/hooks/use-chat-draft";
 import { useChatShortcuts } from "@/hooks/use-chat-shortcuts";
 import { useChatVersions } from "@/hooks/use-chat-versions";
@@ -101,6 +102,8 @@ function refusalFrom(chatError: Error): ChatBlock | null {
 }
 
 const MODEL_STORAGE_KEY = "chat:model";
+/** How often a streaming reply redraws: twenty times a second. */
+const STREAM_RENDER_INTERVAL_MS = 50;
 
 /** Where another surface leaves a minted conversation's first turn. */
 function handoffKey(conversationId: string) {
@@ -268,6 +271,10 @@ export function ChatThread({
   // A transient `data-chat-status` — "Searching…", "Writing…" — shown
   // as the shimmer under the reply until the next one or the finish.
   const [statusLabel, setStatusLabel] = useState<string | null>(null);
+  // The transport said the model was shown only the latest part of this
+  // thread (`data-chat-compaction`): the reader still sees all of it,
+  // and would otherwise not know the assistant does not.
+  const [windowed, setWindowed] = useState(false);
 
   const {
     messages,
@@ -284,6 +291,9 @@ export function ChatThread({
     id: conversationId,
     messages: initialMessages,
     transport,
+    // A reply arrives in more chunks a second than a screen draws
+    // frames. Unthrottled, each one renders the whole thread again.
+    experimental_throttle: STREAM_RENDER_INTERVAL_MS,
     sendAutomaticallyWhen:
       chatConfig.sendAutomaticallyWhen ??
       sendWhenClientAnswered(clientAnswered),
@@ -300,6 +310,10 @@ export function ChatThread({
       }
       if (isChatDataPart(part, "chat-status")) {
         setStatusLabel(part.data.done ? null : part.data.label);
+        return;
+      }
+      if (isChatDataPart(part, "chat-compaction")) {
+        setWindowed(true);
         return;
       }
       if (isChatDataPart(part, "chat-artifact")) {
@@ -579,6 +593,14 @@ export function ChatThread({
           conversationId={conversationId}
           messages={messages}
           isStreaming={status === "streaming"}
+          pending={status === "submitted"}
+          // Not while the strip or the banner below already says why
+          // the turn has no reply and offers the way on.
+          onRetry={
+            readOnly || error || block || versions.viewingOlder
+              ? undefined
+              : () => void regenerate({ body: bodyRef.current })
+          }
           statusLabel={statusLabel}
           readOnly={readOnly}
           votes={votes}
@@ -605,6 +627,14 @@ export function ChatThread({
           }
         />
       )}
+      {windowed && !isEmpty ? (
+        <p
+          role="status"
+          className="mx-auto w-full max-w-3xl px-4 pb-2 text-center text-xs text-muted-foreground"
+        >
+          {t("thread.windowed")}
+        </p>
+      ) : null}
       <CreditStatusBanner quotaState={activeQuotaState} block={block} />
       {error && !block ? (
         <ChatErrorStrip

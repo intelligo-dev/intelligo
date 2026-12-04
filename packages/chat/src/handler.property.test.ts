@@ -32,11 +32,15 @@ vi.mock("@intelligo-dev/auth", () => ({
 }));
 vi.mock("@intelligo-dev/billing", () => ({
   getWorkspaceBilling: mocks.getWorkspaceBilling,
+  // The plan's name, from the same fake a test steers the plan with.
+  getWorkspacePlanSlug: async (...args: unknown[]) =>
+    (await mocks.getWorkspaceBilling(...args))?.plan?.slug ?? "free",
   checkRateLimit: mocks.checkRateLimit,
   hasFeature: mocks.hasFeature,
   estimateQuota: mocks.estimateQuota,
 }));
-vi.mock("@intelligo-dev/core/logger", () => ({
+vi.mock("@intelligo-dev/core/logger", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@intelligo-dev/core/logger")>()),
   createLogger: () => ({
     debug: () => {},
     info: () => {},

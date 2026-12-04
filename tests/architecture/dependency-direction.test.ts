@@ -24,6 +24,7 @@ import {
   FOLDED_PACKAGES,
   PACKAGES_DIR,
   ROOT,
+  computedImports,
   importSpecifiers,
   intelligoPackage,
   listPublishedWorkspaces,
@@ -401,7 +402,7 @@ describe("leaf subpaths", () => {
     ).toEqual([]);
   });
 
-  it("core/request-context imports only core/registry", () => {
+  it("core/request-context imports only core/registry and the origin check, which imports nothing", () => {
     const specs = importSpecifiers(
       readFileSync(path.join(coreSrc, "request-context.ts"), "utf8")
     );
@@ -410,7 +411,13 @@ describe("leaf subpaths", () => {
     // Next.js and edge runtimes never reach it.
     expect(specs.filter((spec) => spec !== "node:async_hooks")).toEqual([
       "./registry",
+      "./request-origin",
     ]);
+    expect(
+      importSpecifiers(
+        readFileSync(path.join(coreSrc, "request-origin.ts"), "utf8")
+      )
+    ).toEqual([]);
   });
 
   describe("billing's pure subpaths", () => {
@@ -484,5 +491,55 @@ describe("leaf subpaths", () => {
         []
       );
     });
+  });
+});
+
+/**
+ * Every rule above reads a file's imports as written. An `import(name)`
+ * or `require(name)` whose target is worked out at run time is one none
+ * of them can read, so it may reach anything. Each one that exists is
+ * listed here with why its target cannot be a literal.
+ */
+const COMPUTED_IMPORTS: Readonly<Record<string, string>> = {
+  "packages/cli/src/i18n-request-template.test.ts":
+    "loads the file the template was just rendered to, in a temporary directory",
+  "apps/app/actions/__tests__/tenant-isolation.integration.test.ts":
+    "discovers every action file on disk, so a new one cannot be left out",
+  "apps/app/app/api/_tests/tenant-isolation.integration.test.ts":
+    "discovers every route handler on disk, so a new one cannot be left out",
+};
+
+describe("imports a rule can read", () => {
+  const sources = [PACKAGES_DIR, APPS_DIR, TOOLS_DIR].flatMap((dir) =>
+    walkSources(dir)
+  );
+
+  it("scans the packages, the applications and the tools", () => {
+    expect(sources.length).toBeGreaterThan(500);
+  });
+
+  it("has no import or require whose target is worked out at run time", () => {
+    const found: string[] = [];
+    for (const file of sources) {
+      const rel = path.relative(ROOT, file);
+      for (const call of computedImports(readFileSync(file, "utf8"))) {
+        if (!(rel in COMPUTED_IMPORTS)) found.push(`${rel}: ${call}`);
+      }
+    }
+    expect(
+      found,
+      "a computed import crosses any boundary unseen; write the specifier as a literal, or list the file in COMPUTED_IMPORTS with the reason"
+    ).toEqual([]);
+  });
+
+  it("lists no file that no longer computes an import", () => {
+    const stale = Object.keys(COMPUTED_IMPORTS).filter((rel) => {
+      const file = path.join(ROOT, rel);
+      return (
+        !sources.includes(file) ||
+        computedImports(readFileSync(file, "utf8")).length === 0
+      );
+    });
+    expect(stale).toEqual([]);
   });
 });

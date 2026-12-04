@@ -11,7 +11,7 @@
     "deprecated": "Superseded by the `usage` registry item \u2014 install it with the shadcn CLI from the Intelligo registry instead; it ships a full page, components and thin actions as consumer-owned source."
   },
   "app-scaffold": {
-    "templateVersion": "1.29.0",
+    "templateVersion": "1.33.0",
     "description": "A new application: composition root (run once per server process from instrumentation.ts), plans, an assistant route, a Stripe webhook endpoint, config, a drizzle config for the tables you own, next-intl i18n plumbing, and a registry-consuming shadcn base-nova setup with the intelligo design tokens",
     "files": [
       {
@@ -53,6 +53,14 @@
       {
         "template": "app-scaffold/assistant-route.ts.tpl",
         "target": "app/api/assistant/route.ts"
+      },
+      {
+        "template": "app-scaffold/health-route.ts.tpl",
+        "target": "app/api/health/route.ts"
+      },
+      {
+        "template": "app-scaffold/health-detail-route.ts.tpl",
+        "target": "app/api/health/detail/route.ts"
       },
       {
         "template": "app-scaffold/components.json.tpl",
@@ -158,7 +166,7 @@
     "deprecated": "Superseded by the `admin-console` registry item — install it with `intelligo sync admin-console` instead; it ships the whole console (overview, users, revenue, operations) as consumer-owned source at the same /admin route, so delete this page first."
   },
   "maintenance": {
-    "templateVersion": "1.5.0",
+    "templateVersion": "1.8.0",
     "description": "A CRON_SECRET-gated GET /api/cron/maintenance that reconciles stale executions, drops expired reservations and rate-limit buckets, expires trials and lapsed plan grants, prunes old jobs and read notifications, purges accounts whose deletion grace period has ended and deletes what uploads leave behind \u2014 scheduled every five minutes, in vercel.json when the app has none",
     "cron": {
       "path": "/api/cron/maintenance",
@@ -168,6 +176,24 @@
       {
         "template": "maintenance/maintenance-route.ts.tpl",
         "target": "app/api/cron/maintenance/route.ts"
+      }
+    ]
+  },
+  "jobs": {
+    "templateVersion": "1.0.0",
+    "description": "A CRON_SECRET-gated GET /api/cron/jobs that drains the job queue with the handlers in lib/job-handlers.ts, which is yours to fill in — scheduled every minute, in vercel.json when the app has none",
+    "cron": {
+      "path": "/api/cron/jobs",
+      "schedule": "* * * * *"
+    },
+    "files": [
+      {
+        "template": "jobs/jobs-route.ts.tpl",
+        "target": "app/api/cron/jobs/route.ts"
+      },
+      {
+        "template": "jobs/job-handlers.ts.tpl",
+        "target": "lib/job-handlers.ts"
       }
     ]
   },

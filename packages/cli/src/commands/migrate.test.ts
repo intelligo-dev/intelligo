@@ -19,6 +19,7 @@ import {
   applyExitCode,
   applyMigrations,
   decideApply,
+  formatApplyJson,
   formatApplyResult,
   type PendingMigration,
 } from "./migrate.js";
@@ -194,6 +195,37 @@ describe("applyMigrations", () => {
     expect(received.map((m) => m.createdAt)).toEqual([1000, 999]);
     expect(applyExitCode(r)).toBe(0);
     expect(formatApplyResult(r)).toContain("Applied 2 migration(s)");
+    expect(JSON.parse(formatApplyJson(r))).toEqual({
+      action: "apply",
+      exitCode: 0,
+      applied: ["0000_a", "0001_b"],
+      adopted: [],
+      chainLength: 2,
+    });
+  });
+
+  it("answers a refusal and a no-op as one JSON object each", () => {
+    expect(
+      JSON.parse(
+        formatApplyJson({ action: "refuse", reason: "why", chainLength: 2 })
+      )
+    ).toEqual({
+      action: "refuse",
+      exitCode: 1,
+      reason: "why",
+      applied: [],
+      adopted: [],
+      chainLength: 2,
+    });
+    expect(
+      JSON.parse(formatApplyJson({ action: "noop", chainLength: 2 }))
+    ).toEqual({
+      action: "noop",
+      exitCode: 0,
+      applied: [],
+      adopted: [],
+      chainLength: 2,
+    });
   });
 
   it("does not run the migrator on a push-provisioned database", async () => {

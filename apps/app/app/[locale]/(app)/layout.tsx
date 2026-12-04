@@ -26,18 +26,21 @@ import {
   getAuthSession,
   getPendingDeletion,
   getWorkspaceContextById,
+  isImpersonating,
 } from "@intelligo-dev/auth";
 import { requestedPath, withNext } from "@intelligo-dev/auth/edge";
 import { db } from "@intelligo-dev/core/db";
 import { users } from "@intelligo-dev/core/db/schema";
 
 import { AppSidebar } from "@/components/shell/app-sidebar";
+import { ImpersonationBanner } from "@/components/shell/impersonation-banner";
 import { PageTransition } from "@/components/shell/page-transition";
 import { ShellHeader } from "@/components/shell/shell-header";
 import { TimeZoneCookie } from "@/components/shell/time-zone-cookie";
 import { AISidebarInset, AISidebarProvider } from "@/components/ui/ai-sidebar";
 import { redirect } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
+import { onboardingRedirectOf, type ShellConfig } from "@/lib/seams/shell";
 import { shellConfig } from "@/lib/shell-config";
 
 const SKIP_LINK_CLASS =
@@ -61,12 +64,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     return null;
   }
 
-  // Read with `in`: a seam written before the field existed declares a
-  // ShellConfig without it, and still compiles.
-  const onboarding =
-    "onboardingRedirect" in shellConfig
-      ? shellConfig.onboardingRedirect
-      : undefined;
+  // Held to the contract this release carries: a seam written before a
+  // field existed is still a valid config, with that field unset.
+  const shell: ShellConfig = shellConfig;
+  const onboarding = onboardingRedirectOf(shell);
   if (onboarding !== false) {
     const [userRecord] = await db
       .select({ onboardingCompleted: users.onboardingCompleted })
@@ -76,20 +77,28 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
     if (userRecord && !userRecord.onboardingCompleted) {
       redirect({
-        href: withNext(
-          typeof onboarding === "string" ? onboarding : "/onboarding",
-          next
-        ),
+        href: withNext(onboarding, next),
         locale: await getLocale(),
       });
       return null;
     }
   }
 
-  const activeWorkspaceId = await ensureUserWorkspace(session.user, hdrs);
+  // The workspaces are listed once, for the check and for the switcher,
+  // and the check is handed the session this layout already read.
+  const listWorkspaces = () =>
+    auth.api.listOrganizations({ headers: hdrs }).then((orgs) => orgs ?? []);
+  const listed = await listWorkspaces();
+  const activeWorkspaceId = await ensureUserWorkspace(session.user, hdrs, {
+    organizations: listed,
+    activeOrganizationId:
+      (session.session as { activeOrganizationId?: string | null })
+        .activeOrganizationId ?? null,
+  });
 
   const [workspaces, workspaceContext] = await Promise.all([
-    auth.api.listOrganizations({ headers: hdrs }).then((orgs) => orgs ?? []),
+    // An empty list means the check has just created the first one.
+    listed.length > 0 ? listed : listWorkspaces(),
     getWorkspaceContextById(activeWorkspaceId),
   ]);
 
@@ -110,7 +119,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // instead, and a page that pins something to the bottom — the chat
   // composer — or scrolls its own region — the transcript — has no
   // height to work in.
-  const SidebarContent = shellConfig.sidebarContent;
+  const SidebarContent = shell.sidebarContent;
   const t = await getTranslations("app-shell");
   return (
     <AISidebarProvider className="h-svh min-h-0 overflow-hidden">
@@ -137,13 +146,17 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         className="min-h-0 overflow-hidden outline-none"
       >
         <ShellHeader>
-          {shellConfig.headerRight && (
+          {shell.headerRight && (
             <div className="ml-auto flex items-center gap-2">
-              <shellConfig.headerRight />
+              <shell.headerRight />
             </div>
           )}
         </ShellHeader>
-        {shellConfig.bannerTop && <shellConfig.bannerTop />}
+        {/* A platform admin acting as this user: said on every page. */}
+        {isImpersonating(session.session) ? (
+          <ImpersonationBanner name={session.user.name || session.user.email} />
+        ) : null}
+        {shell.bannerTop && <shell.bannerTop />}
         <PageTransition className="min-h-0 flex-1 overflow-y-auto">
           {children}
         </PageTransition>

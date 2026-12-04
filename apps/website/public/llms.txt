@@ -56,6 +56,9 @@ Every docs page below is also served as Markdown: the same URL with `.md` append
 - [Deploying](https://intelligo.dev/docs/guides/deploy): Put the app on Vercel with Postgres and pgvector, apply both migration chains on every deploy, and get email, Stripe webhooks and the cron working.
 - [Testing your app](https://intelligo.dev/docs/guides/testing): Run Vitest on an app built on the framework — the server-only stub, why the framework packages are inlined, keeping models out of CI, and what to test.
 - [Reference data](https://intelligo.dev/docs/guides/reference-data): Tables every workspace reads and none owns — holidays, rates, a catalogue of benchmarks — and the script that loads them from outside the app.
+- [Errors and logging](https://intelligo.dev/docs/guides/errors-and-logging): Read one request's log lines together, log a failed Server Action, send every line to your error tracker, and find the run a ticket quotes.
+- [Background jobs](https://intelligo.dev/docs/guides/background-jobs): Put work on the Postgres queue, write its handler, drain it from a scheduled route, and retry what failed, with no Redis and no worker to host.
+- [Upgrading](https://intelligo.dev/docs/guides/upgrading): Move an app to the newest release in the order the upgrade is done: packages, database, installed pages, your own files, then the checks.
 
 ## Security
 
@@ -67,6 +70,7 @@ Every docs page below is also served as Markdown: the same URL with `.md` append
 - [Threat model: executions](https://intelligo.dev/docs/security/threat-model-executions): STRIDE threats against the execution boundary: tokens without a record, double settlement, holds that never end, and lost usage.
 - [Threat model: storage and uploads](https://intelligo.dev/docs/security/threat-model-storage): STRIDE threats against chat file uploads, the storage port and the bucket behind it: tenant keys, signed URLs, size caps and cleanup.
 - [Threat model: admin console](https://intelligo.dev/docs/security/threat-model-admin): STRIDE threats against the operator's console and support impersonation: the platform-admin gate, audited reads and actions, and session swaps.
+- [Content security policy](https://intelligo.dev/docs/security/content-security-policy): What a new app's response headers already refuse, the opt-in report-only policy for scripts, images and frames, and the hosts to add before enforcing it.
 
 ## Pages
 
@@ -96,6 +100,7 @@ Product pages installed into a Next.js app as your own source: `pnpm exec shadcn
 - [Dashboard](https://intelligo.dev/blocks/dashboard): An AI-first workspace home: a hero and a real composer centred as one unit, starter chips that fill it, and a resume affordance for unfinished work — and nothing else, because history belongs to the sidebar and spend to /usage.
 - [Artifacts](https://intelligo.dev/blocks/artifacts): Browse and manage AI-generated document artifacts: filterable list, full-content preview, copy-to-clipboard, and version delete, backed by the framework's document persistence service.
 - [Privacy Settings](https://intelligo.dev/blocks/privacy-settings): GDPR-style data export, a read-only memory-audit trail, and per-category fact listing with delete, backed by the framework's identity service.
+- [Security Settings](https://intelligo.dev/blocks/security-settings): Change the password while signed in, and see and end the sessions an account is signed in from, backed by the framework's account security service.
 - [Chat](https://intelligo.dev/blocks/chat): A ChatGPT-level AI chat surface: a streaming thread with edit, regenerate and response versions, attachments, a model picker, reasoning, sources, tool cards and human-in-the-loop approvals, agent activity for Mastra and eve turns, a canvas beside the chat for documents a tool streams, a sidebar with pinned and dated groups, share links and feedback — on a two-line Route Handler that binds @intelligo-dev/chat's transport (auth, rate limit, feature gate, persistence, the execution boundary) to consumer-owned config (lib/chat-server-config.ts).
 - [Chat Panel](https://intelligo.dev/blocks/chat-panel): The chat as a side panel on any page: a sheet that opens the same thread the chat page runs, with the page's context on every turn.
 - [Chat Widget](https://intelligo.dev/blocks/chat-widget): The floating assistant: a launcher in a corner of every page and a compact chat over it, configured in lib/chat-widget-config.tsx.

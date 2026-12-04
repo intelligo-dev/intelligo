@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   getSubscriptionByStripeId: vi.fn(),
   sendSubscriptionConfirmation: vi.fn(),
   sendPaymentFailedEmail: vi.fn(),
+  recordAuditEvent: vi.fn(async (_event: Record<string, unknown>) => {}),
   state: {
     purchase: null as null | Record<string, unknown>,
     balanceMicros: 0,
@@ -33,6 +34,9 @@ vi.mock("./stripe", () => ({
   getStripe: () => ({
     subscriptions: { retrieve: mocks.subscriptionsRetrieve },
   }),
+}));
+vi.mock("@intelligo-dev/audit", () => ({
+  recordAuditEvent: mocks.recordAuditEvent,
 }));
 vi.mock("./billing-settings", () => ({
   getBillingSettings: mocks.getBillingSettings,
@@ -379,6 +383,93 @@ describe("handleSubscriptionUpdated", () => {
     expect(set).not.toHaveProperty("planId");
     expect(set).not.toHaveProperty("currentPeriodStart");
     expect(mocks.invalidateFeatureCache).toHaveBeenCalledWith("ws-1");
+  });
+});
+
+describe("what the payment provider changed is in the workspace's audit trail", () => {
+  const invoice = {
+    parent: { subscription_details: { subscription: "sub_1" } },
+    lines: { data: [{ period: { start: START, end: END } }] },
+  } as unknown as Stripe.Invoice;
+  const recorded = () => mocks.recordAuditEvent.mock.calls.map(([e]) => e);
+
+  it("a subscription that started", async () => {
+    mocks.subscriptionsRetrieve.mockResolvedValue(onPrice("price_pro_m"));
+
+    await handleCheckoutCompleted({
+      id: "cs_sub",
+      mode: "subscription",
+      customer: "cus_1",
+      subscription: "sub_1",
+      metadata: { workspaceId: "ws-1" },
+    } as unknown as Stripe.Checkout.Session);
+
+    expect(recorded()).toEqual([
+      {
+        workspaceId: "ws-1",
+        actorId: null,
+        actorKind: "system",
+        action: "billing.subscription.started",
+        resourceKind: "subscription",
+        resourceId: "sub_1",
+        metadata: { planId: "plan_pro", status: "active" },
+      },
+    ]);
+  });
+
+  it("a plan or status that changed, with what it was", async () => {
+    mocks.getSubscriptionByStripeId.mockResolvedValue({
+      workspaceId: "ws-1",
+      planId: "plan_standard",
+      status: "active",
+    });
+
+    await updated(onPrice("price_pro_m"));
+
+    expect(recorded()).toEqual([
+      expect.objectContaining({
+        workspaceId: "ws-1",
+        action: "billing.subscription.changed",
+        resourceId: "sub_1",
+        metadata: {
+          planId: "plan_pro",
+          status: "active",
+          previousPlanId: "plan_standard",
+          previousStatus: "active",
+        },
+      }),
+    ]);
+  });
+
+  it("nothing for an update that changed neither: a renewal's new period is not history", async () => {
+    mocks.getSubscriptionByStripeId.mockResolvedValue({
+      workspaceId: "ws-1",
+      planId: "plan_standard",
+      status: "active",
+    });
+
+    await updated(onPrice("price_std_m"));
+
+    expect(recorded()).toEqual([]);
+  });
+
+  it("a subscription that ended, and a payment that failed", async () => {
+    await handleSubscriptionDeleted(subscription());
+    await handleInvoicePaymentFailed(invoice);
+
+    expect(recorded().map((e) => [e.action, e.workspaceId])).toEqual([
+      ["billing.subscription.ended", "ws-1"],
+      ["billing.payment.failed", "ws-1"],
+    ]);
+  });
+
+  it("nothing for an event that matched no open subscription", async () => {
+    mocks.state.subscriptionMatches = false;
+
+    await handleSubscriptionDeleted(subscription());
+    await handleInvoicePaymentFailed(invoice);
+
+    expect(recorded()).toEqual([]);
   });
 });
 

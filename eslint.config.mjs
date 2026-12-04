@@ -108,6 +108,37 @@ export default [
     },
   },
   {
+    // The React source the framework ships: a hook called out of order
+    // or an effect reading a value it does not list is a bug an app
+    // installs with the item. Errors, so a stale closure is fixed and
+    // not waved through.
+    files: [
+      "packages/registry/base/**/*.{ts,tsx}",
+      "packages/admin/src/views/**/*.{ts,tsx}",
+    ],
+    plugins: { "react-hooks": reactHooks },
+    rules: {
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "error",
+    },
+  },
+  {
+    // A promise nobody awaits is a write that may never land and an
+    // error nobody sees; in the packages that is usage, a charge, an
+    // audit row. These two rules need types, so they run on package
+    // source alone. Work meant to outlive the request says so with
+    // `void` or hands itself to `runInBackground`.
+    files: ["packages/*/src/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}", "**/__tests__/**"],
+    languageOptions: {
+      parserOptions: { projectService: true },
+    },
+    rules: {
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-misused-promises": "error",
+    },
+  },
+  {
     // Globs are resolved from this config's directory, so a bare
     // ".next/**" only ignored the repo root's build output — a package's
     // own .next/ was still linted, and minified chunks then reported

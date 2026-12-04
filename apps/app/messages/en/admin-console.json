@@ -207,12 +207,32 @@
       "amount": "Amount"
     },
     "executions": {
-      "title": "Recent executions",
+      "title": "Executions",
       "empty": "No executions.",
+      "search": "Execution or request ID",
       "started": "Started",
+      "finished": "Finished",
+      "duration": "Duration",
+      "milliseconds": "{value} ms",
       "capability": "Capability",
       "model": "Model",
-      "status": "Status"
+      "status": "Status",
+      "tokens": "Tokens",
+      "tokensInOut": "Tokens (in / out)",
+      "inOut": "{input} / {output}",
+      "cacheRead": "Read from cache",
+      "held": "Held",
+      "charged": "Charged",
+      "cost": "Provider cost",
+      "payer": "Paid by",
+      "payerWorkspace": "The workspace",
+      "payerPlatform": "The platform",
+      "platformPaid": "Paid by the platform",
+      "refusal": "Refused because",
+      "error": "Error",
+      "conversation": "Conversation",
+      "requestId": "Request ID",
+      "id": "Execution ID"
     }
   },
   "revenue": {
@@ -238,9 +258,18 @@
       "cost": "Provider cost",
       "plans": "Plans in force",
       "planCount": "{plan}: {count, number}",
-      "none": "None"
+      "none": "None",
+      "period": {
+        "30d": "Last 30 days",
+        "all": "All time"
+      }
     },
     "usage": {
+      "period": {
+        "label": "Usage over",
+        "30d": "Last 30 days",
+        "all": "All time"
+      },
       "byModel": "By model",
       "byUser": "By user",
       "empty": "No usage yet.",
@@ -273,6 +302,7 @@
       "cost": "Cost",
       "charged": "Charged",
       "expected": "≠ {amount}",
+      "platformPaid": "Paid by the platform",
       "type": "Type",
       "workspace": "Workspace",
       "agent": "Agent",
@@ -289,7 +319,8 @@
     "jobs": {
       "title": "Failed jobs",
       "empty": "None.",
-      "attempts": "{at} · {attempts}/{max}"
+      "attempts": "{at} · {attempts}/{max}",
+      "retry": "Retry"
     },
     "unsettled": {
       "title": "Unsettled executions",
@@ -333,6 +364,8 @@
     "currencyMismatch": "This workspace's ledger is in another currency, so credit cannot be added in this one.",
     "refused": "Refused: a platform admin must be signed in, and the action must be recorded.",
     "impersonationFailed": "Could not act as this member.",
+    "jobRetried": "The job is back in the queue.",
+    "jobNotRetried": "Not retried: the job is no longer failed, or another one like it is already waiting.",
     "failed": "That did not work. The server log has the details."
   }
 }

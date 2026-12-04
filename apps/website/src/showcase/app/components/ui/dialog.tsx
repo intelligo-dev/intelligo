@@ -76,9 +76,12 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  closeLabel = "Close",
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean;
+  /** The close button's name, for a screen reader: pass it translated. */
+  closeLabel?: string;
 }) {
   const open = React.useContext(DialogOpenContext) ?? true;
   const reduced = useReducedMotion() ?? false;
@@ -114,7 +117,7 @@ function DialogContent({
                 }
               >
                 <XIcon />
-                <span className="sr-only">Close</span>
+                <span className="sr-only">{closeLabel}</span>
               </DialogPrimitive.Close>
             )}
           </DialogPrimitive.Popup>
@@ -137,10 +140,13 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
 function DialogFooter({
   className,
   showCloseButton = false,
+  closeLabel = "Close",
   children,
   ...props
 }: React.ComponentProps<"div"> & {
   showCloseButton?: boolean;
+  /** The close button's text: pass it translated. */
+  closeLabel?: string;
 }) {
   return (
     <div
@@ -154,7 +160,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close render={<Button variant="outline" />}>
-          Close
+          {closeLabel}
         </DialogPrimitive.Close>
       )}
     </div>

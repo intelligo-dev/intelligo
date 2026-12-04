@@ -39,6 +39,7 @@ const store = vi.hoisted(() => ({
 const billing = vi.hoisted(() => ({
   checkRateLimit: vi.fn(),
   getWorkspaceBilling: vi.fn(),
+  getWorkspacePlanSlug: vi.fn(),
   hasFeature: vi.fn(),
 }));
 
@@ -127,6 +128,7 @@ beforeEach(() => {
   store.rows.clear();
   store.insertFails = false;
   billing.getWorkspaceBilling.mockResolvedValue({ plan: { slug: "pro" } });
+  billing.getWorkspacePlanSlug.mockResolvedValue("pro");
   billing.checkRateLimit.mockResolvedValue({ allowed: true });
   billing.hasFeature.mockResolvedValue(true);
   memory = createMemoryStorage();
@@ -223,6 +225,28 @@ describe("createChatUploadHandler", () => {
       config({ attachments: { accept: ["image/png"] } })
     );
     expect((await POST(upload(png()))).status).toBe(400);
+  });
+
+  it("stores nothing for an upload another origin sent, and takes one from a listed origin", async () => {
+    const authenticate = vi.fn(async () => ({
+      workspaceId: "ws-1",
+      userId: "u-1",
+    }));
+    const from = (origin: string) => {
+      const request = upload(png());
+      request.headers.set("origin", origin);
+      return request;
+    };
+    const { POST } = createChatUploadHandler(
+      config({ authenticate, cors: { origins: ["https://widget.test"] } })
+    );
+
+    expect((await POST(from("http://www.app.test"))).status).toBe(401);
+    expect(authenticate).not.toHaveBeenCalled();
+    expect(memory.objects.size).toBe(0);
+
+    expect((await POST(from("https://widget.test"))).status).toBe(201);
+    expect((await POST(from("http://app.test"))).status).toBe(201);
   });
 
   it("answers 401 without a session and 500 without a bucket", async () => {

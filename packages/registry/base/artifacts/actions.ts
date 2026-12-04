@@ -15,7 +15,9 @@
 
 import { getTranslations } from "next-intl/server";
 
-import { requireWorkspace } from "@intelligo-dev/auth";
+import { createLogger } from "@intelligo-dev/core/logger";
+
+import { isAuthGuardError, requireWorkspace } from "@intelligo-dev/auth";
 import {
   deleteDocumentVersions,
   getUserDocuments,
@@ -51,12 +53,19 @@ function friendlyMessageKey(code: string): string | undefined {
   }
 }
 
+const log = createLogger("artifacts");
+
 function friendlyError(t: Translator, error: unknown): string {
   // Unknown errors deliberately map to the generic key — a raw
   // `Error#message` can carry internals (SQL, hostnames) to the UI.
   if (isDocumentServiceError(error)) {
     const key = friendlyMessageKey(error.code);
     return key ? t(key) : t("actions.genericError");
+  }
+  // Not one of the service's own refusals, nor the guard's: a bug, or
+  // something down.
+  if (!isAuthGuardError(error)) {
+    log.error("An artifacts action failed", { error });
   }
   return t("actions.genericError");
 }

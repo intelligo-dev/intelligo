@@ -1,6 +1,8 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
+import ts from "typescript";
+
 /** The repository root. */
 export const ROOT = path.resolve(__dirname, "../..");
 
@@ -107,21 +109,86 @@ export function walk(
   return out;
 }
 
-/** Module specifiers from static and dynamic imports, exports and requires. */
+/**
+ * A source file's syntax tree. JSX and a generic arrow function
+ * (`<T>(value: T) => value`) cannot both be parsed one way, so a file
+ * is read as TSX only when it holds a closing tag.
+ */
+function parse(source: string): ts.SourceFile {
+  const jsx = /<\/[A-Za-z>]|\/>/.test(source);
+  return ts.createSourceFile(
+    jsx ? "module.tsx" : "module.ts",
+    source,
+    ts.ScriptTarget.Latest,
+    false,
+    jsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS
+  );
+}
+
+/** `import(x)` or a bare `require(x)`, with its one argument. */
+function loadCall(node: ts.Node): ts.Expression | null {
+  if (!ts.isCallExpression(node) || node.arguments.length === 0) return null;
+  const isImport = node.expression.kind === ts.SyntaxKind.ImportKeyword;
+  const isRequire =
+    ts.isIdentifier(node.expression) && node.expression.text === "require";
+  return isImport || isRequire ? node.arguments[0]! : null;
+}
+
+/** A string or a template with nothing interpolated: a specifier as written. */
+function literal(node: ts.Expression): string | null {
+  return ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)
+    ? node.text
+    : null;
+}
+
+/**
+ * Module specifiers from static and dynamic imports, exports and
+ * requires, in source order, read from the syntax tree: an import in a
+ * comment or a string is not one, and one that shares a line or spans
+ * several is.
+ */
 export function importSpecifiers(source: string): string[] {
   const specs: string[] = [];
-  const patterns = [
-    /(?:^|\n)\s*(?:import|export)\s[^"'`]*?from\s*["']([^"']+)["']/g,
-    /(?:^|\n)\s*import\s*["']([^"']+)["']/g, // side-effect import
-    // Quoted AND backtick specifiers, so a template-literal dynamic
-    // import is caught too.
-    /\bimport\s*\(\s*[`"']([^`"']+)[`"']\s*\)/g,
-    /\brequire\s*\(\s*[`"']([^`"']+)[`"']\s*\)/g,
-  ];
-  for (const re of patterns) {
-    for (const m of source.matchAll(re)) specs.push(m[1]!);
-  }
+  const visit = (node: ts.Node): void => {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      specs.push(node.moduleSpecifier.text);
+    } else if (
+      ts.isImportEqualsDeclaration(node) &&
+      ts.isExternalModuleReference(node.moduleReference) &&
+      ts.isStringLiteral(node.moduleReference.expression)
+    ) {
+      specs.push(node.moduleReference.expression.text);
+    } else {
+      const argument = loadCall(node);
+      const spec = argument ? literal(argument) : null;
+      if (spec !== null) specs.push(spec);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(parse(source));
   return specs;
+}
+
+/**
+ * Every `import(…)` and `require(…)` whose target is worked out at run
+ * time, as written. No boundary rule can read where one of these goes.
+ */
+export function computedImports(source: string): string[] {
+  const file = parse(source);
+  const found: string[] = [];
+  const visit = (node: ts.Node): void => {
+    const argument = loadCall(node);
+    if (argument && literal(argument) === null) {
+      found.push(node.getText(file));
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
 }
 
 /** `@intelligo-dev/core/db` → `@intelligo-dev/core`; anything else → null. */

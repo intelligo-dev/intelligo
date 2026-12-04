@@ -195,7 +195,7 @@ export async function purgeDeletedAccounts(
       failed.push(id);
       log.error("Purging a deleted account failed", {
         userId: id,
-        error: error instanceof Error ? error.message : String(error),
+        error,
       });
     }
   }

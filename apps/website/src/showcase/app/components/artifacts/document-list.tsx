@@ -31,6 +31,7 @@ import {
   HtmlPreview,
   documentKindIcon,
   extensionOf,
+  isLoadableImage,
   isPreviewableTitle,
 } from "@showcase/components/ui/document-viewer";
 import { AnimatedList, AnimatedListItem } from "@showcase/components/ui/animated-list";
@@ -54,6 +55,12 @@ const PREVIEW_MASK = "linear-gradient(to bottom, black 60%, transparent)";
 
 interface DocumentListProps {
   documents: ArtifactListItem[];
+  /**
+   * URL prefixes an image document may load from, e.g.
+   * `https://cdn.example.com/`. None by default: an image saved as an
+   * address on another host shows as that address.
+   */
+  imagePrefixes?: readonly string[];
 }
 
 /**
@@ -93,7 +100,7 @@ function KindTile({ kind, large }: { kind: string; large?: boolean }) {
   );
 }
 
-export function DocumentList({ documents }: DocumentListProps) {
+export function DocumentList({ documents, imagePrefixes }: DocumentListProps) {
   const t = useTranslations("artifacts");
   const [items, setItems] = useState(documents);
   // Deleting the latest version of a document that has an earlier one
@@ -234,7 +241,9 @@ export function DocumentList({ documents }: DocumentListProps) {
               >
                 {/* The document itself, clipped under a fade. Decorative:
                     the title below is the accessible name. */}
-                {doc.kind === "image" && doc.content ? (
+                {doc.kind === "image" &&
+                doc.content &&
+                isLoadableImage(doc.content, imagePrefixes) ? (
                   <div className="h-28 overflow-hidden border-b bg-muted/30">
                     <img
                       src={doc.content}
@@ -299,7 +308,7 @@ export function DocumentList({ documents }: DocumentListProps) {
                     content={doc.content}
                     createdAt={doc.createdAt}
                     onDeleted={() => handleDeleted(doc.id)}
-                    buttonClassName="size-7 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                    buttonClassName="size-7 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                   />
                 </div>
               </AnimatedListItem>
@@ -316,7 +325,10 @@ export function DocumentList({ documents }: DocumentListProps) {
           /* `sm:` matters: DialogContent's base classes include
              `sm:max-w-sm`, which tailwind-merge does not replace with an
              unprefixed `max-w-*`, so that would win above 640px. */
-          <DialogContent className="flex max-h-[80vh] w-full flex-col sm:max-w-5xl">
+          <DialogContent
+            closeLabel={t("dialogClose")}
+            className="flex max-h-[80vh] w-full flex-col sm:max-w-5xl"
+          >
             <DialogHeader>
               <div className="flex items-start gap-3 pr-8">
                 <KindTile kind={selected.kind} large />
@@ -403,6 +415,7 @@ export function DocumentList({ documents }: DocumentListProps) {
                     kind={selected.kind}
                     title={selected.title}
                     content={selected.content}
+                    imagePrefixes={imagePrefixes}
                   />
                 )
               ) : (
@@ -423,7 +436,8 @@ function EmptyState() {
   return (
     <div className="flex flex-col items-center justify-center py-16 text-center">
       <File className="mb-4 size-12 text-muted-foreground/40" />
-      <h3 className="mb-1 text-lg font-semibold">{t("emptyState.title")}</h3>
+      {/* The page's title is the h1; nothing sits between it and this. */}
+      <h2 className="mb-1 text-lg font-semibold">{t("emptyState.title")}</h2>
       <p className="max-w-sm text-sm text-muted-foreground">
         {t("emptyState.description")}
       </p>
@@ -447,9 +461,9 @@ function FilteredEmptyState({ filterLabel }: { filterLabel: string }) {
   return (
     <div className="flex flex-col items-center justify-center py-16 text-center">
       <File className="mb-4 size-12 text-muted-foreground/40" />
-      <h3 className="mb-1 text-lg font-semibold">
+      <h2 className="mb-1 text-lg font-semibold">
         {t("filteredEmptyState.title", { filterLabel: lowerFilterLabel })}
-      </h3>
+      </h2>
       <p className="text-sm text-muted-foreground">
         {t("filteredEmptyState.description", { filterLabel })}
       </p>

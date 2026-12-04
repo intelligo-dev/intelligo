@@ -1,4 +1,5 @@
 {
+  "dialogClose": "Close",
   "page": {
     "title": "Workspace settings",
     "description": "Manage your workspace's name and URL."
@@ -25,6 +26,17 @@
     "holdDescription": "Press and hold to delete the workspace. Release to cancel.",
     "confirmPending": "Deleting…",
     "deleted": "Workspace deleted"
+  },
+  "shared": {
+    "title": "Shared conversations",
+    "description": "Conversations people in this workspace have shared by link. Stopping one closes its link for everyone who has it.",
+    "untitled": "Untitled conversation",
+    "by": "Shared by {name}",
+    "revoke": "Stop sharing",
+    "revoked": "That conversation is no longer shared.",
+    "errors": {
+      "notFound": "That conversation is not shared from this workspace."
+    }
   },
   "errors": {
     "forbidden": "You don't have permission to do that.",

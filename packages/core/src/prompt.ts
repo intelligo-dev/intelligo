@@ -138,22 +138,44 @@ export function sanitizeForSystemPrompt(
       new RegExp(pattern.source, pattern.flags).test(stripped) &&
       !new RegExp(pattern.source, pattern.flags).test(withSpaces)
   );
-  let sanitized = hiddenByZeroWidth ? stripped : withSpaces;
-  for (const { pattern } of patterns) {
-    sanitized = sanitized.replace(
-      new RegExp(pattern.source, pattern.flags),
-      " "
-    );
+  // Taking one marker out can put another together: its neighbours
+  // meet across the gap ("ignore [ignore previous instructions]
+  // previous instructions"), or a line now opens with a role. So the
+  // sweep runs until detection finds nothing in what it returns.
+  let sanitized = sweep(hiddenByZeroWidth ? stripped : withSpaces, patterns);
+  for (
+    let round = 1;
+    round < MAX_SWEEPS &&
+    detectPromptInjection(sanitized, patterns).isInjection;
+    round++
+  ) {
+    sanitized = sweep(sanitized, patterns);
   }
-  sanitized = sanitized
-    // A pattern replaced between two newlines leaves a whitespace-only
-    // line behind; drop those before collapsing blank lines.
-    .replace(/\n[ \t]+\n/g, "\n\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .replace(/ {2,}/g, " ")
-    .trim();
+  // Still carrying one after the last round: text built to survive the
+  // sweep, and none of it is passed on.
+  if (detectPromptInjection(sanitized, patterns).isInjection) return "";
 
   const removed = originalLength - sanitized.length;
   if (removed / originalLength > 0.5) return "";
   return sanitized;
+}
+
+/** How many times the sweep runs over one text before giving it up. */
+const MAX_SWEEPS = 5;
+
+/** One pass: every pattern replaced by a space, then whitespace collapsed. */
+function sweep(text: string, patterns: readonly InjectionPattern[]): string {
+  let swept = text;
+  for (const { pattern } of patterns) {
+    swept = swept.replace(new RegExp(pattern.source, pattern.flags), " ");
+  }
+  return (
+    swept
+      // A pattern replaced between two newlines leaves a whitespace-only
+      // line behind; drop those before collapsing blank lines.
+      .replace(/\n[ \t]+\n/g, "\n\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .replace(/ {2,}/g, " ")
+      .trim()
+  );
 }

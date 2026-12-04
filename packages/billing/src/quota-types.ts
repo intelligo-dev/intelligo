@@ -24,7 +24,13 @@ export type QuotaRefusalCode =
   | "billing_not_configured"
   | "unknown_model"
   /** The deployment's spend cap (`registerSpendCap`), not the workspace's balance. */
-  | "spend_cap_reached";
+  | "spend_cap_reached"
+  /**
+   * The workspace's lock was not free within `setWorkspaceLockTimeout`:
+   * nothing was decided, and the same request may be sent again. Never
+   * returned while no timeout is set.
+   */
+  | "workspace_busy";
 
 export type QuotaCheckResult = {
   allowed: boolean;
@@ -90,6 +96,13 @@ export type RecordUsageParams = {
   cacheWriteTokens?: number;
   metadata?: Record<string, unknown>;
   usingTrialCredits?: boolean;
+  /**
+   * `platform`: the deployment pays. The row records the tokens and the
+   * provider cost with a charge of zero, and the workspace's allowance,
+   * balance, trial and period counters are left as they were. Spelled
+   * out here, not imported: this file stays a leaf a client can import.
+   */
+  billTo?: "workspace" | "platform";
   /**
    * Correlates this settlement with the credit reservation created at
    * admission (checkQuota with the same requestId). Falls back to

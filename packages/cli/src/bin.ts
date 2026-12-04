@@ -35,6 +35,7 @@ import {
   revokePlatformAdmin,
 } from "./commands/admin.js";
 import { exitCodeFor, formatResults, runChecks } from "./commands/doctor.js";
+import { checkActions } from "./commands/doctor-actions.js";
 import { runDatabaseChecks } from "./commands/doctor-database.js";
 import {
   formatMigrateCheck,
@@ -45,6 +46,7 @@ import {
 import {
   SCHEMA_PROBE_SQL,
   applyExitCode,
+  formatApplyJson,
   formatApplyResult,
   migrateDatabase,
 } from "./commands/migrate.js";
@@ -69,6 +71,8 @@ import {
   upgradeCheckExitCode,
   upgradeDiff,
 } from "./commands/upgrade-check.js";
+import { gatherUpgradePlan } from "./commands/upgrade-gather.js";
+import { formatUpgradePlan } from "./commands/upgrade-plan.js";
 
 import { itemNames, unknownFlags, wantsHelp } from "./args.js";
 import { commandUsage, usage } from "./usage.js";
@@ -156,7 +160,7 @@ async function runMigrate(
     // chosen by content hash — what `migrate --check` compares — and
     // recorded in drizzle's own table.
     const result = await migrateDatabase(client, migrationsDir);
-    console.log(formatApplyResult(result));
+    console.log(json ? formatApplyJson(result) : formatApplyResult(result));
     return applyExitCode(result);
   } finally {
     await client.end();
@@ -221,7 +225,7 @@ function flagsOk(
 }
 
 function runAdd(rest: readonly string[]): number {
-  if (!flagsOk("add", rest, ["--force"])) return 2;
+  if (!flagsOk("add", rest, ["--force", "--dry-run"])) return 2;
   const feature = rest.find((a) => !a.startsWith("--"));
   if (!feature) {
     const catalogue = readCatalogue(TEMPLATES_DIR);
@@ -245,6 +249,7 @@ function runAdd(rest: readonly string[]): number {
     templatesDir: TEMPLATES_DIR,
     frameworkVersion: FRAMEWORK_VERSION,
     force: rest.includes("--force"),
+    dryRun: rest.includes("--dry-run"),
     variables:
       feature === "app-scaffold" ? scaffoldVariables(process.cwd()) : undefined,
   });
@@ -265,8 +270,10 @@ function scaffoldVariables(appRoot: string): Record<string, string> {
 }
 
 async function runDoctor(rest: readonly string[]): Promise<number> {
-  if (!flagsOk("doctor", rest, ["--json", "--offline"])) return 2;
+  if (!flagsOk("doctor", rest, ["--json", "--offline", "--actions"])) return 2;
   const results = runChecks();
+  // Asked for, not run by default: it reads every source file of the app.
+  if (rest.includes("--actions")) results.push(...checkActions(process.cwd()));
   const url = process.env.DATABASE_URL;
   if (url && !rest.includes("--offline")) {
     results.push(
@@ -286,7 +293,15 @@ async function runDoctor(rest: readonly string[]): Promise<number> {
 }
 
 async function runUpgrade(rest: readonly string[]): Promise<number> {
-  if (!flagsOk("upgrade", rest, ["--check", "--json", "--diff", "--accept"])) {
+  if (
+    !flagsOk("upgrade", rest, [
+      "--check",
+      "--json",
+      "--diff",
+      "--accept",
+      "--offline",
+    ])
+  ) {
     return 2;
   }
   const target = rest.find((a) => !a.startsWith("--"));
@@ -320,13 +335,19 @@ async function runUpgrade(rest: readonly string[]): Promise<number> {
     return 0;
   }
   if (!rest.includes("--check")) {
-    console.error("Only `upgrade --check` is implemented.");
-    console.error(
-      "Applying an upgrade means re-running `intelligo add` for the " +
-        "features it reports as outdated — deliberately your call, " +
-        "since the files are yours."
+    // The whole plan, read-only: applying a step is the developer's call.
+    const plan = await gatherUpgradePlan({
+      cliVersion: FRAMEWORK_VERSION,
+      offline: rest.includes("--offline"),
+      databaseUrl: process.env.DATABASE_URL,
+      upgrade: upgradeOptions,
+    });
+    console.log(
+      rest.includes("--json")
+        ? JSON.stringify(plan, null, 2)
+        : formatUpgradePlan(plan)
     );
-    return 1;
+    return 0;
   }
   const report = upgradeCheck(upgradeOptions);
   console.log(
@@ -397,19 +418,23 @@ async function runSync(rest: readonly string[]): Promise<number> {
 }
 
 async function runRemove(rest: readonly string[]): Promise<number> {
-  if (!flagsOk("remove", rest, [])) return 2;
+  if (!flagsOk("remove", rest, ["--dry-run"])) return 2;
   const [name, ...extra] = itemNames(rest);
   const registryDir = resolveRegistryDir(TEMPLATES_DIR);
   if (!name || extra.length > 0 || !registryDir) {
-    console.error("Usage: intelligo remove <item>");
+    console.error("Usage: intelligo remove <item> [--dry-run]");
     return 2;
   }
-  const result = removeItem(name, {
-    appRoot: process.cwd(),
-    registryDir,
-    requires: readRegistryCatalogue(TEMPLATES_DIR).requires,
-    frameworkVersion: FRAMEWORK_VERSION,
-  });
+  const result = removeItem(
+    name,
+    {
+      appRoot: process.cwd(),
+      registryDir,
+      requires: readRegistryCatalogue(TEMPLATES_DIR).requires,
+      frameworkVersion: FRAMEWORK_VERSION,
+    },
+    { dryRun: rest.includes("--dry-run") }
+  );
   console.log(formatRemoveResult(name, result));
   return result.status === "removed" ? 0 : 1;
 }
@@ -451,7 +476,7 @@ async function main(): Promise<number> {
         console.error(
           `intelligo migrate: unknown argument ${unknown.join(" ")}. ` +
             "Use `intelligo migrate` to apply, `--check` to only report, " +
-            "and `--json` with `--check` for a machine-readable answer."
+            "and `--json` with either for a machine-readable answer."
         );
         return 2;
       }

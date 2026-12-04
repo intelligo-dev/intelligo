@@ -36,11 +36,17 @@ interface OnboardingWizardProps {
    * screen's `ctaHref`: the page the caller was going to.
    */
   completeHref?: string;
+  /**
+   * Answers the app already holds, by field id: the name given at
+   * sign-up for a `displayName` field, so nobody is asked twice.
+   */
+  initialAnswers?: OnboardingAnswers;
 }
 
 export function OnboardingWizard({
   initialStepId,
   completeHref,
+  initialAnswers,
 }: OnboardingWizardProps) {
   const t = useTranslations("onboarding");
   // Namespace-less: completion-screen copy keys are fully qualified
@@ -61,7 +67,9 @@ export function OnboardingWizard({
   // came from, and the one it replaces leaves the other way.
   const [direction, setDirection] = useState<1 | -1>(1);
   const reduced = useReducedMotion() ?? false;
-  const [answers, setAnswers] = useState<OnboardingAnswers>({});
+  const [answers, setAnswers] = useState<OnboardingAnswers>(
+    initialAnswers ?? {}
+  );
   const [error, setError] = useState<string | null>(null);
   const [isSkipping, startSkip] = useTransition();
   const [isPending, startTransition] = useTransition();

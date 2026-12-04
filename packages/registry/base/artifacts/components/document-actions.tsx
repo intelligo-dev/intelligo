@@ -163,7 +163,10 @@ export function DocumentActions({
       </Button>
 
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent onClick={(event) => event.stopPropagation()}>
+        <DialogContent
+          closeLabel={t("dialogClose")}
+          onClick={(event) => event.stopPropagation()}
+        >
           <DialogHeader>
             <DialogTitle>{t("documentActions.deleteDialogTitle")}</DialogTitle>
             <DialogDescription>

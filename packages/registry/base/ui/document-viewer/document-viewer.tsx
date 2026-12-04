@@ -18,6 +18,11 @@ import {
 
 import { CodeBlock } from "@/components/ui/ai-code-block";
 import { Markdown } from "@/components/ui/ai-markdown";
+import {
+  PREVIEW_CSP,
+  PREVIEW_FRAME_CSP,
+  previewDocument,
+} from "@/lib/preview-document";
 
 const LANGUAGE_BY_EXTENSION: Record<string, string> = {
   ts: "typescript",
@@ -108,6 +113,12 @@ export interface DocumentViewProps {
   title: string;
   /** Still arriving, so markdown renders incrementally. */
   streaming?: boolean;
+  /**
+   * URL prefixes an image document may load from, e.g.
+   * `https://cdn.example.com/`. None by default: only an image that is
+   * its own data is drawn.
+   */
+  imagePrefixes?: readonly string[];
 }
 
 /** Notes and drafts: markdown, with maths and diagrams. */
@@ -132,9 +143,47 @@ export function SheetView({ content }: DocumentViewProps) {
   );
 }
 
-/** A generated image: the content is a data URL or an https URL. */
-export function ImageView({ content, title }: DocumentViewProps) {
+/** `https://host/…`: a prefix that names a whole host, so no other host can begin with it. */
+function httpsPrefix(prefix: string): string | null {
+  if (/^https:\/\/[^/\s]+$/.test(prefix)) return `${prefix}/`;
+  return /^https:\/\/[^/\s]+\//.test(prefix) ? prefix : null;
+}
+
+/**
+ * Whether an image document may be drawn: its content is the image
+ * itself (a `data:image/…` or `blob:` URL), or an https address under
+ * one of `imagePrefixes`. Anything else would be fetched from a host
+ * the app never named.
+ */
+export function isLoadableImage(
+  content: string,
+  imagePrefixes: readonly string[] = []
+): boolean {
+  if (/^data:image\/[a-z0-9.+-]+[;,]/i.test(content)) return true;
+  if (content.startsWith("blob:")) return true;
+  if (!content.startsWith("https://")) return false;
+  return imagePrefixes.some((prefix) => {
+    const whole = httpsPrefix(prefix);
+    return whole !== null && content.startsWith(whole);
+  });
+}
+
+/**
+ * A generated image: the content is a data URL, or an https URL under a
+ * prefix the app named in `imagePrefixes`. The document is written by a
+ * model that may have been steered by what it read, and an image address
+ * is fetched on render with whatever its URL carries, so one from any
+ * other host is shown as its address and not loaded.
+ */
+export function ImageView({ content, title, imagePrefixes }: DocumentViewProps) {
   if (!content) return null;
+  if (!isLoadableImage(content, imagePrefixes)) {
+    return (
+      <p className="font-mono text-xs break-all text-muted-foreground">
+        {content}
+      </p>
+    );
+  }
   return (
     <img
       src={content}
@@ -144,29 +193,23 @@ export function ImageView({ content, title }: DocumentViewProps) {
   );
 }
 
-/**
- * What a preview may load: nothing from the network. The page is
- * written by a model that may have been steered by what it read, and
- * an image, a stylesheet or a fetch to any server would carry whatever
- * the page puts in its URL there. Inline scripts, styles and data/blob
- * images still work, so a self-contained page or SVG renders.
- */
-export const PREVIEW_CSP =
-  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'";
+export { PREVIEW_CSP, PREVIEW_FRAME_CSP, previewDocument };
 
 /**
  * An HTML page or an SVG, rendered in a sandbox: scripts run, but in an
  * opaque origin with no access to the app, its cookies or its storage,
- * and under `PREVIEW_CSP`, with no reach to the network. The document
- * asks for a light canvas, so a page written without a background reads
- * as it would on its own.
+ * and under `PREVIEW_CSP`, with no reach to the network. The page sits
+ * in a frame of its own inside this one (`previewDocument`), so a script
+ * that sends its frame to another address is refused by the frame
+ * around it. The document asks for a light canvas, so a page written
+ * without a background reads as it would on its own.
  */
 export function HtmlPreview({ content, title }: DocumentViewProps) {
   return (
     <iframe
       title={title}
       sandbox="allow-scripts"
-      srcDoc={`<meta http-equiv="Content-Security-Policy" content="${PREVIEW_CSP}"><meta name="color-scheme" content="light">${content}`}
+      srcDoc={previewDocument(content, title)}
       className="size-full min-h-96 rounded-lg border"
     />
   );

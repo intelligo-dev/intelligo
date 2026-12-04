@@ -4,7 +4,7 @@
  * `../org-api` (orgApi).
  */
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // vi.mock factories are hoisted above the file's static imports, so
 // anything they reference must be born inside vi.hoisted (see
@@ -109,6 +109,10 @@ vi.mock("../org-api", () => ({
   orgApi: mocks.orgApi,
 }));
 
+import {
+  setSecurityEventHandler,
+  type SecurityEvent,
+} from "../security-events";
 import { createTeamService } from "./service";
 import { isTeamServiceError } from "./errors";
 
@@ -226,6 +230,21 @@ describe("inviteMember", () => {
     expect(isTeamServiceError(err)).toBe(true);
     expect(err.code).toBe(expected);
     expect(sendInvitationEmail).not.toHaveBeenCalled();
+  });
+
+  it("answers an unverified address asking for its invitations as email_not_verified, not as a provider failure", async () => {
+    mocks.orgApi["/organization/list-user-invitations"].mockRejectedValue(
+      Object.assign(new Error("Email verification required"), {
+        status: "FORBIDDEN",
+        body: { code: "EMAIL_VERIFICATION_REQUIRED_FOR_INVITATION" },
+      })
+    );
+    const service = createTeamService({ sendInvitationEmail: vi.fn() });
+
+    const err = await service.getUserInvitations().catch((e) => e);
+
+    expect(isTeamServiceError(err)).toBe(true);
+    expect(err.code).toBe("email_not_verified");
   });
 
   it("still answers any other invite failure as a provider failure", async () => {
@@ -550,6 +569,158 @@ describe("rejectInvitation + cancelInvitation", () => {
     const err = await service.cancelInvitation("inv-1").catch((e) => e);
 
     expect(err.code).toBe("forbidden");
+  });
+});
+
+describe("while a platform admin is acting as the user", () => {
+  // Support may look and act for someone. Who belongs to a workspace
+  // and who owns it are that workspace's own decisions.
+  const impersonated = {
+    ...baseCtx,
+    session: { id: "s-1", impersonatedBy: "admin-1" },
+  };
+
+  it.each([
+    [
+      "removeMember",
+      (service: ReturnType<typeof createTeamService>) =>
+        service.removeMember("mem-2"),
+    ],
+    [
+      "updateMemberRole",
+      (service: ReturnType<typeof createTeamService>) =>
+        service.updateMemberRole({ memberId: "mem-2", role: "admin" }),
+    ],
+    [
+      "transferOwnership",
+      (service: ReturnType<typeof createTeamService>) =>
+        service.transferOwnership("mem-2"),
+    ],
+  ])("%s is refused and changes nothing", async (_name, act) => {
+    mocks.requireRole.mockResolvedValue(impersonated);
+
+    const err = await act(createTeamService()).catch((e) => e);
+
+    expect(isTeamServiceError(err)).toBe(true);
+    expect(err.code).toBe("forbidden");
+    expect(mocks.orgApi["/organization/remove-member"]).not.toHaveBeenCalled();
+    expect(
+      mocks.orgApi["/organization/update-member-role"]
+    ).not.toHaveBeenCalled();
+  });
+
+  it("the same calls go through for the user themselves", async () => {
+    mocks.requireRole.mockResolvedValue({
+      ...baseCtx,
+      session: { id: "s-1", impersonatedBy: null },
+    });
+    const service = createTeamService();
+
+    await service.removeMember("mem-2");
+    await service.updateMemberRole({ memberId: "mem-2", role: "admin" });
+
+    expect(mocks.orgApi["/organization/remove-member"]).toHaveBeenCalled();
+    expect(mocks.orgApi["/organization/update-member-role"]).toHaveBeenCalled();
+  });
+
+  it("inviting and cancelling an invitation stay open: both can be undone", async () => {
+    mocks.requireRole.mockResolvedValue(impersonated);
+    const service = createTeamService();
+
+    await service.cancelInvitation("inv-1");
+
+    expect(mocks.orgApi["/organization/cancel-invitation"]).toHaveBeenCalled();
+  });
+});
+
+describe("what the workspace's people did is said to the security-event port", () => {
+  const events: SecurityEvent[] = [];
+
+  beforeEach(() => {
+    events.length = 0;
+    setSecurityEventHandler(async (event) => void events.push(event));
+  });
+  afterEach(() => setSecurityEventHandler(null));
+
+  it("a removal, a role change, a cancelled invitation and a transfer", async () => {
+    const service = createTeamService();
+
+    await service.removeMember("mem-2");
+    await service.updateMemberRole({ memberId: "mem-3", role: "admin" });
+    await service.cancelInvitation("inv-9");
+    await service.transferOwnership("mem-4");
+
+    expect(events).toEqual([
+      {
+        action: "member.removed",
+        workspaceId: "ws-1",
+        actorId: "u-1",
+        impersonatedBy: null,
+        resource: { kind: "member", id: "mem-2" },
+      },
+      {
+        action: "member.role_changed",
+        workspaceId: "ws-1",
+        actorId: "u-1",
+        impersonatedBy: null,
+        resource: { kind: "member", id: "mem-3" },
+        metadata: { role: "admin" },
+      },
+      {
+        action: "invitation.cancelled",
+        workspaceId: "ws-1",
+        actorId: "u-1",
+        impersonatedBy: null,
+        resource: { kind: "invitation", id: "inv-9" },
+      },
+      {
+        action: "workspace.ownership_transferred",
+        workspaceId: "ws-1",
+        actorId: "u-1",
+        impersonatedBy: null,
+        resource: { kind: "member", id: "mem-4" },
+      },
+    ]);
+  });
+
+  it("an invitation, by its id and role and not by the address invited", async () => {
+    mocks.orgApi["/organization/invite-member"].mockResolvedValue({
+      id: "inv-1",
+    });
+    const service = createTeamService();
+
+    await service.inviteMember({ email: "new@example.com", role: "member" });
+
+    expect(events).toEqual([
+      {
+        action: "member.invited",
+        workspaceId: "ws-1",
+        actorId: "u-1",
+        impersonatedBy: null,
+        resource: { kind: "invitation", id: "inv-1" },
+        metadata: { role: "member" },
+      },
+    ]);
+  });
+
+  it("nothing for a change that was refused", async () => {
+    mocks.orgApi["/organization/remove-member"].mockRejectedValue(
+      new Error("member not found")
+    );
+    const service = createTeamService();
+
+    await service.removeMember("mem-2").catch(() => {});
+
+    expect(events).toEqual([]);
+  });
+
+  it("a handler that fails does not fail the removal", async () => {
+    setSecurityEventHandler(async () => {
+      throw new Error("audit store down");
+    });
+    const service = createTeamService();
+
+    await expect(service.removeMember("mem-2")).resolves.toBeUndefined();
   });
 });
 

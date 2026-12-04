@@ -17,8 +17,11 @@ import {
   countAuditEvents as countEvents,
   queryAuditEvents as readAuditEvents,
 } from "@intelligo-dev/audit";
-import { listFailedJobs as readFailedJobs } from "@intelligo-dev/jobs";
-import { desc, eq, gte, sql } from "drizzle-orm";
+import {
+  listFailedJobs as readFailedJobs,
+  retryJob,
+} from "@intelligo-dev/jobs";
+import { desc, gte, sql } from "drizzle-orm";
 import { money, type Money } from "@intelligo-dev/core/money";
 
 export type PlatformOverview = {
@@ -155,17 +158,6 @@ export async function listUnsettledExecutions(olderThanMs = 600_000) {
   return findStaleExecutions(new Date(Date.now() - olderThanMs));
 }
 
-/** Recent executions for one workspace — the support-ticket view. */
-export async function listWorkspaceExecutions(workspaceId: string, limit = 50) {
-  await assertPlatformAdmin();
-  return db
-    .select()
-    .from(executions)
-    .where(eq(executions.workspaceId, workspaceId))
-    .orderBy(desc(executions.startedAt))
-    .limit(Math.min(limit, 200));
-}
-
 /** The audit trail, across tenants. */
 export async function queryAuditEvents(
   ...args: Parameters<typeof readAuditEvents>
@@ -188,4 +180,13 @@ export async function listFailedJobs(
 ): ReturnType<typeof readFailedJobs> {
   await assertPlatformAdmin();
   return readFailedJobs(...args);
+}
+
+/**
+ * Puts a failed job back in the queue. False when it is no longer
+ * failed, or another job already holds its dedupe key.
+ */
+export async function retryFailedJob(id: string): Promise<boolean> {
+  await assertPlatformAdmin();
+  return retryJob(id);
 }

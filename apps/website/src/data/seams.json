@@ -58,6 +58,7 @@
   "privacy-settings": [
     "lib/privacy-export.ts"
   ],
+  "security-settings": [],
   "chat": [
     "lib/chat-model.ts",
     "lib/chat-models.ts",

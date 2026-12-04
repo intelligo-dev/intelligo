@@ -34,6 +34,7 @@ export default defineConfig({
       "packages/core/src/money.test.ts",
       "packages/core/src/money.property.test.ts",
       "packages/core/src/prompt.test.ts",
+      "packages/core/src/prompt.property.test.ts",
       "packages/core/src/registry.test.ts",
       "packages/core/src/documents/classifier.test.ts",
       "packages/executions/src/pricing.test.ts",

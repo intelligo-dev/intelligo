@@ -9,6 +9,10 @@
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 
+import { createLogger } from "@intelligo-dev/core/logger";
+
+const log = createLogger("auth-login");
+
 import {
   isProfileServiceError,
   restoreAccount as restore,
@@ -33,7 +37,7 @@ export async function restoreAccount(): Promise<ActionResult> {
         error: message[error.code] ?? t("restore.errors.failed"),
       };
     }
-    console.error("[auth-login] restoreAccount", error);
+    log.error("Could not restore the account", { error });
     return { success: false, error: t("restore.errors.failed") };
   }
 }

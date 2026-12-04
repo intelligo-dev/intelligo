@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { validateEnv, assertEnv } from "./env";
+import { bindEmailProvider } from "./email/bound";
+import { appUrl, validateEnv, assertEnv } from "./env";
 
 describe("validateEnv", () => {
   beforeEach(() => {
@@ -150,6 +151,34 @@ describe("validateEnv", () => {
     );
   });
 
+  it("warns about a pool size that will be ignored", () => {
+    const flagged = () =>
+      validateEnv().warnings.some((w) => w.includes("DATABASE_POOL_MAX"));
+
+    expect(flagged()).toBe(false);
+    vi.stubEnv("DATABASE_POOL_MAX", "20");
+    expect(flagged()).toBe(false);
+    // Read as "not set": the pool silently stays at its default.
+    for (const ignored of ["twenty", "0", "-5", "2.5"]) {
+      vi.stubEnv("DATABASE_POOL_MAX", ignored);
+      expect(flagged()).toBe(true);
+    }
+  });
+
+  it("names a database driver the client would refuse at its first query", () => {
+    const flagged = () =>
+      validateEnv().errors.some((e) => e.includes("INTELLIGO_DB_DRIVER"));
+
+    expect(flagged()).toBe(false);
+    for (const known of ["pg", "neon-serverless"]) {
+      vi.stubEnv("INTELLIGO_DB_DRIVER", known);
+      expect(flagged()).toBe(false);
+    }
+    vi.stubEnv("INTELLIGO_DB_DRIVER", "postgres");
+    expect(flagged()).toBe(true);
+    expect(validateEnv().valid).toBe(false);
+  });
+
   it("warns about a non-https app URL in production only", () => {
     const flagged = () =>
       validateEnv().warnings.some((w) => w.includes("not an https URL"));
@@ -179,6 +208,34 @@ describe("validateEnv", () => {
     expect(refused()).toBe(false);
   });
 
+  it("starts in production with EMAIL_PROVIDER=custom and a bound provider, and with neither half alone", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("RESEND_API_KEY", "");
+    vi.stubEnv("LOOPS_API_KEY", "");
+    vi.stubEnv("EMAIL_PROVIDER", "");
+    const own = { send: async () => ({ id: "own-1" }) };
+    const errors = () => validateEnv().errors.join("\n");
+    const warnings = () => validateEnv().warnings.join("\n");
+
+    try {
+      // Bound, but the variable does not say so: sign-up would not
+      // hold accounts for verification.
+      bindEmailProvider(own);
+      expect(errors()).toContain("No email provider");
+      expect(warnings()).toContain("EMAIL_PROVIDER is not custom");
+
+      vi.stubEnv("EMAIL_PROVIDER", "custom");
+      expect(errors()).not.toContain("email provider");
+      expect(warnings()).not.toContain("EMAIL_PROVIDER is not custom");
+
+      // The variable, and nothing to send through.
+      bindEmailProvider(null);
+      expect(errors()).toContain("EMAIL_PROVIDER=custom but no provider");
+    } finally {
+      bindEmailProvider(null);
+    }
+  });
+
   it("warns about test Stripe key in production", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_abc123");
@@ -191,6 +248,32 @@ describe("validateEnv", () => {
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_abc123");
     const result = validateEnv();
     expect(result.warnings.some((w) => w.includes("test key"))).toBe(false);
+  });
+});
+
+describe("appUrl", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("is the configured origin, without a trailing slash or stray space", () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", " https://app.example.com/ ");
+    expect(appUrl()).toBe("https://app.example.com");
+    expect(appUrl("/settings/billing")).toBe(
+      "https://app.example.com/settings/billing"
+    );
+  });
+
+  it("falls back to one address, the one a new app is served from", () => {
+    for (const unset of [undefined, "", "   "]) {
+      vi.stubEnv("NEXT_PUBLIC_APP_URL", unset as string);
+      expect(appUrl()).toBe("http://localhost:3000");
+    }
+  });
+
+  it("reads the variable when asked, not when the module loads", () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://one.example.com");
+    expect(appUrl()).toBe("https://one.example.com");
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://two.example.com");
+    expect(appUrl()).toBe("https://two.example.com");
   });
 });
 

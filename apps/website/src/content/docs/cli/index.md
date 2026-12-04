@@ -16,14 +16,21 @@ intelligo create [dir]      Scaffold an app, then install the registry pages you
                             --usd-rate 3450, --yes, --no-install, --name <name>)
 intelligo doctor            Report configuration and migration-chain problems, and,
                             with DATABASE_URL, the database's (--offline skips it;
-                            --json for CI)
+                            --json for CI; --actions also checks that every server
+                            action and route handler of the app reaches a guard)
 intelligo migrate           Apply the framework's migration chain to DATABASE_URL
+                            (--json: one object, `action` apply | noop | refuse)
 intelligo migrate --check   Compare the framework's and the app's migrations to a database
                             (--json: one object whose `state` is up_to_date | pending |
                             fresh | ahead | unmanaged | legacy)
 intelligo admin grant <email>  Make a signed-up user a platform admin (--force in production)
 intelligo admin revoke <email> Take platform admin away and end its sessions (--force in production)
-intelligo add <feature>     Generate consumer-owned source (--force to overwrite)
+intelligo add <feature>     Generate consumer-owned source (--force to overwrite;
+                            --dry-run lists the files and writes nothing)
+intelligo upgrade           The plan for moving this app to the CLI's version, in
+                            order: packages, database, pages, your files,
+                            deprecations. Changes nothing (--json; --offline
+                            skips the database)
 intelligo upgrade --check   Show what a template upgrade would change (--json)
 intelligo upgrade --diff <path>    How your copy differs from the current template
 intelligo upgrade --accept <path>  Keep your copy; stop reporting it as a conflict
@@ -33,7 +40,8 @@ intelligo sync [items…]     Install registry pages from this release's registr
                             hand-edited files; --check only reports, exit 1 on drift,
                             --json for CI; --diff <path> compares a file, a seam
                             included, with what the registry ships)
-intelligo remove <item>     Delete an installed page's files and forget it (seams stay)
+intelligo remove <item>     Delete an installed page's files and forget it (seams stay;
+                            --dry-run lists the files and deletes nothing)
 intelligo --version         Print the CLI's version
 Exit codes: 0 done, 1 a check found problems or the command failed,
 2 the command was used wrongly.
@@ -84,6 +92,7 @@ their own, and refuse to overwrite the latter.
 | --- | --- |
 | `pnpm-standalone` | pnpm settings for an app that is its own workspace root: dependency build scripts declined, so pnpm 10+ installs without a prompt, and `pnpm add` allowed at the root for the shadcn CLI. `intelligo create` writes it when pnpm installs an app outside any workspace — `pnpm-workspace.yaml`, `.npmrc` |
 | `maintenance` | A CRON_SECRET-gated GET /api/cron/maintenance that reconciles stale executions, drops expired reservations and rate-limit buckets, expires trials and lapsed plan grants, prunes old jobs and read notifications, purges accounts whose deletion grace period has ended and deletes what uploads leave behind — scheduled every five minutes, in vercel.json when the app has none — `app/api/cron/maintenance/route.ts` |
+| `jobs` | A CRON_SECRET-gated GET /api/cron/jobs that drains the job queue with the handlers in lib/job-handlers.ts, which is yours to fill in — scheduled every minute, in vercel.json when the app has none — `app/api/cron/jobs/route.ts`, `lib/job-handlers.ts` |
 | `vitest` | A Vitest setup for the app's own tests: the `@` alias, a `server-only` stub, and the `@intelligo-dev/*` packages inlined so the stub reaches them — `vitest.config.ts`, `tests/stubs/server-only.ts` |
 
 ## doctor

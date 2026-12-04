@@ -73,10 +73,22 @@ export function InviteMemberForm() {
               placeholder={t("inviteForm.emailPlaceholder")}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              disabled={isPending}
+              // Read-only, not disabled: the focus the form was sent
+              // from stays where it is.
+              readOnly={isPending}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "invite-email-error" : undefined}
               required
             />
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && (
+              <p
+                id="invite-email-error"
+                role="alert"
+                className="text-sm text-destructive"
+              >
+                {error}
+              </p>
+            )}
           </div>
 
           <div className="space-y-2">

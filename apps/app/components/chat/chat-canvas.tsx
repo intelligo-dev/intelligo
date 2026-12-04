@@ -46,8 +46,8 @@ import {
   extensionOf,
   fileNameOf,
   resolveCanvasKind,
-} from "@/lib/chat-canvas-config";
-import type { CanvasRef } from "@/lib/chat-renderers";
+} from "@/components/chat/canvas/resolve";
+import type { CanvasRef } from "./renderers/types";
 import { cn } from "@/lib/utils";
 import { listArtifactVersions, saveArtifactVersion } from "@/actions/chat";
 
@@ -69,6 +69,14 @@ interface ChatCanvasProps {
   expanded?: boolean;
   /** Offered where the panel can fill the page. */
   onToggleExpand?: () => void;
+  /** The canvas began or stopped holding an edit that was never saved. */
+  onDirtyChange?: (dirty: boolean) => void;
+  /**
+   * Filled with what saves the edit, for a caller that offers to save
+   * before it replaces the document; resolves false when the save was
+   * refused, or there was nothing to save.
+   */
+  saveRef?: React.RefObject<(() => Promise<boolean>) | null>;
 }
 
 export function ChatCanvas({
@@ -78,6 +86,8 @@ export function ChatCanvas({
   onSaved,
   expanded = false,
   onToggleExpand,
+  onDirtyChange,
+  saveRef,
 }: ChatCanvasProps) {
   const t = useTranslations("chat");
   const tAny = useTranslations();
@@ -110,7 +120,14 @@ export function ChatCanvas({
     return () => {
       cancelled = true;
     };
-  }, [documentId, canvas.status]);
+  }, [canvas.id, documentId, canvas.status]);
+
+  const dirty = draft !== null;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+  // A canvas that goes away holds no edit.
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   const content = useMemo(() => {
     if (draft !== null) return draft;
@@ -155,27 +172,42 @@ export function ChatCanvas({
     if (link.href.startsWith("blob:")) URL.revokeObjectURL(link.href);
   }
 
+  /** Saves the draft as a new version; false when there is none or it was refused. */
+  async function persist(): Promise<boolean> {
+    if (!documentId || draft === null) return false;
+    const result = await saveArtifactVersion({
+      documentId,
+      title: canvas.title,
+      kind: canvas.kind,
+      content: draft,
+    });
+    if (!result.success) {
+      toast.error(result.error);
+      return false;
+    }
+    toast.success(t("canvas.saved"));
+    onSaved?.(documentId, draft);
+    setDraft(null);
+    const refreshed = await listArtifactVersions(documentId);
+    if (refreshed.success) setVersions(refreshed.data);
+    setVersionIndex(0);
+    return true;
+  }
+
   function save() {
-    if (!documentId || draft === null) return;
     startSaving(async () => {
-      const result = await saveArtifactVersion({
-        documentId,
-        title: canvas.title,
-        kind: canvas.kind,
-        content: draft,
-      });
-      if (!result.success) {
-        toast.error(result.error);
-        return;
-      }
-      toast.success(t("canvas.saved"));
-      onSaved?.(documentId, draft);
-      setDraft(null);
-      const refreshed = await listArtifactVersions(documentId);
-      if (refreshed.success) setVersions(refreshed.data);
-      setVersionIndex(0);
+      await persist();
     });
   }
+
+  // Every render, so the caller saves the draft as it is now.
+  useEffect(() => {
+    if (!saveRef) return;
+    saveRef.current = persist;
+    return () => {
+      saveRef.current = null;
+    };
+  });
 
   const extension =
     canvas.kind === "code" ? extensionOf(canvas.title) : undefined;

@@ -23,7 +23,12 @@ import {
   registerTeamMemberLimits,
   setDefaultProductSlug,
 } from "@intelligo-dev/billing/plans";
-import { setWorkspaceCreatedHandler } from "@intelligo-dev/auth";
+import { setMaintenanceCadence } from "@intelligo-dev/admin";
+import { recordSecurityEvent } from "@intelligo-dev/audit";
+import {
+  setSecurityEventHandler,
+  setWorkspaceCreatedHandler,
+} from "@intelligo-dev/auth";
 import { assertEnv } from "@intelligo-dev/core/env";
 import {
   setBackgroundTaskRunner,
@@ -113,6 +118,11 @@ function bind(): void {
   // worker or a test.
   setRequestContextSource(nextRequestContext);
 
+  // This deployment's host runs a cron once a day (vercel.json), so the
+  // maintenance health check is told to expect that, not the five
+  // minutes it expects of an app with users.
+  setMaintenanceCadence(24 * 60 * 60_000);
+
   // Work the framework starts without awaiting — an auth email, a new
   // workspace's bootstrap — keeps running after the response, which a
   // serverless host would otherwise be free to freeze.
@@ -120,6 +130,10 @@ function bind(): void {
 
   // What a new user's personal workspace starts with.
   setWorkspaceCreatedHandler(onWorkspaceCreated);
+
+  // Who invited, removed or promoted whom, who left, who took ownership:
+  // a workspace's own security history, in the audit trail.
+  setSecurityEventHandler(recordSecurityEvent);
 
   setDefaultProductSlug(PRODUCT_SLUG);
   registerProductPlans(PRODUCT_SLUG, REFERENCE_PLANS);

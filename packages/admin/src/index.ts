@@ -29,14 +29,21 @@ export {
 export { listPayments, type PaymentRow } from "./payments";
 
 export {
+  countWorkspaceExecutions,
+  getExecutionDetail,
+  listWorkspaceExecutions,
+  type ExecutionDetail,
+} from "./executions";
+
+export {
   countAuditEvents,
   getPlatformOverview,
   listUsers,
   listWorkspaces,
   listUnsettledExecutions,
-  listWorkspaceExecutions,
   queryAuditEvents,
   listFailedJobs,
+  retryFailedJob,
   type PlatformOverview,
   type UserRow,
   type WorkspaceRow,
@@ -50,6 +57,7 @@ export {
   getUsageByUser,
   getPlanDistribution,
   listUsageRecords,
+  type UsagePeriod,
   type UsageByModelRow,
   type UsageByUserRow,
   type PlanDistributionRow,
@@ -64,9 +72,16 @@ export {
 
 export {
   getIntegrationHealth,
+  runIntegrationProbes,
   registerIntegrationProbe,
   clearIntegrationProbes,
   type HealthStatus,
   type IntegrationHealth,
   type IntegrationProbe,
 } from "./health";
+export {
+  MAINTENANCE_RUN,
+  checkMaintenance,
+  recordMaintenanceRun,
+  setMaintenanceCadence,
+} from "./maintenance";

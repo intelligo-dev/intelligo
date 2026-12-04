@@ -159,6 +159,9 @@ function form(fields: Record<string, string>): FormData {
  */
 const TEAM_REFUSAL = /forbidden|invitationNotFound|providerError/;
 
+/** The account security service's: the id is not among the caller's sessions. */
+const SECURITY_REFUSAL = /sessionNotFound/;
+
 const succeeded = (value: unknown) =>
   (value as { success?: unknown } | null)?.success === true;
 
@@ -200,6 +203,10 @@ const CASES: Record<string, Case> = {
     kind: "platform",
     calls: (v) => [[null, form({ userId: v.owner.userId, reason: REASON })]],
   },
+  "admin-console#retryJobAction": {
+    kind: "platform",
+    calls: () => [[null, form({ jobId: "job-of-another-tenant" })]],
+  },
   "admin-console#updateBillingSettingsAction": {
     kind: "platform",
     calls: () => [
@@ -220,6 +227,11 @@ const CASES: Record<string, Case> = {
   "billing#createPortalSession": {
     kind: "self",
     why: "opens the caller's own workspace's billing portal",
+  },
+
+  "impersonation#stopImpersonationAction": {
+    kind: "self",
+    why: "ends the caller's own impersonation; a session that is not one is refused and nothing changes",
   },
 
   "chat#listConversationHistory": {
@@ -438,6 +450,11 @@ const CASES: Record<string, Case> = {
     kind: "swap",
     calls: (v) => [{ args: [v.factId], refusal: /notFound/ }],
   },
+  "privacy#listMemories": { kind: "self", why: "the caller's own memories" },
+  "privacy#deleteMemory": {
+    kind: "swap",
+    calls: (v) => [{ args: [v.memoryId], refusal: /notFound/ }],
+  },
   "privacy#exportIdentity": {
     kind: "self",
     why: "the caller's own data",
@@ -462,6 +479,20 @@ const CASES: Record<string, Case> = {
     kind: "self",
     why: "deletes the caller's own account",
     destructive: true,
+  },
+
+  "security#revokeSession": {
+    kind: "swap",
+    // The id is looked up among the caller's own sessions: another
+    // account's id, of any kind, ends nothing.
+    calls: (v) => [
+      { args: [v.owner.userId], refusal: SECURITY_REFUSAL },
+      { args: [v.workspaceId], refusal: SECURITY_REFUSAL },
+    ],
+  },
+  "security#revokeOtherSessions": {
+    kind: "self",
+    why: "ends the caller's own other sessions",
   },
 
   "team#inviteMember": {
@@ -516,6 +547,17 @@ const CASES: Record<string, Case> = {
     why: "the caller's active workspace",
     args: () => [{ name: `Renamed ${Date.now()}` }],
     noSweep: "the name given becomes the caller's workspace's own",
+  },
+  "workspace#revokeSharedConversation": {
+    kind: "swap",
+    // The conversation is looked for among the caller's workspace's own
+    // shared ones; a member is refused before that.
+    calls: (v) => [
+      {
+        args: [v.conversationId],
+        refusal: /shared\.errors\.notFound|forbidden/,
+      },
+    ],
   },
   "workspace#deleteWorkspace": {
     kind: "self",
@@ -764,6 +806,7 @@ d("server actions refuse another workspace's ids", () => {
       victim.assistantMessageId,
       victim.documentId,
       victim.factId,
+      victim.memoryId,
       victim.notificationId,
       victim.invitationId,
       victim.paymentId,
@@ -788,6 +831,7 @@ d("server actions refuse another workspace's ids", () => {
             invitationId: id,
             notificationId: id,
             factId: id,
+            memoryId: id,
             workspaceId: id,
             organizationId: id,
             userId: id,

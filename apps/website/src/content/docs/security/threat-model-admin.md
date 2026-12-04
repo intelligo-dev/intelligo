@@ -68,11 +68,12 @@ The console's reads are paged. Health probes report a failing check as `down` wi
 
 ## Elevation of privilege
 
-| Threat                                | Control                                                                                            | Yours                                                      |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| An impersonation that lasts           | The session is capped (below)                                                                      | —                                                          |
-| Spending or deleting as the customer  | While impersonating, checkout, the billing portal, local payments and account deletion are refused | Refuse the same in your own actions with `isImpersonating` |
-| Using the console while impersonating | The session is the target's, so the console answers 404 until the impersonation ends               | —                                                          |
+| Threat                                | Control                                                                                                                                                                          | Yours                                                      |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| An impersonation that lasts           | The session is capped (below), and the `app-shell` item shows a banner on every page naming who is being acted as, with the control that ends it and records the end             | —                                                          |
+| Spending or deleting as the customer  | While impersonating, checkout, the billing portal, local payments and account deletion are refused                                                                               | Refuse the same in your own actions with `isImpersonating` |
+| Deciding for the workspace            | While impersonating, removing a member, changing a member's role, transferring ownership and deleting the workspace are refused (`forbidden`) by the team and workspace services | Refuse the same in your own actions with `isImpersonating` |
+| Using the console while impersonating | The session is the target's, so the console answers 404 until the impersonation ends                                                                                             | —                                                          |
 
 <!-- snippet: packages/auth/src/request-hardening.ts#IMPERSONATION_SECONDS -->
 

@@ -9,12 +9,14 @@ const {
   getSessionMock,
   getFullOrganizationMock,
   listOrganizationsMock,
+  findMembershipMock,
   updateSetMock,
 } = vi.hoisted(() => ({
   headersMock: vi.fn(async () => new Headers()),
   getSessionMock: vi.fn(),
   getFullOrganizationMock: vi.fn(),
   listOrganizationsMock: vi.fn(),
+  findMembershipMock: vi.fn(),
   updateSetMock: vi.fn(),
 }));
 
@@ -35,6 +37,10 @@ vi.mock("@intelligo-dev/core/db", () => ({
 vi.mock("@intelligo-dev/core/db/schema", () => ({
   users: { id: "id", role: "role" },
 }));
+
+// The membership read has its own suite, against a real database
+// (membership.int.test.ts); here it is what the guards are handed.
+vi.mock("./membership", () => ({ findMembership: findMembershipMock }));
 
 vi.mock("./server", () => ({
   auth: {
@@ -71,18 +77,20 @@ const sessionFixture = {
   activeOrganizationId: "org_1",
 };
 
-const orgFixture = {
-  id: "org_1",
-  name: "Acme",
-  slug: "acme",
-  logo: null,
-  members: [{ id: "mem_1", userId: "user_1", role: "owner" }],
+const membershipFixture = {
+  workspace: { id: "org_1", name: "Acme", slug: "acme", logo: null },
+  membership: { id: "mem_1", role: "owner" },
 };
+
+function signedIn(session: Record<string, unknown> = sessionFixture) {
+  getSessionMock.mockResolvedValue({ session, user: userFixture });
+}
 
 beforeEach(() => {
   getSessionMock.mockReset();
   getFullOrganizationMock.mockReset();
   listOrganizationsMock.mockReset();
+  findMembershipMock.mockReset();
   headersMock.mockClear();
 });
 
@@ -156,110 +164,70 @@ describe("requireAuth", () => {
 });
 
 describe("getWorkspaceContext", () => {
-  it("returns workspace + membership when active org and membership exist", async () => {
-    getSessionMock.mockResolvedValue({
-      session: sessionFixture,
-      user: userFixture,
-    });
-    getFullOrganizationMock.mockResolvedValue(orgFixture);
+  it("returns the session, the workspace and the membership", async () => {
+    signedIn();
+    findMembershipMock.mockResolvedValue(membershipFixture);
 
     const result = await getWorkspaceContext();
 
-    expect(result).not.toBeNull();
-    expect(result!.workspace.id).toBe("org_1");
-    expect(result!.membership.role).toBe("owner");
+    expect(result).toEqual({
+      session: sessionFixture,
+      user: userFixture,
+      ...membershipFixture,
+    });
   });
 
-  it("reads the active organization by its explicit id, never the implicit one", async () => {
-    getSessionMock.mockResolvedValue({
-      session: { ...sessionFixture, activeOrganizationId: "org_active" },
-      user: userFixture,
-    });
-    getFullOrganizationMock.mockResolvedValue({
-      ...orgFixture,
-      id: "org_active",
-    });
+  it("asks for the session's active organization, for this user, in one read", async () => {
+    signedIn({ ...sessionFixture, activeOrganizationId: "org_active" });
+    findMembershipMock.mockResolvedValue(membershipFixture);
 
     await getWorkspaceContext();
 
-    expect(getFullOrganizationMock).toHaveBeenCalledTimes(1);
-    expect(getFullOrganizationMock).toHaveBeenCalledWith(
-      expect.objectContaining({ query: { organizationId: "org_active" } })
-    );
+    expect(findMembershipMock).toHaveBeenCalledTimes(1);
+    expect(findMembershipMock).toHaveBeenCalledWith("user_1", {
+      prefer: "org_active",
+    });
   });
 
-  it("goes straight to the user's workspaces when the session names no active organization", async () => {
-    getSessionMock.mockResolvedValue({
-      session: { ...sessionFixture, activeOrganizationId: null },
-      user: userFixture,
-    });
-    listOrganizationsMock.mockResolvedValue([{ id: "org_1" }]);
-    getFullOrganizationMock.mockResolvedValue(orgFixture);
+  it("never reads the whole organization: its members and invitations are not a guard's business", async () => {
+    signedIn();
+    findMembershipMock.mockResolvedValue(membershipFixture);
+
+    await getWorkspaceContext();
+    await requireWorkspace();
+    await requireRole(["owner"]);
+    await getWorkspaceContextById("org_1");
+
+    expect(getFullOrganizationMock).not.toHaveBeenCalled();
+    expect(listOrganizationsMock).not.toHaveBeenCalled();
+  });
+
+  it("states no preference when the session names no active organization", async () => {
+    signedIn({ ...sessionFixture, activeOrganizationId: null });
+    findMembershipMock.mockResolvedValue(membershipFixture);
 
     const result = await getWorkspaceContext();
 
-    expect(getFullOrganizationMock).toHaveBeenCalledTimes(1);
-    expect(getFullOrganizationMock).toHaveBeenCalledWith(
-      expect.objectContaining({ query: { organizationId: "org_1" } })
-    );
+    expect(findMembershipMock).toHaveBeenCalledWith("user_1", {
+      prefer: null,
+    });
     expect(result!.workspace.id).toBe("org_1");
   });
 
-  it("falls back to the first workspace when the active organization no longer admits the user", async () => {
-    getSessionMock.mockResolvedValue({
-      session: { ...sessionFixture, activeOrganizationId: "org_removed" },
-      user: userFixture,
-    });
-    getFullOrganizationMock.mockRejectedValueOnce(new Error("FORBIDDEN"));
-    listOrganizationsMock.mockResolvedValue([{ id: "org_1" }]);
-    getFullOrganizationMock.mockResolvedValueOnce(orgFixture);
+  it("acts in whichever workspace the read returns when the active one no longer admits the user", async () => {
+    signedIn({ ...sessionFixture, activeOrganizationId: "org_removed" });
+    findMembershipMock.mockResolvedValue(membershipFixture);
 
     const result = await getWorkspaceContext();
 
-    expect(result!.workspace.id).toBe("org_1");
-  });
-
-  it("auto-selects first workspace when no active org set", async () => {
-    getSessionMock.mockResolvedValue({
-      session: sessionFixture,
-      user: userFixture,
-    });
-    getFullOrganizationMock.mockResolvedValueOnce(null); // no active org
-    listOrganizationsMock.mockResolvedValue([{ id: "org_1" }]);
-    getFullOrganizationMock.mockResolvedValueOnce(orgFixture); // fallback lookup by id
-
-    const result = await getWorkspaceContext();
-
-    expect(listOrganizationsMock).toHaveBeenCalled();
     expect(result!.workspace.id).toBe("org_1");
   });
 
   it("returns null when user has no workspaces at all", async () => {
-    getSessionMock.mockResolvedValue({
-      session: sessionFixture,
-      user: userFixture,
-    });
-    getFullOrganizationMock.mockResolvedValueOnce(null);
-    listOrganizationsMock.mockResolvedValue([]);
+    signedIn();
+    findMembershipMock.mockResolvedValue(null);
 
-    const result = await getWorkspaceContext();
-
-    expect(result).toBeNull();
-  });
-
-  it("returns null when user is not a member of the active org", async () => {
-    getSessionMock.mockResolvedValue({
-      session: sessionFixture,
-      user: userFixture,
-    });
-    getFullOrganizationMock.mockResolvedValue({
-      ...orgFixture,
-      members: [{ id: "mem_other", userId: "someone_else", role: "owner" }],
-    });
-
-    const result = await getWorkspaceContext();
-
-    expect(result).toBeNull();
+    expect(await getWorkspaceContext()).toBeNull();
   });
 
   it("returns null when session is missing", async () => {
@@ -268,62 +236,43 @@ describe("getWorkspaceContext", () => {
     const result = await getWorkspaceContext();
 
     expect(result).toBeNull();
-    expect(getFullOrganizationMock).not.toHaveBeenCalled();
+    expect(findMembershipMock).not.toHaveBeenCalled();
   });
 });
 
 describe("getWorkspaceContextById", () => {
-  it("fetches org by id and returns context when user is a member", async () => {
-    getSessionMock.mockResolvedValue({
-      session: sessionFixture,
-      user: userFixture,
-    });
-    getFullOrganizationMock.mockResolvedValue(orgFixture);
+  it("asks for that workspace only, and returns it when the user is a member", async () => {
+    signedIn();
+    findMembershipMock.mockResolvedValue(membershipFixture);
 
     const result = await getWorkspaceContextById("org_1");
 
-    expect(getFullOrganizationMock).toHaveBeenCalledWith(
-      expect.objectContaining({ query: { organizationId: "org_1" } })
-    );
+    expect(findMembershipMock).toHaveBeenCalledWith("user_1", {
+      only: "org_1",
+    });
     expect(result!.workspace.id).toBe("org_1");
     expect(result!.membership.role).toBe("owner");
   });
 
-  it("returns null when the org lookup misses", async () => {
-    getSessionMock.mockResolvedValue({
-      session: sessionFixture,
-      user: userFixture,
-    });
-    getFullOrganizationMock.mockResolvedValue(null);
+  it("returns null when the workspace is missing or does not admit the user", async () => {
+    signedIn();
+    findMembershipMock.mockResolvedValue(null);
 
-    const result = await getWorkspaceContextById("org_missing");
-
-    expect(result).toBeNull();
+    expect(await getWorkspaceContextById("org_missing")).toBeNull();
   });
 
-  it("returns null when user is not a member of the requested org", async () => {
-    getSessionMock.mockResolvedValue({
-      session: sessionFixture,
-      user: userFixture,
-    });
-    getFullOrganizationMock.mockResolvedValue({
-      ...orgFixture,
-      members: [{ id: "mem_other", userId: "someone_else", role: "admin" }],
-    });
+  it("returns null without a session, before any read", async () => {
+    getSessionMock.mockResolvedValue(null);
 
-    const result = await getWorkspaceContextById("org_1");
-
-    expect(result).toBeNull();
+    expect(await getWorkspaceContextById("org_1")).toBeNull();
+    expect(findMembershipMock).not.toHaveBeenCalled();
   });
 });
 
 describe("requireWorkspace", () => {
   it("returns context when workspace is active", async () => {
-    getSessionMock.mockResolvedValue({
-      session: sessionFixture,
-      user: userFixture,
-    });
-    getFullOrganizationMock.mockResolvedValue(orgFixture);
+    signedIn();
+    findMembershipMock.mockResolvedValue(membershipFixture);
 
     const result = await requireWorkspace();
 
@@ -331,23 +280,15 @@ describe("requireWorkspace", () => {
   });
 
   it("throws when no workspace is active", async () => {
-    getSessionMock.mockResolvedValue({
-      session: sessionFixture,
-      user: userFixture,
-    });
-    getFullOrganizationMock.mockResolvedValue(null);
-    listOrganizationsMock.mockResolvedValue([]);
+    signedIn();
+    findMembershipMock.mockResolvedValue(null);
 
     await expect(requireWorkspace()).rejects.toThrow("No active workspace");
   });
 
   it("types a signed-in user with no workspace as no_workspace", async () => {
-    getSessionMock.mockResolvedValue({
-      session: sessionFixture,
-      user: userFixture,
-    });
-    getFullOrganizationMock.mockResolvedValue(null);
-    listOrganizationsMock.mockResolvedValue([]);
+    signedIn();
+    findMembershipMock.mockResolvedValue(null);
 
     const error = await requireWorkspace().catch((e: unknown) => e);
 
@@ -364,31 +305,35 @@ describe("requireWorkspace", () => {
       code: "unauthenticated",
       message: "Unauthorized",
     });
-    expect(getFullOrganizationMock).not.toHaveBeenCalled();
+    expect(findMembershipMock).not.toHaveBeenCalled();
   });
 });
 
 describe("requireRole", () => {
   it("returns context when user's role is in the allowed set", async () => {
-    getSessionMock.mockResolvedValue({
-      session: sessionFixture,
-      user: userFixture,
-    });
-    getFullOrganizationMock.mockResolvedValue(orgFixture);
+    signedIn();
+    findMembershipMock.mockResolvedValue(membershipFixture);
 
     const result = await requireRole(["owner", "admin"]);
 
     expect(result.membership.role).toBe("owner");
   });
 
-  it("throws Insufficient permissions when role is not allowed", async () => {
-    getSessionMock.mockResolvedValue({
-      session: sessionFixture,
-      user: userFixture,
+  it("admits a member who holds several roles when any of them is allowed", async () => {
+    signedIn();
+    findMembershipMock.mockResolvedValue({
+      ...membershipFixture,
+      membership: { id: "mem_1", role: "member, admin" },
     });
-    getFullOrganizationMock.mockResolvedValue({
-      ...orgFixture,
-      members: [{ id: "mem_1", userId: "user_1", role: "member" }],
+
+    await expect(requireRole(["admin"])).resolves.toBeTruthy();
+  });
+
+  it("throws Insufficient permissions when role is not allowed", async () => {
+    signedIn();
+    findMembershipMock.mockResolvedValue({
+      ...membershipFixture,
+      membership: { id: "mem_1", role: "member" },
     });
 
     await expect(requireRole(["owner", "admin"])).rejects.toThrow(
@@ -397,24 +342,17 @@ describe("requireRole", () => {
   });
 
   it("bubbles up requireWorkspace failure when no workspace is active", async () => {
-    getSessionMock.mockResolvedValue({
-      session: sessionFixture,
-      user: userFixture,
-    });
-    getFullOrganizationMock.mockResolvedValue(null);
-    listOrganizationsMock.mockResolvedValue([]);
+    signedIn();
+    findMembershipMock.mockResolvedValue(null);
 
     await expect(requireRole(["owner"])).rejects.toThrow("No active workspace");
   });
 
   it("tells a missing role (forbidden) from a missing session (unauthenticated)", async () => {
-    getSessionMock.mockResolvedValue({
-      session: sessionFixture,
-      user: userFixture,
-    });
-    getFullOrganizationMock.mockResolvedValue({
-      ...orgFixture,
-      members: [{ id: "mem_1", userId: "user_1", role: "member" }],
+    signedIn();
+    findMembershipMock.mockResolvedValue({
+      ...membershipFixture,
+      membership: { id: "mem_1", role: "member" },
     });
     await expect(requireRole(["owner"])).rejects.toMatchObject({
       code: "forbidden",
@@ -548,6 +486,34 @@ describe("requirePlatformAdmin", () => {
 
     await expect(requirePlatformAdmin()).rejects.toMatchObject({
       code: "unauthenticated",
+    });
+  });
+
+  it("refuses an admin without two-step sign-in when the deployment requires it, before promoting them", async () => {
+    vi.stubEnv("PLATFORM_ADMIN_EMAILS", "u@example.com");
+    vi.stubEnv("PLATFORM_ADMIN_REQUIRE_2FA", "true");
+    getSessionMock.mockResolvedValue({
+      session: sessionFixture,
+      user: userFixture,
+    });
+
+    await expect(requirePlatformAdmin()).rejects.toMatchObject({
+      code: "forbidden",
+      message: expect.stringMatching(/two-step sign-in/),
+    });
+    expect(updateSetMock).not.toHaveBeenCalled();
+  });
+
+  it("passes an admin with two-step sign-in on when the deployment requires it", async () => {
+    vi.stubEnv("PLATFORM_ADMIN_EMAILS", "u@example.com");
+    vi.stubEnv("PLATFORM_ADMIN_REQUIRE_2FA", "true");
+    getSessionMock.mockResolvedValue({
+      session: sessionFixture,
+      user: { ...userFixture, twoFactorEnabled: true },
+    });
+
+    await expect(requirePlatformAdmin()).resolves.toMatchObject({
+      promoted: true,
     });
   });
 

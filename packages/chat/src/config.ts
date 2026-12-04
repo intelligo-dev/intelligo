@@ -100,6 +100,24 @@ export interface ChatTurnContext extends ChatActor {
    * Usage added after the turn settles is not charged.
    */
   addUsage: (usage: TokenUsage, options?: ChatUsageOptions) => void;
+  /**
+   * The execution this turn is billed as, and the request id it shares
+   * with its reservation and its usage record. Set once the turn is
+   * admitted: undefined in `resolveAgent` and `prepareMessages`, set in
+   * tools, `streamTurn`, `persist` and the events that follow. What a
+   * trace or a product's own record carries to be joined to the charge.
+   */
+  executionId?: string;
+  requestId?: string;
+  /**
+   * Set by a bound runtime (`streamTurn`) to the registered model that
+   * answered, when it switched from the turn's own to one of the agent's
+   * `fallbackModelIds`. The turn is then settled at that model's price
+   * and stored and reported as answered by it. A model the agent did
+   * not name is ignored with a warning, since nothing was held for it,
+   * and the turn settles as the model it began on.
+   */
+  answeredBy?: string;
 }
 
 /** Where `turn.addUsage` bills the tokens it is handed. */
@@ -130,6 +148,15 @@ export interface ResolvedAgent {
   stopWhen?: StopCondition<ToolSet> | StopCondition<ToolSet>[];
   /** Overrides the request's and the config's model. Must be a registered model id. */
   modelId?: string;
+  /**
+   * Other registered models a bound runtime (`streamTurn`) may answer
+   * this turn with: the ones it switches to when the first fails.
+   * Admission holds for the dearest of these and the turn's own model,
+   * so the hold covers whichever answers; the runtime names the one
+   * that did with `turn.answeredBy`. The transport retries nothing
+   * itself.
+   */
+  fallbackModelIds?: string[];
   maxSteps?: number;
   /** Overrides the config's; `null` disables the gate for this agent. */
   featureKey?: string | null;
@@ -242,6 +269,23 @@ export interface ChatTurnEvents {
     requestId: string;
     modelId: string;
   }) => void | Promise<void>;
+  /**
+   * One model call of the turn finished: a tool loop reports each of
+   * its steps as it ends, a plain reply its one. `toolNames` are the
+   * tools the step called, `durationMs` the time from the call's start
+   * to its finish, tool execution included. Not fired for a turn a
+   * `streamTurn` binding runs, which keeps its own steps.
+   */
+  step?: (event: {
+    turn: ChatTurn;
+    executionId: string;
+    /** 0 for the first step. */
+    index: number;
+    usage: TokenUsage;
+    finishReason?: string;
+    toolNames: string[];
+    durationMs: number;
+  }) => void | Promise<void>;
   /** The run settled — after a normal finish, or after the client aborted. */
   complete?: (event: {
     turn: ChatTurn;
@@ -249,6 +293,8 @@ export interface ChatTurnEvents {
     modelId: string;
     usage: TokenUsage;
     aborted: boolean;
+    /** How many model calls the turn finished; absent under `streamTurn`. */
+    steps?: number;
     finishReason?: string;
     rawFinishReason?: string;
     providerMetadata?: unknown;
@@ -289,12 +335,23 @@ export interface ChatTurnEvents {
     approved: boolean;
     reason?: string;
   }) => void | Promise<void>;
-  /** The reader voted on a reply, or cleared a vote. */
+  /**
+   * The reader voted on a reply, or cleared a vote. What produced the
+   * reply is read from the stored message, never taken from the client:
+   * the conversation's agent, the model the reply ran on (the
+   * conversation's, for a reply stored before 1.3) and its run. Each is
+   * left out when it is not known.
+   */
   feedback?: (event: {
     actor: ChatActor;
     conversationId: string;
     messageId: string;
     vote: "up" | "down" | null;
+    /** What the reader said about the vote, when the page asked. */
+    reason?: string;
+    agentId?: string;
+    modelId?: string;
+    executionId?: string;
   }) => void | Promise<void>;
 }
 

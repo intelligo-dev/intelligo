@@ -86,7 +86,7 @@ export function ShareDialog({ conversationId }: ShareDialogProps) {
       >
         <Share2Icon />
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent closeLabel={t("dialogClose")}>
         <DialogHeader>
           <DialogTitle>{t("share.title")}</DialogTitle>
           <DialogDescription>

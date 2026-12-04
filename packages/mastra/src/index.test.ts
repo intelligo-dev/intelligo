@@ -95,6 +95,50 @@ describe("readUsage", () => {
     });
     expect(readUsage({})).toMatchObject({ totalTokens: 0 });
   });
+
+  it("reads what the provider took from and wrote to its prompt cache, under any spelling", () => {
+    expect(
+      readUsage({
+        totalUsage: {
+          inputTokens: 1_000,
+          outputTokens: 50,
+          cacheReadTokens: 800,
+          cacheWriteTokens: 100,
+        },
+      })
+    ).toEqual({
+      inputTokens: 1_000,
+      outputTokens: 50,
+      totalTokens: 1_050,
+      cacheReadTokens: 800,
+      cacheWriteTokens: 100,
+    });
+    expect(
+      readUsage({
+        usage: {
+          inputTokens: 1_000,
+          outputTokens: 50,
+          cachedInputTokens: 700,
+          cacheCreationInputTokens: 20,
+        },
+      })
+    ).toMatchObject({ cacheReadTokens: 700, cacheWriteTokens: 20 });
+    expect(
+      readUsage({
+        usage: {
+          inputTokens: 1_000,
+          outputTokens: 50,
+          inputTokenDetails: { cacheReadTokens: 600, cacheWriteTokens: 10 },
+        },
+      })
+    ).toMatchObject({ cacheReadTokens: 600, cacheWriteTokens: 10 });
+  });
+
+  it("names no cache count a provider did not report", () => {
+    const usage = readUsage({ usage: { inputTokens: 5, outputTokens: 1 } });
+    expect("cacheReadTokens" in usage).toBe(false);
+    expect("cacheWriteTokens" in usage).toBe(false);
+  });
 });
 
 describe("readModel", () => {
@@ -128,6 +172,24 @@ describe("runWithExecution", () => {
     );
 
     expect(result).toBe(native);
+  });
+
+  it("begins the run for the payer it was given, and for the workspace by default", async () => {
+    const { executions, begin } = fakeExecutions();
+
+    await runWithExecution(
+      { ...base, executions, billTo: "platform" },
+      async () => ({})
+    );
+    await streamWithExecution(
+      { ...base, executions, billTo: "platform" },
+      async () => ({})
+    );
+    await runWithExecution({ ...base, executions }, async () => ({}));
+
+    expect(begin.mock.calls[0]![0]).toMatchObject({ billTo: "platform" });
+    expect(begin.mock.calls[1]![0]).toMatchObject({ billTo: "platform" });
+    expect(begin.mock.calls[2]![0].billTo).toBeUndefined();
   });
 
   it("settles usage and model read from the result", async () => {
@@ -232,6 +294,51 @@ describe("runWithExecution", () => {
       model: "gpt-5",
       metadata: { conversationId: "c-1" },
     });
+  });
+
+  it("holds the work the caller says the run will do, not one call's worth", async () => {
+    const { executions, begin } = fakeExecutions();
+    const workload = { inputTokens: 4_000, steps: 6, outputTokens: 800 };
+
+    await runWithExecution(
+      { ...base, executions, model: "gpt-5", workload },
+      async () => ({})
+    );
+    await streamWithExecution(
+      { ...base, executions, model: "gpt-5", workload },
+      async () => ({})
+    );
+
+    expect(begin).toHaveBeenCalledTimes(2);
+    for (const [input] of begin.mock.calls) {
+      expect(input).toMatchObject({ workload });
+    }
+  });
+
+  it("settles cached input at what the provider reported, so it is priced as cached", async () => {
+    const { executions, complete } = fakeExecutions();
+
+    await runWithExecution(
+      { ...base, executions, model: "gpt-5" },
+      async () => ({
+        totalUsage: {
+          inputTokens: 2_000,
+          outputTokens: 100,
+          cachedInputTokens: 1_500,
+        },
+      })
+    );
+
+    expect(complete).toHaveBeenCalledWith(
+      expect.objectContaining({
+        usage: {
+          inputTokens: 2_000,
+          outputTokens: 100,
+          totalTokens: 2_100,
+          cacheReadTokens: 1_500,
+        },
+      })
+    );
   });
 });
 

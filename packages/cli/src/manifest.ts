@@ -89,6 +89,17 @@ export type Manifest = {
   frameworkVersion: string;
   features: Record<string, FeatureEntry>;
   registry?: RegistryEntry;
+  /**
+   * What `intelligo doctor --actions` is told about the app's own
+   * code, written by hand: `guards` are functions of the app's that
+   * refuse a caller, as `<import specifier>#<export>`, and `public`
+   * are the server actions and route handlers anyone may call, as
+   * `<file>#<export>`, each with why.
+   */
+  actions?: {
+    guards?: string[];
+    public?: Record<string, string>;
+  };
 };
 
 export function hashContents(contents: string): string {

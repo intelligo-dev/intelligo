@@ -30,6 +30,7 @@ export type {
   ExecutionPorts,
   EntitlementDecision,
   EntitlementRequest,
+  ExecutionPayer,
   HoldExtensionRequest,
   UsageSettlement,
   SettlementResult,

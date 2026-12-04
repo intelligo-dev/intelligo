@@ -14,6 +14,10 @@
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 
+import { createLogger } from "@intelligo-dev/core/logger";
+
+const log = createLogger("payment-poll");
+
 import {
   isImpersonating,
   requireRole,
@@ -94,7 +98,7 @@ export async function startLocalPayment(
   } catch (error) {
     // Provider errors can carry account identifiers and endpoint
     // details; the caller gets the generic message, the log the cause.
-    console.error("[payment-poll]", error);
+    log.error("A local payment action failed", { error });
     return { success: false, error: t("errors.createFailed") };
   }
 }
@@ -127,7 +131,7 @@ export async function pollLocalPayment(
     return { success: true, data: status };
   } catch (error) {
     if (!isBillingServiceError(error) || error.code !== "payment_not_found") {
-      console.error("[payment-poll]", error);
+      log.error("A local payment action failed", { error });
     }
     return { success: false, error: t("errors.statusFailed") };
   }

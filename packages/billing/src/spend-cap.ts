@@ -184,6 +184,18 @@ export async function estimateUnderSpendCap(
   return decide(await readSpend(db, now), holdMicros, now);
 }
 
+/**
+ * The estimate for several holds from one read of what has been spent:
+ * a page that prices every model its picker offers asks once.
+ */
+export async function spendCapEstimator(
+  now = new Date()
+): Promise<(holdMicros: number) => SpendCapDecision> {
+  if (!registered.get()) return () => ({ allowed: true });
+  const spend = await readSpend(db, now);
+  return (holdMicros) => decide(spend, holdMicros, now);
+}
+
 /** Inside a charge's transaction: what the provider was paid, added to today. */
 export async function recordDeploymentSpend(
   tx: Tx,

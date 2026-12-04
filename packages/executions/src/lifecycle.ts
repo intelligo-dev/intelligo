@@ -32,10 +32,12 @@ import { and, eq } from "drizzle-orm";
 import { executions } from "./db/schema";
 import { isUniqueViolation, requestIdTaken } from "./errors";
 import { recordExtendedHold } from "./hold";
+import { reportLateUsage } from "./late-usage";
 import type { EntitlementDecision, ExecutionPorts } from "./ports";
 import { PROVIDER_CURRENCY } from "./pricing";
 import {
   assertProviderCost,
+  payerOf,
   refusedRun,
   type BeginExecutionInput,
   type CompleteExecutionInput,
@@ -58,6 +60,7 @@ export function createExecutions(ports: ExecutionPorts = {}) {
       );
     }
     if (input.providerCost) assertProviderCost(input.providerCost);
+    const billTo = payerOf(input.billTo);
     const requestId = input.requestId ?? crypto.randomUUID();
     const id = crypto.randomUUID();
     const startedAt = new Date();
@@ -78,6 +81,7 @@ export function createExecutions(ports: ExecutionPorts = {}) {
             userId: input.userId,
             capability: input.capability,
             requestId,
+            billTo,
             model: input.model,
             workload: stepwise
               ? { ...input.workload, steps: 1 }
@@ -98,6 +102,7 @@ export function createExecutions(ports: ExecutionPorts = {}) {
       reservedMicros: decision.estimated?.amount ?? null,
       priceMicros: input.price?.amount ?? null,
       providerCostMicros: input.providerCost?.amount ?? null,
+      billTo: billTo ?? null,
       currency: decision.estimated?.currency ?? input.price?.currency ?? null,
       refusalReason: decision.allowed ? null : (decision.reason ?? "refused"),
       startedAt,
@@ -202,42 +207,24 @@ export function createExecutions(ports: ExecutionPorts = {}) {
             inputTokens,
             outputTokens,
             totalTokens,
+            cacheReadTokens: result.usage?.cacheReadTokens ?? null,
+            cacheWriteTokens: result.usage?.cacheWriteTokens ?? null,
           }))
         ) {
-          // Usage that arrives after the run was failed — abandoned by
-          // the stale sweep while it still ran — was spent and is not
-          // charged now. Said so, rather than lost without a trace.
-          if (totalTokens > 0) {
-            const [current] = await db
-              .select({ status: executions.status })
-              .from(executions)
-              .where(eq(executions.id, id))
-              .limit(1);
-            if (current?.status === "failed") {
-              log.warn("Usage reported after the execution failed", {
-                executionId: id,
-                requestId,
-                model: model ?? null,
-                inputTokens,
-                outputTokens,
-              });
-              await recordAuditEvent({
-                workspaceId: input.workspaceId,
-                actorId: input.userId ?? null,
-                action: "execution.usage_after_failure",
-                resourceKind: "execution",
-                resourceId: id,
-                outcome: "failed",
-                metadata: {
-                  capability: input.capability,
-                  requestId,
-                  model: model ?? null,
-                  inputTokens,
-                  outputTokens,
-                },
-              });
-            }
-          }
+          // The run lost the right to settle: failed, or settled by
+          // the stale sweep while it still ran. What it reports now is
+          // not charged, and is recorded rather than dropped.
+          await reportLateUsage({
+            executionId: id,
+            requestId,
+            workspaceId: input.workspaceId,
+            userId: input.userId,
+            capability: input.capability,
+            model: model ?? null,
+            inputTokens,
+            outputTokens,
+            totalTokens,
+          });
           return;
         }
 
@@ -249,6 +236,7 @@ export function createExecutions(ports: ExecutionPorts = {}) {
               userId: input.userId,
               requestId,
               capability: input.capability,
+              billTo,
               model,
               inputTokens,
               outputTokens,
@@ -270,7 +258,7 @@ export function createExecutions(ports: ExecutionPorts = {}) {
               executionId: id,
               requestId,
               workspaceId: input.workspaceId,
-              error: errorMessage(error),
+              error,
             });
             await recordAuditEvent({
               workspaceId: input.workspaceId,
@@ -331,6 +319,9 @@ export function createExecutions(ports: ExecutionPorts = {}) {
             inputTokens,
             outputTokens,
             totalTokens: usage?.totalTokens ?? inputTokens + outputTokens,
+            cacheReadTokens: usage?.cacheReadTokens ?? null,
+            cacheWriteTokens: usage?.cacheWriteTokens ?? null,
+            lastProgressAt: new Date(),
           })
           .where(and(eq(executions.id, id), eq(executions.status, "running")));
       },
@@ -342,6 +333,7 @@ export function createExecutions(ports: ExecutionPorts = {}) {
           userId: input.userId,
           capability: input.capability,
           requestId,
+          billTo,
           model: input.model,
           workload,
         });
@@ -485,8 +477,8 @@ export function createExecutions(ports: ExecutionPorts = {}) {
       });
 
     /**
-     * Charge the usage on the row and mark it succeeded. The row keeps
-     * no cache counts, so its input is priced at the full input rate.
+     * Charge the usage on the row and mark it succeeded, at the cache
+     * rates the run earned: its cache counts are on the row too.
      */
     const settleFromRow = async (how: string) => {
       const settled = await ports.settleUsage!({
@@ -494,10 +486,13 @@ export function createExecutions(ports: ExecutionPorts = {}) {
         userId: row.userId,
         requestId: row.requestId,
         capability: row.capability,
+        billTo: payerOf(row.billTo),
         model: row.model ?? undefined,
         inputTokens: row.inputTokens ?? 0,
         outputTokens: row.outputTokens ?? 0,
         totalTokens: row.totalTokens ?? 0,
+        cacheReadTokens: row.cacheReadTokens ?? undefined,
+        cacheWriteTokens: row.cacheWriteTokens ?? undefined,
         // Admission's pool choice is not on the row; a settlement port
         // takes the pools in its own order rather than trusting this.
         usingTrialCredits: false,
@@ -528,7 +523,9 @@ export function createExecutions(ports: ExecutionPorts = {}) {
       const cutoff = options.abandonRunningAfterMs;
       if (
         cutoff === undefined ||
-        Date.now() - row.startedAt.getTime() < cutoff
+        // A long run that still reports its steps is alive, however
+        // long ago it started.
+        Date.now() - (row.lastProgressAt ?? row.startedAt).getTime() < cutoff
       ) {
         return { action: "noop", status: "running" };
       }

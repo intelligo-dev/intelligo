@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * The bell's unread count and recent list, polled every 60s and paused
- * while `paused` is true. Mutations are optimistic.
+ * The bell's unread count and recent list, polled every 60s while the
+ * tab is in view and paused while `paused` is true. Mutations are
+ * optimistic.
  *
  * Pass `initialCount`/`initialNotifications` when a server component
  * already fetched them; omit both and the hook fetches on mount.
@@ -70,10 +71,26 @@ export function useNotifications(
   }, [refresh]);
 
   useEffect(() => {
+    // A tab nobody is looking at has no bell to keep current: it skips
+    // its ticks, and asks once on coming back if one was due.
+    let askedAt = Date.now();
+    const ask = () => {
+      askedAt = Date.now();
+      refresh();
+    };
     const interval = setInterval(() => {
-      if (!pausedRef.current) refresh();
+      if (pausedRef.current || document.visibilityState === "hidden") return;
+      ask();
     }, POLL_INTERVAL_MS);
-    return () => clearInterval(interval);
+    const onVisible = () => {
+      if (document.visibilityState !== "visible" || pausedRef.current) return;
+      if (Date.now() - askedAt >= POLL_INTERVAL_MS) ask();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [refresh]);
 
   const markRead = useCallback((id: string) => {

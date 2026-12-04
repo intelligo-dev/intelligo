@@ -208,6 +208,26 @@ is in the deployment's currency and the provider cost in US dollars, a whole
 number of micros, zero or more: anything else is refused before the run is
 held or recorded.
 
+## A bounded wait for a workspace's lock
+
+Admission, a hold's extension, settlement and a credit adjustment each take
+one lock per workspace for the length of their transaction. By default a
+transaction waits for it as long as it takes, so one that stalls while
+holding it leaves every later request for that workspace waiting on a pooled
+connection. `setWorkspaceLockTimeout(3_000)`, called once from the composition
+root, bounds the wait:
+
+- admission and extension refuse with `workspace_busy` and a `retryAt` a
+  second away, having decided nothing; the chat transport answers 429
+  `RATE_LIMITED` with `reasonCode: "workspace_busy"` and `Retry-After`;
+- settlement, whose charge is owed, waits again, three times in all, before
+  the timeout becomes its error and the execution is left for `reconcile`;
+- a credit adjustment or reversal throws Postgres' `55P03` to its caller.
+
+It is off unless set. Choose a value above a settlement's usual length and
+well under the route's time limit, and watch the refusals before relying on
+it.
+
 ## Rate limits and the payment provider
 
 `checkRateLimit(workspaceId, planSlug, endpoint?)` counts in the `"chat"` bucket

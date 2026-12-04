@@ -30,12 +30,24 @@ export type EntitlementDecision = {
   retryAt?: Date;
 };
 
+/**
+ * Who pays for a run. `workspace` (the default): its allowance and
+ * credits are checked, held and charged. `platform`: the deployment
+ * gives the work away — a welcome message, a nightly digest — so the
+ * workspace's balance is neither checked nor touched, while the run is
+ * still recorded against the workspace and its provider cost still
+ * counts against a deployment's spend cap.
+ */
+export type ExecutionPayer = "workspace" | "platform";
+
 export type EntitlementRequest = {
   workspaceId: string;
   userId?: string | null;
   capability: string;
   /** Correlates the hold with settlement. */
   requestId: string;
+  /** Set when the platform pays; unset, the workspace does. */
+  billTo?: ExecutionPayer;
   model?: string;
   /** What the run is expected to send; the model's hold scales with it. */
   workload?: Workload;
@@ -59,6 +71,8 @@ export type HoldExtensionRequest = {
   capability: string;
   /** The request whose hold grows. */
   requestId: string;
+  /** The payer the run began with. */
+  billTo?: ExecutionPayer;
   model?: string;
   workload?: Workload;
 };
@@ -68,6 +82,8 @@ export type UsageSettlement = {
   userId?: string | null;
   requestId: string;
   capability: string;
+  /** The payer the run began with: `platform` is recorded and charged nothing. */
+  billTo?: ExecutionPayer;
   model?: string;
   inputTokens: number;
   outputTokens: number;

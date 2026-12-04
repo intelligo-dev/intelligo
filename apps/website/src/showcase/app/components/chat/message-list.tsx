@@ -10,10 +10,11 @@ import { useTranslations } from "use-intl";
 import type { FileUIPart, UIMessage } from "ai";
 
 import { MessageScroller } from "@showcase/components/ui/ai-message-scroller";
+import { ReasoningText } from "@showcase/components/ui/ai-reasoning-text";
 import { Button } from "@showcase/components/ui/button";
 import { Spinner } from "@showcase/components/ui/spinner";
 import { useIsMobile } from "@showcase/hooks/use-mobile";
-import type { ToolRendererActions } from "@showcase/lib/chat-renderers";
+import type { ToolRendererActions } from "./renderers/types";
 import { Message, type MessageVersion } from "./message";
 import type { MessageVote } from "./message-actions";
 
@@ -21,6 +22,16 @@ interface MessageListProps {
   conversationId: string;
   messages: UIMessage[];
   isStreaming: boolean;
+  /**
+   * A message was sent and no part of its reply has arrived: the server
+   * is admitting the turn. A row says so until the reply has its own.
+   */
+  pending?: boolean;
+  /**
+   * Sends the last message again. Given, a thread that ends on the
+   * reader's message while nothing is running offers it.
+   */
+  onRetry?: () => void;
   /** The runtime's transient status line, shown under the streaming reply. */
   statusLabel?: string | null;
   readOnly?: boolean;
@@ -39,6 +50,8 @@ export function MessageList({
   conversationId,
   messages,
   isStreaming,
+  pending = false,
+  onRetry,
   statusLabel = null,
   readOnly = false,
   votes = {},
@@ -56,11 +69,19 @@ export function MessageList({
   const lastUserId = messages.findLast(
     (message) => message.role === "user"
   )?.id;
+  // The reply has no row yet: the last message is still the reader's.
+  const lastIsReaders = messages[messages.length - 1]?.role === "user";
+  const awaitingReply = pending && lastIsReaders;
+  // At rest with the reader's message last: the turn failed before its
+  // reply had a row, or its server died, or the page was reloaded after
+  // either. The question is on record; this is how it is asked again.
+  const unanswered =
+    lastIsReaders && !pending && !isStreaming && onRetry !== undefined;
 
   return (
     <MessageScroller
       className="min-h-0 flex-1"
-      busy={isStreaming}
+      busy={isStreaming || awaitingReply}
       anchor={lastUserId}
       scrollToEndLabel={t("list.scrollToEnd")}
       label={t("list.label")}
@@ -101,7 +122,8 @@ export function MessageList({
           conversationId={conversationId}
           message={message}
           isLastMessage={index === messages.length - 1}
-          isStreaming={isStreaming}
+          // Only the last row is ever the one streaming.
+          isStreaming={isStreaming && index === messages.length - 1}
           statusLabel={index === messages.length - 1 ? statusLabel : null}
           readOnly={readOnly}
           vote={votes[message.id] ?? null}
@@ -111,6 +133,28 @@ export function MessageList({
           toolActions={toolActions}
         />
       ))}
+      {awaitingReply ? (
+        <div role="status" data-slot="message-pending">
+          <ReasoningText
+            phrases={[statusLabel ?? t("message.thinking")]}
+            suffix=""
+            variant="swap"
+            className="text-sm text-muted-foreground"
+          />
+        </div>
+      ) : null}
+      {unanswered ? (
+        <div
+          role="status"
+          data-slot="message-unanswered"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground"
+        >
+          <span>{t("message.unanswered")}</span>
+          <Button variant="outline" size="sm" type="button" onClick={onRetry}>
+            {t("actions.retry")}
+          </Button>
+        </div>
+      ) : null}
     </MessageScroller>
   );
 }

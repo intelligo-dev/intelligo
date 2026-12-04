@@ -1,6 +1,7 @@
 import { Resend } from "resend";
 
 import { createLogger } from "../logger";
+import { bindEmailProvider, boundEmailProvider } from "./bound";
 
 const log = createLogger("Email");
 
@@ -240,7 +241,25 @@ export class ConsoleProvider implements EmailProvider {
   }
 }
 
-export type EmailProviderName = "resend" | "loops" | "console";
+export type EmailProviderName = "resend" | "loops" | "console" | "custom";
+
+/**
+ * `EMAIL_PROVIDER=custom` before the composition root has bound one, or
+ * without it ever doing so: it sends through whatever is bound when the
+ * email is sent, and says what is missing when nothing is.
+ */
+class BoundProvider implements EmailProvider {
+  async send(params: EmailSendParams): Promise<{ id: string }> {
+    const bound = boundEmailProvider();
+    if (!bound) {
+      throw statusError(
+        "EMAIL_PROVIDER=custom but no provider is bound — call setEmailProvider(provider) from the composition root",
+        400
+      );
+    }
+    return bound.send(params);
+  }
+}
 
 let cachedProvider: EmailProvider | null = null;
 
@@ -250,9 +269,25 @@ export function resetEmailProviderCache(): void {
 }
 
 /**
+ * Bind the provider every framework email is sent through: SES, Postmark,
+ * an SMTP relay, anything with a `send`. Called once from the composition
+ * root, with `EMAIL_PROVIDER=custom` in the environment: the variable is
+ * what tells sign-up, when the auth module loads, that email works and
+ * accounts are held for verification. `null` unbinds, back to the
+ * environment's choice.
+ *
+ * A send that throws is tried again, unless the error carries a
+ * `statusCode` of 4xx other than 429: that one is final.
+ */
+export function setEmailProvider(provider: EmailProvider | null): void {
+  bindEmailProvider(provider);
+}
+
+/**
  * The email provider for this environment, cached after the first call.
  *
  * Priority:
+ *   0. the provider bound with `setEmailProvider`, when there is one
  *   1. EMAIL_PROVIDER env var → explicit selection (with API key validation)
  *   2. RESEND_API_KEY → ResendProvider (auto-detect; preferred because it can
  *      send every framework email without per-template setup)
@@ -261,6 +296,8 @@ export function resetEmailProviderCache(): void {
  *   4. (none)         → ConsoleProvider
  */
 export function getEmailProvider(): EmailProvider {
+  const bound = boundEmailProvider();
+  if (bound) return bound;
   if (cachedProvider) {
     return cachedProvider;
   }
@@ -329,6 +366,8 @@ function resolveExplicitProvider(provider: string): EmailProvider | null {
     case "console":
       console.log("[Email] Using console provider (explicit)");
       return new ConsoleProvider();
+    case "custom":
+      return new BoundProvider();
     default:
       return null;
   }

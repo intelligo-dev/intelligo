@@ -70,7 +70,7 @@ route to get:
 | `cors`                        | Origins an embedded widget may call from                                                                                                                                                                                            |
 | `deriveTitle`                 | The conversation's title, sync or model-written                                                                                                                                                                                     |
 | `persist`                     | Where the turn's messages go                                                                                                                                                                                                        |
-| `onTurn`                      | Telemetry: start, complete, fail, refuse, approval, feedback                                                                                                                                                                        |
+| `onTurn`                      | Telemetry: start, step, complete, fail, refuse, approval, feedback                                                                                                                                                                  |
 | `messages(request)`           | Refusal copy in the caller's locale                                                                                                                                                                                                 |
 | `authenticate`, `rateLimit`   | The defaults are the framework's; a worker or a test can replace them                                                                                                                                                               |
 
@@ -121,6 +121,39 @@ already spent, so a refused turn still pays for its summary. An
 unregistered `model` throws `UnknownModelError` at the call rather than
 bill at another model's price.
 
+A turn the product itself will not run is refused by throwing
+`ChatTurnRefusal` from `resolveAgent` or `prepareMessages`:
+
+```ts
+import { ChatTurnRefusal } from "@intelligo-dev/chat";
+
+prepareMessages: async (turn, messages) => {
+  if (!(await profileComplete(turn.actor))) {
+    throw new ChatTurnRefusal({
+      reasonCode: "profile_incomplete",
+      message: t("chat.completeProfileFirst"),
+    });
+  }
+  return { messages };
+},
+```
+
+The transport answers 422 `REFUSED` (or the 400 or 403 the refusal names)
+with that message and `reasonCode`, fires `onTurn.refuse` and not
+`onTurn.fail`, and starts no run; tokens already reported with
+`turn.addUsage` are still charged. The message is shown as it is, so it is
+written in the reader's language. Any other throw is still a 500.
+
+Once a turn is admitted, `turn.executionId` and `turn.requestId` name the
+execution it is billed as: what a trace span or a product's own record
+carries to be joined to the charge. Both are undefined in `resolveAgent` and
+`prepareMessages`, which run before admission.
+
+When the default window leaves earlier messages out of what the model is
+shown, the stream carries a transient `data-chat-compaction` part; the
+registry's chat page tells the reader. A product that windows for itself
+(`prepareMessages`, `windowing: false`) writes its own with `turn.write`.
+
 `turn.state` is a `Map` that lives for one request and is shared by every
 seam that receives the turn — `resolveAgent`, `prepareMessages`, tools,
 `streamTurn`, `persist`, the `onTurn` events — so what one of them reads
@@ -167,7 +200,17 @@ for a public page; who a share link opens for is
 the composition root: `"public"` (anyone with the link, the default),
 `"workspace"` (signed-in members of the conversation's workspace) or `"off"`
 (no link opens, publishing is refused and the share button is not shown).
-`recordChatFeedback` records a vote and tells the hook.
+A product whose customers decide this for themselves binds
+`setConversationSharingResolver((workspaceId) => mode)` beside it, and each
+workspace then follows its own answer; a resolver that throws is read as
+`"off"`. A workspace's owner sees what it has shared, and takes a link back,
+on the workspace settings page (`listSharedConversations` and
+`unshareConversation`, which the caller authorizes).
+`recordChatFeedback` records a vote and tells `onTurn.feedback`, with what
+produced the reply read from the stored message: the conversation's
+`agentId`, the `modelId` the reply ran on and its `executionId`, so a
+thumbs-down can be counted per model and traced to its run. A `reason` the
+page collected is kept with the vote and passed on.
 Stored attachments mount two more handlers, `createChatUploadHandler` and
 `createChatAttachmentHandler`.
 
@@ -200,6 +243,30 @@ reply's metadata carries `stopReason: "hold_refused"` and the port's code
 as `stopCode`, which the `chat` item reads to say whose limit ended the
 reply, and `onTurn.complete` gets `stopReason` and `holdRefusal` with
 that code. A `streamTurn` runtime runs its own loop and is held whole.
+
+A runtime that switches to another model when the first fails declares the
+models it may answer with as the agent's `fallbackModelIds`. Admission then
+holds for the dearest of those and the turn's own model, so the hold covers
+whichever answers, and the runtime names the one that did by setting
+`turn.answeredBy`: the turn is settled at that model's price, and stored and
+reported under it. A model the agent did not declare is ignored with a
+warning, and the turn settles as the model it began on. The transport itself
+retries nothing.
+
+```ts
+resolveAgent: async () => ({
+  id: "support",
+  systemPrompt,
+  modelId: "anthropic/claude-sonnet-4-6",
+  fallbackModelIds: ["openai/gpt-5.4-mini"],
+}),
+streamTurn: (turn, prepared) =>
+  runWithFallback(prepared, {
+    onFallback: (modelId) => {
+      turn.answeredBy = modelId;
+    },
+  }),
+```
 
 `getChatQuotaState({ modelId })` is the same decision as a read, for a
 page that wants to say so before a turn is spent; `getChatQuotaStates({

@@ -34,19 +34,35 @@ import {
 } from "@intelligo-dev/core/money";
 import {
   PROVIDER_CURRENCY,
-  applyRate,
   type BillingRate,
 } from "@intelligo-dev/executions/pricing";
-import { and, count, desc, eq, isNotNull, ne, sql } from "drizzle-orm";
+
+import { expectedChargeFor } from "./usage-audit";
+import { and, count, desc, eq, gte, isNotNull, ne, sql } from "drizzle-orm";
 
 const costSum = sql<string>`coalesce(sum(${usageRecords.providerCostMicros}), 0)`;
 const usd = (micros: unknown): Money =>
   money(Number(micros ?? 0), PROVIDER_CURRENCY);
 
-/** Provider cost across every recorded request. */
-export async function getProviderCostTotal(): Promise<Money> {
+/**
+ * The period a usage read covers. Without `since` it covers every
+ * record there has ever been, which is a scan of the whole table: a
+ * page that loads on every visit should name one.
+ */
+export type UsagePeriod = { since?: Date };
+
+const within = (period: UsagePeriod | undefined) =>
+  period?.since ? gte(usageRecords.recordedAt, period.since) : undefined;
+
+/** Provider cost across every recorded request, or those of a period. */
+export async function getProviderCostTotal(
+  period?: UsagePeriod
+): Promise<Money> {
   await assertPlatformAdmin();
-  const [row] = await db.select({ micros: costSum }).from(usageRecords);
+  const [row] = await db
+    .select({ micros: costSum })
+    .from(usageRecords)
+    .where(within(period));
   return usd(row?.micros);
 }
 
@@ -55,11 +71,20 @@ export type UsageByModelRow = {
   requests: number;
   inputTokens: number;
   outputTokens: number;
+  /**
+   * Of `inputTokens`, those read from the provider's prompt cache: how
+   * well caching works for the model. Rows from before the count was
+   * kept add nothing to it.
+   */
+  cacheReadTokens: number;
   providerCost: Money;
 };
 
 /** The models that cost the most, with their token totals. */
-export async function getUsageByModel(limit = 20): Promise<UsageByModelRow[]> {
+export async function getUsageByModel(
+  limit = 20,
+  period?: UsagePeriod
+): Promise<UsageByModelRow[]> {
   await assertPlatformAdmin();
   const rows = await db
     .select({
@@ -67,11 +92,18 @@ export async function getUsageByModel(limit = 20): Promise<UsageByModelRow[]> {
       requests: count(),
       inputTokens: sql<string>`coalesce(sum(${usageRecords.inputTokens}), 0)`,
       outputTokens: sql<string>`coalesce(sum(${usageRecords.outputTokens}), 0)`,
+      cacheReadTokens: sql<string>`coalesce(sum(${usageRecords.cacheReadTokens}), 0)`,
       micros: costSum,
     })
     .from(usageRecords)
     // Work that ran on a model, fixed-price work included; not credits.
-    .where(and(ne(usageRecords.type, "credit"), isNotNull(usageRecords.model)))
+    .where(
+      and(
+        ne(usageRecords.type, "credit"),
+        isNotNull(usageRecords.model),
+        within(period)
+      )
+    )
     .groupBy(usageRecords.model)
     .orderBy(desc(costSum))
     .limit(limit);
@@ -80,6 +112,7 @@ export async function getUsageByModel(limit = 20): Promise<UsageByModelRow[]> {
     requests: Number(r.requests),
     inputTokens: Number(r.inputTokens),
     outputTokens: Number(r.outputTokens),
+    cacheReadTokens: Number(r.cacheReadTokens),
     providerCost: usd(r.micros),
   }));
 }
@@ -95,7 +128,10 @@ export type UsageByUserRow = {
 };
 
 /** The users who cost the most, across every workspace. */
-export async function getUsageByUser(limit = 20): Promise<UsageByUserRow[]> {
+export async function getUsageByUser(
+  limit = 20,
+  period?: UsagePeriod
+): Promise<UsageByUserRow[]> {
   await assertPlatformAdmin();
   const rows = await db
     .select({
@@ -109,7 +145,7 @@ export async function getUsageByUser(limit = 20): Promise<UsageByUserRow[]> {
     .from(usageRecords)
     .leftJoin(users, eq(users.id, usageRecords.userId))
     // A credit is money given back, not a request anyone made.
-    .where(ne(usageRecords.type, "credit"))
+    .where(and(ne(usageRecords.type, "credit"), within(period)))
     .groupBy(usageRecords.userId, users.name, users.email)
     .orderBy(desc(costSum))
     .limit(limit);
@@ -217,19 +253,25 @@ export type UsageRecordRow = {
   charged: Money;
   /**
    * What the recorded rate applied to the recorded cost gives. A charge
-   * that differs means the pricing pipeline is broken somewhere. Null
-   * for a record not priced from a provider's cost: a fixed charge
-   * (`type` `fixed_charge`) or a credit (`credit`, negative).
+   * that differs means the pricing pipeline is broken somewhere. Zero
+   * for work the platform paid for. Null for a record not priced from a
+   * provider's cost: a fixed charge (`type` `fixed_charge`) or a credit
+   * (`credit`, negative).
    */
   expectedCharge: Money | null;
   /** `ai_tokens`, `fixed_charge` or `credit`. */
   type: string;
+  /** `platform` when the deployment paid for the work; null when the workspace did. */
+  billTo: "platform" | null;
 };
 
 /** How many usage records there are, for paging `listUsageRecords`. */
-export async function countUsageRecords(): Promise<number> {
+export async function countUsageRecords(period?: UsagePeriod): Promise<number> {
   await assertPlatformAdmin();
-  const [row] = await db.select({ n: count() }).from(usageRecords);
+  const [row] = await db
+    .select({ n: count() })
+    .from(usageRecords)
+    .where(within(period));
   return Number(row?.n ?? 0);
 }
 
@@ -258,6 +300,7 @@ export async function listUsageRecords(
       chargedMicros: usageRecords.chargedMicros,
       currency: usageRecords.currency,
       type: usageRecords.type,
+      billTo: usageRecords.billTo,
     })
     .from(usageRecords)
     .leftJoin(organization, eq(organization.id, usageRecords.workspaceId))
@@ -276,17 +319,13 @@ export async function listUsageRecords(
             marginBp: r.marginBp,
           }
         : null;
-    let expectedCharge: Money | null = null;
-    if (rate && r.type === "ai_tokens") {
-      try {
-        expectedCharge = applyRate(providerCost, rate);
-      } catch {
-        // A record whose own snapshot is not a valid rate (a USD row
-        // with a conversion) is itself the finding; it has no expected
-        // charge to compare against.
-        expectedCharge = null;
-      }
-    }
+    const billTo = r.billTo === "platform" ? ("platform" as const) : null;
+    const expectedCharge = expectedChargeFor({
+      type: r.type,
+      billTo,
+      providerCost,
+      rate,
+    });
     return {
       id: r.id,
       recordedAt: r.recordedAt,
@@ -301,6 +340,7 @@ export async function listUsageRecords(
       charged: money(r.chargedMicros, currency(r.currency)),
       expectedCharge,
       type: r.type,
+      billTo,
     };
   });
 }

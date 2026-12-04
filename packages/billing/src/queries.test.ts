@@ -60,8 +60,12 @@ vi.mock("@intelligo-dev/core/db", () => ({
 }));
 
 import {
+  PlanLimitsError,
   getOrCreateStripeCustomer,
   getWorkspaceBilling,
+  getWorkspacePlanSlug,
+  isPlanLimitsError,
+  parsePlanLimits,
   subscriptionEntitles,
 } from "./queries";
 
@@ -129,6 +133,47 @@ describe("getWorkspaceBilling", () => {
   });
 });
 
+describe("getWorkspacePlanSlug", () => {
+  it.each([
+    ["an entitling subscription", () => subscribed("trialing")],
+    ["one that no longer entitles", () => subscribed("canceled")],
+    ["no subscription row", () => []],
+    [
+      "a subscription whose plan row is gone",
+      () => [{ ...subscribed("active")[0]!, plans: null }],
+    ],
+  ])(
+    "names the plan getWorkspaceBilling has in force, for %s",
+    async (_case, rows) => {
+      mocks.rows.subscriptions = rows();
+
+      const slug = await getWorkspacePlanSlug("ws-1");
+
+      const billing = await getWorkspaceBilling("ws-1");
+      expect(slug).toBe(billing.plan?.slug ?? "free");
+    }
+  );
+
+  it("is one read: neither the balance nor the free plan's row", async () => {
+    const read: string[] = [];
+    const tables = mocks.rows;
+    mocks.rows = new Proxy(tables, {
+      get(target, table: string) {
+        read.push(table);
+        return target[table as keyof typeof tables];
+      },
+    });
+    try {
+      mocks.rows.subscriptions = subscribed("canceled");
+      read.length = 0;
+      await getWorkspacePlanSlug("ws-1");
+      expect(read).toEqual(["subscriptions"]);
+    } finally {
+      mocks.rows = tables;
+    }
+  });
+});
+
 describe("getOrCreateStripeCustomer", () => {
   beforeEach(() => {
     mocks.rows.subscriptions = subscribed("active");
@@ -178,5 +223,42 @@ describe("getOrCreateStripeCustomer", () => {
       "cus_first"
     );
     expect(mocks.customersDel).toHaveBeenCalledWith("cus_new");
+  });
+});
+
+describe("parsePlanLimits", () => {
+  const plan = (limits: string) => ({ id: "plan_pro", limits });
+
+  it("reads a plan row's limits as numbers", () => {
+    expect(
+      parsePlanLimits(plan('{"tokens":-1,"conversations":50,"teamMembers":5}'))
+    ).toEqual({ tokens: -1, conversations: 50, teamMembers: 5 });
+    expect(parsePlanLimits(plan("{}"))).toEqual({});
+  });
+
+  it.each([
+    ["text that is not JSON", "tokens: 5"],
+    ["an empty column", ""],
+    ["a list", "[5, 10]"],
+    ["null", "null"],
+    ["a bare number", "5"],
+    ["a number written as text", '{"teamMembers":"5"}'],
+    ["a missing number", '{"teamMembers":null}'],
+    ["a nested object", '{"teamMembers":{"max":5}}'],
+  ])("refuses %s, naming the plan to fix", (_what, limits) => {
+    let thrown: unknown;
+    try {
+      parsePlanLimits(plan(limits));
+    } catch (error) {
+      thrown = error;
+    }
+    expect(isPlanLimitsError(thrown)).toBe(true);
+    expect((thrown as PlanLimitsError).planId).toBe("plan_pro");
+    expect((thrown as Error).message).toContain("plan_pro");
+  });
+
+  it("is told apart from any other error", () => {
+    expect(isPlanLimitsError(new SyntaxError("Unexpected token"))).toBe(false);
+    expect(isPlanLimitsError(null)).toBe(false);
   });
 });

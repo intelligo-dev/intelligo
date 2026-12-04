@@ -141,7 +141,11 @@ d("notifications of a deleted workspace", () => {
               ($4, $1, 'test', 'T', 'M', true, now())`,
       [userId, `${suffix}-old-read`, `${suffix}-old-unread`, `${suffix}-new`]
     );
-    await pruneNotifications(new Date(Date.now() - 90 * 24 * 60 * 60_000));
+    const pruned = await pruneNotifications(
+      new Date(Date.now() - 90 * 24 * 60 * 60_000)
+    );
+    // Other suites' rows may be old enough too; this one's is among them.
+    expect(pruned).toBeGreaterThanOrEqual(1);
     const { rows } = await client.query<{ id: string }>(
       `SELECT id FROM notifications WHERE id LIKE $1 ORDER BY id`,
       [`${suffix}-%`]

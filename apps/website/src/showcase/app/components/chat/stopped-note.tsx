@@ -7,6 +7,10 @@
  * it reads as finished, or broken. It says whose limit was met: the
  * workspace's balance, which the reader can top up, or the deployment's
  * spend cap, which they cannot.
+ *
+ * A reply the reader stopped, or left before it ended, says so too when
+ * the conversation is opened again: what was written of it is kept, and
+ * without the line it reads as the whole answer.
  */
 
 import { useTranslations } from "use-intl";
@@ -24,14 +28,17 @@ const BALANCE = new Set([
 export function StoppedNote({ metadata }: { metadata: unknown }) {
   const t = useTranslations("chat");
   const finished = metadata as ChatMessageMetadata | undefined;
-  if (finished?.stopReason !== "hold_refused") return null;
-  const code = finished.stopCode;
+  const reason = finished?.stopReason;
+  if (reason !== "hold_refused" && reason !== "aborted") return null;
+  const code = finished?.stopCode;
   const key =
-    code === "spend_cap_reached"
-      ? "message.stopped.spendCap"
-      : code !== undefined && BALANCE.has(code)
-        ? "message.stopped.balance"
-        : "message.stopped.other";
+    reason === "aborted"
+      ? "message.stopped.interrupted"
+      : code === "spend_cap_reached"
+        ? "message.stopped.spendCap"
+        : code !== undefined && BALANCE.has(code)
+          ? "message.stopped.balance"
+          : "message.stopped.other";
   return (
     <p data-slot="message-stopped" className="text-xs text-muted-foreground">
       {t(key)}

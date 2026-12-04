@@ -26,6 +26,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./auth": "./src/auth.ts",
+    "./csp": "./src/csp.ts",
     "./route": "./src/route.ts"
   },
   "scripts": {
@@ -70,6 +71,10 @@
       "./auth": {
         "types": "./dist/auth.d.ts",
         "default": "./dist/auth.js"
+      },
+      "./csp": {
+        "types": "./dist/csp.d.ts",
+        "default": "./dist/csp.js"
       },
       "./route": {
         "types": "./dist/route.d.ts",

@@ -9,9 +9,19 @@
  */
 
 import { revalidatePath } from "next/cache";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 
-import { requireAuth } from "@intelligo-dev/auth";
+import { createLogger } from "@intelligo-dev/core/logger";
+import { formatMoney, money } from "@intelligo-dev/core/money";
+
+import {
+  notificationText,
+  type NotificationTranslator,
+} from "@/lib/notification-text";
+
+const log = createLogger("notifications");
+
+import { isAuthGuardError, requireAuth } from "@intelligo-dev/auth";
 import {
   getNotifications as coreGetNotifications,
   getUnreadNotifications as coreGetUnreadNotifications,
@@ -55,19 +65,39 @@ function clampLimit(limit: number): number {
   return Math.min(Math.max(Math.trunc(limit) || DEFAULT_LIMIT, 1), MAX_LIMIT);
 }
 
-function toNotificationData(row: CoreNotification): NotificationData {
-  const href =
-    typeof row.metadata?.href === "string" ? row.metadata.href : null;
+/**
+ * Maps rows to what the list shows, each written in the reader's
+ * language from the messages (`lib/notification-text.ts`), with the
+ * text stored on the row as the fallback.
+ */
+async function toNotificationData(
+  rows: CoreNotification[]
+): Promise<NotificationData[]> {
+  const [t, locale] = await Promise.all([
+    getTranslations("notifications"),
+    getLocale(),
+  ]);
+  const amount = (micros: number, currency: string) =>
+    formatMoney(money(micros, currency), locale);
 
-  return {
-    id: row.id,
-    type: row.type,
-    title: row.title,
-    message: row.message,
-    isRead: row.isRead,
-    createdAt: row.createdAt.toISOString(),
-    href,
-  };
+  return rows.map((row) => {
+    const href =
+      typeof row.metadata?.href === "string" ? row.metadata.href : null;
+    const { title, message } = notificationText(
+      row,
+      t as unknown as NotificationTranslator,
+      amount
+    );
+    return {
+      id: row.id,
+      type: row.type,
+      title,
+      message,
+      isRead: row.isRead,
+      createdAt: row.createdAt.toISOString(),
+      href,
+    };
+  });
 }
 
 /**
@@ -75,7 +105,10 @@ function toNotificationData(row: CoreNotification): NotificationData {
  * server log. `Error#message` can carry internals (SQL, hostnames).
  */
 function errorMessage(error: unknown, fallback: string): string {
-  console.error("[notifications]", error);
+  // A caller the guard refused is not a fault.
+  if (!isAuthGuardError(error)) {
+    log.error("A notifications action failed", { error });
+  }
   return fallback;
 }
 
@@ -89,7 +122,7 @@ export async function getNotifications(
   try {
     const { user } = await requireAuth();
     const rows = await coreGetNotifications(user.id, clampLimit(limit));
-    return { success: true, data: rows.map(toNotificationData) };
+    return { success: true, data: await toNotificationData(rows) };
   } catch (error) {
     const t = await getTranslations("notifications");
     return {
@@ -109,7 +142,7 @@ export async function getUnreadNotifications(
   try {
     const { user } = await requireAuth();
     const rows = await coreGetUnreadNotifications(user.id, clampLimit(limit));
-    return { success: true, data: rows.map(toNotificationData) };
+    return { success: true, data: await toNotificationData(rows) };
   } catch (error) {
     const t = await getTranslations("notifications");
     return {

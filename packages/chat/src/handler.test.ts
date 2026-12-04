@@ -9,6 +9,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UIMessage } from "ai";
 
+import { currentLogContext } from "@intelligo-dev/core/logger";
+import {
+  clearBackgroundTaskRunner,
+  setBackgroundTaskRunner,
+} from "@intelligo-dev/core/request-context";
 import type { Executions } from "@intelligo-dev/executions";
 import {
   DEFAULT_MODELS,
@@ -21,6 +26,7 @@ import {
 import { MockLanguageModelV3, simulateReadableStream } from "ai/test";
 
 import { ELIDED_FILE_URL } from "./elide";
+import { ChatTurnRefusal } from "./errors";
 import { createChatHandler } from "./handler";
 import type { ChatServerConfig } from "./config";
 import { createStubLanguageModel } from "./testing";
@@ -40,11 +46,15 @@ vi.mock("@intelligo-dev/auth", () => ({
 }));
 vi.mock("@intelligo-dev/billing", () => ({
   getWorkspaceBilling: mocks.getWorkspaceBilling,
+  // The plan's name, from the same fake a test steers the plan with.
+  getWorkspacePlanSlug: async (...args: unknown[]) =>
+    (await mocks.getWorkspaceBilling(...args))?.plan?.slug ?? "free",
   checkRateLimit: mocks.checkRateLimit,
   hasFeature: mocks.hasFeature,
   estimateQuota: mocks.estimateQuota,
 }));
-vi.mock("@intelligo-dev/core/logger", () => ({
+vi.mock("@intelligo-dev/core/logger", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@intelligo-dev/core/logger")>()),
   createLogger: () => ({
     debug: vi.fn(),
     info: vi.fn(),
@@ -66,12 +76,19 @@ type MessageRow = {
   conversationId: string;
   role: string;
   parts: string;
+  executionId?: string;
+  modelId?: string;
+  stopReason?: string;
+  stopCode?: string;
   createdAt: Date;
 };
 
 const store = vi.hoisted(() => ({
   rows: new Map<string, Row>(),
   messages: [] as MessageRow[],
+  /** How many of the next `upsertMessages` calls reject. */
+  failUpserts: 0,
+  upserts: 0,
 }));
 
 class FakeConversationServiceError extends Error {
@@ -114,8 +131,21 @@ vi.mock("@intelligo-dev/core/conversations", () => ({
     store.messages.filter((m) => m.conversationId === id && ids.includes(m.id)),
   upsertMessages: async (
     id: string,
-    finished: Array<{ id: string; role: string; parts: unknown[] }>
+    finished: Array<{
+      id: string;
+      role: string;
+      parts: unknown[];
+      executionId?: string;
+      modelId?: string;
+      stopReason?: string;
+      stopCode?: string;
+    }>
   ) => {
+    store.upserts += 1;
+    if (store.failUpserts > 0) {
+      store.failUpserts -= 1;
+      throw new Error("the database is away");
+    }
     for (const m of finished) {
       store.messages = store.messages.filter((row) => row.id !== m.id);
       store.messages.push({
@@ -123,6 +153,10 @@ vi.mock("@intelligo-dev/core/conversations", () => ({
         conversationId: id,
         role: m.role,
         parts: JSON.stringify(m.parts),
+        ...(m.executionId ? { executionId: m.executionId } : {}),
+        ...(m.modelId ? { modelId: m.modelId } : {}),
+        ...(m.stopReason ? { stopReason: m.stopReason } : {}),
+        ...(m.stopCode ? { stopCode: m.stopCode } : {}),
         createdAt: new Date(),
       });
     }
@@ -281,6 +315,8 @@ function turn(text = "hi", extra: Record<string, unknown> = {}) {
 beforeEach(() => {
   store.rows.clear();
   store.messages = [];
+  store.failUpserts = 0;
+  store.upserts = 0;
   attachmentRows.rows = [];
   mocks.requireWorkspace.mockResolvedValue({
     workspace: { id: "ws-1" },
@@ -309,7 +345,38 @@ describe("POST refusals", () => {
     expect(await response.json()).toEqual({
       error: "Invalid request body.",
       code: "BAD_REQUEST",
+      requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
     });
+  });
+
+  it("names the request in a refusal, as the log context of its work does", async () => {
+    mocks.requireWorkspace.mockRejectedValue(new Error("No active workspace"));
+    const refused: unknown[] = [];
+    const { POST } = createChatHandler(
+      baseConfig(fakeExecutions().executions, {
+        onTurn: {
+          refuse: () => {
+            refused.push(currentLogContext()?.requestId);
+          },
+        },
+      })
+    );
+
+    const response = await POST(
+      post(
+        { id: CONVERSATION_ID, messages: [userMessage("hi")] },
+        {
+          headers: {
+            "content-type": "application/json",
+            "x-request-id": "edge-7",
+          },
+        }
+      )
+    );
+
+    expect((await response.json()).requestId).toBe("edge-7");
+    expect(refused).toEqual(["edge-7"]);
+    expect(currentLogContext()).toBeUndefined();
   });
 
   it("answers 400 with the limit when the message is too long", async () => {
@@ -449,6 +516,7 @@ describe("POST refusals", () => {
       error: "Usage quota exceeded. Upgrade your plan or purchase credits.",
       code: "QUOTA_EXCEEDED",
       reasonCode: "insufficient_credits",
+      requestId: expect.any(String),
     });
     await vi.waitFor(() =>
       expect(refuse).toHaveBeenCalledWith(
@@ -535,6 +603,7 @@ describe("POST refusals", () => {
       error: "Chat is temporarily unavailable. Please try again later.",
       code: "MODEL_UNAVAILABLE",
       reasonCode: "unknown_model",
+      requestId: expect.any(String),
     });
     expect(mocks.logError).toHaveBeenCalledWith(
       "Model has no registered price",
@@ -572,6 +641,148 @@ describe("POST refusals", () => {
       code: "SPEND_CAP_REACHED",
       reasonCode: "spend_cap_reached",
       retryAfterSeconds: seconds,
+      requestId: expect.any(String),
+    });
+  });
+
+  it("names the billed execution on the turn once it is admitted, and not before", async () => {
+    const fake = fakeExecutions();
+    const seen: Record<string, unknown> = {};
+    let early: { executionId?: string; requestId?: string } | undefined;
+    const { POST } = createChatHandler({
+      executions: fake.executions,
+      model: { defaultId: MODEL_ID },
+      resolveAgent: async (context) => {
+        // The object a tool's closure holds.
+        early = context;
+        seen.atResolve = context.executionId;
+        return { id: "a", systemPrompt: "" };
+      },
+      prepareMessages: async (t, messages) => {
+        seen.atPrepare = t.executionId;
+        return { messages };
+      },
+      streamTurn: (t) => {
+        seen.inStream = [t.executionId, t.requestId];
+        return {
+          stream: uiChunks([{ type: "finish" }]),
+          usage: Promise.resolve({ inputTokens: 1, outputTokens: 1 }),
+        };
+      },
+    });
+
+    await (await POST(turn())).text();
+
+    expect(seen).toEqual({
+      atResolve: undefined,
+      atPrepare: undefined,
+      inStream: ["e-1", "req-1"],
+    });
+    expect([early?.executionId, early?.requestId]).toEqual(["e-1", "req-1"]);
+  });
+
+  it("answers a product's own refusal from prepareMessages with its words and code, not a 500", async () => {
+    const fake = fakeExecutions();
+    const refused = vi.fn();
+    const failed = vi.fn();
+    const { POST } = createChatHandler({
+      ...baseConfig(fake.executions),
+      prepareMessages: async () => {
+        throw new ChatTurnRefusal({
+          reasonCode: "profile_incomplete",
+          message: "Эхлээд профайлаа бөглөнө үү.",
+        });
+      },
+      onTurn: { refuse: refused, fail: failed },
+    });
+
+    const response = await POST(turn());
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({
+      error: "Эхлээд профайлаа бөглөнө үү.",
+      code: "REFUSED",
+      reasonCode: "profile_incomplete",
+      requestId: expect.any(String),
+    });
+    // A refusal the product chose is not a failure, and starts no run.
+    expect(refused).toHaveBeenCalledWith(
+      expect.objectContaining({
+        code: "REFUSED",
+        status: 422,
+        reasonCode: "profile_incomplete",
+      })
+    );
+    expect(failed).not.toHaveBeenCalled();
+    expect(fake.begin).not.toHaveBeenCalled();
+  });
+
+  it("answers one thrown from resolveAgent the same way, with the status it names", async () => {
+    const fake = fakeExecutions();
+    const { POST } = createChatHandler({
+      ...baseConfig(fake.executions),
+      resolveAgent: async () => {
+        throw new ChatTurnRefusal({
+          reasonCode: "agent_not_yours",
+          message: "That assistant is not available to you.",
+          status: 403,
+        });
+      },
+    });
+
+    const response = await POST(turn());
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      code: "REFUSED",
+      reasonCode: "agent_not_yours",
+    });
+  });
+
+  it("charges what prepareMessages spent before it refused", async () => {
+    const fake = fakeExecutions();
+    const { POST } = createChatHandler({
+      ...baseConfig(fake.executions),
+      prepareMessages: async (t) => {
+        t.addUsage({ inputTokens: 40, outputTokens: 8 });
+        throw new ChatTurnRefusal({
+          reasonCode: "off_topic",
+          message: "This assistant only answers questions about the course.",
+        });
+      },
+    });
+
+    const response = await POST(turn());
+
+    expect(response.status).toBe(422);
+    expect(fake.begin).toHaveBeenCalledWith(
+      expect.objectContaining({ alreadySpent: true })
+    );
+    expect(fake.complete).toHaveBeenCalledWith(
+      expect.objectContaining({
+        usage: expect.objectContaining({ inputTokens: 40, outputTokens: 8 }),
+      })
+    );
+  });
+
+  it("asks a turn that found its workspace busy to come back in a moment, not to pay", async () => {
+    const refused = fakeExecutions({
+      allowed: false,
+      code: "workspace_busy",
+      reason: "Another request for this workspace is being settled.",
+      retryAt: new Date(Date.now() + 1_000),
+    });
+    const { POST } = createChatHandler(baseConfig(refused.executions));
+    const response = await POST(turn());
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("1");
+    expect(await response.json()).toEqual({
+      error: "The workspace is busy. Try again in a moment.",
+      code: "RATE_LIMITED",
+      reasonCode: "workspace_busy",
+      retryAfterSeconds: 1,
+      requestId: expect.any(String),
     });
   });
 
@@ -697,6 +908,16 @@ describe("POST streaming", () => {
     expect(JSON.parse(store.messages[1]!.parts)).toEqual(
       expect.arrayContaining([expect.objectContaining({ type: "text" })])
     );
+    // A reply that finished is not marked as cut short.
+    expect(store.messages[1]!.stopReason).toBeUndefined();
+    // The reply keeps the run that wrote it and the model it ran on;
+    // the reader's own message has neither.
+    expect(store.messages[1]).toMatchObject({
+      executionId: "e-1",
+      modelId: MODEL_ID,
+    });
+    expect(store.messages[0]).not.toHaveProperty("executionId");
+    expect(store.messages[0]).not.toHaveProperty("modelId");
 
     expect(start).toHaveBeenCalledWith(
       expect.objectContaining({ executionId: "e-1", modelId: MODEL_ID })
@@ -826,6 +1047,67 @@ describe("POST streaming", () => {
     expect(seen[0]).not.toContain("u0");
   });
 
+  describe("a conversation longer than the model is shown", () => {
+    /** A stored conversation of three exchanges, and the client's copy of it. */
+    function longConversation(): UIMessage[] {
+      store.rows.set(CONVERSATION_ID, {
+        id: CONVERSATION_ID,
+        workspaceId: "ws-1",
+        userId: "u-1",
+        agentId: "assistant",
+        modelId: null,
+        title: null,
+      });
+      const messages: UIMessage[] = [];
+      for (let i = 0; i < 6; i++) {
+        const role = i % 2 === 0 ? "user" : "assistant";
+        const parts = [{ type: "text" as const, text: `${role} ${i}` }];
+        messages.push({ id: `m-${i}`, role, parts });
+        store.messages.push({
+          id: `m-${i}`,
+          conversationId: CONVERSATION_ID,
+          role,
+          parts: JSON.stringify(parts),
+          createdAt: new Date(i),
+        });
+      }
+      return [...messages, userMessage("last", "m-last")];
+    }
+    const send = async (extra: Partial<ChatServerConfig>) => {
+      const { POST } = createChatHandler(
+        baseConfig(fakeExecutions().executions, extra)
+      );
+      const messages = longConversation();
+      return (await POST(post({ id: CONVERSATION_ID, messages }))).text();
+    };
+    const NOTICE = '"type":"data-chat-compaction"';
+
+    it("says so in the stream when the default window left earlier messages out", async () => {
+      const text = await send({ windowing: { maxMessages: 2 } });
+
+      expect(text).toContain(NOTICE);
+      expect(text).toContain('"status":"completed"');
+    });
+
+    it("says nothing when the whole conversation fits", async () => {
+      expect(await send({ windowing: { maxMessages: 40 } })).not.toContain(
+        NOTICE
+      );
+    });
+
+    it("says nothing when the product decides what the model is shown", async () => {
+      expect(await send({ windowing: false })).not.toContain(NOTICE);
+      expect(
+        await send({
+          windowing: { maxMessages: 2 },
+          prepareMessages: async (_turn, messages) => ({
+            messages: messages.slice(-1),
+          }),
+        })
+      ).not.toContain(NOTICE);
+    });
+  });
+
   it("charges what a disconnected client consumed, and never fails the run", async () => {
     const fake = fakeExecutions();
     const model = createStubLanguageModel({
@@ -870,6 +1152,13 @@ describe("POST streaming", () => {
     expect(usage.inputTokens).toBeGreaterThan(0);
     expect(usage.outputTokens).toBeGreaterThan(0);
     expect(fake.fail).not.toHaveBeenCalled();
+    // What was written of the reply is kept, marked as cut short, so it
+    // does not read as a finished answer when the conversation reopens.
+    await vi.waitFor(() =>
+      expect(
+        store.messages.find((m) => m.role === "assistant")?.stopReason
+      ).toBe("aborted")
+    );
   });
 
   it("keeps the reply being regenerated when admission refuses the turn", async () => {
@@ -1356,6 +1645,86 @@ describe("POST streaming", () => {
     );
   });
 
+  describe("a runtime that may answer with another model", () => {
+    const PRO = "google/gemini-2.5-pro";
+    const run = async (options: {
+      fallbackModelIds?: string[];
+      answeredBy?: string;
+    }) => {
+      registerModels(DEFAULT_MODELS);
+      const fake = fakeExecutions();
+      const complete = vi.fn();
+      const { POST } = createChatHandler({
+        executions: fake.executions,
+        model: { defaultId: MODEL_ID },
+        resolveAgent: async () => ({
+          id: "a",
+          systemPrompt: "",
+          ...(options.fallbackModelIds
+            ? { fallbackModelIds: options.fallbackModelIds }
+            : {}),
+        }),
+        onTurn: { complete },
+        streamTurn: (t) => {
+          if (options.answeredBy) t.answeredBy = options.answeredBy;
+          return {
+            stream: uiChunks([{ type: "finish" }]),
+            usage: Promise.resolve({ inputTokens: 10, outputTokens: 4 }),
+          };
+        },
+      });
+      await (await POST(turn("hello"))).text();
+      await vi.waitFor(() => expect(fake.complete).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() => expect(complete).toHaveBeenCalledTimes(1));
+      return { fake, complete };
+    };
+
+    it("holds for the dearest model the agent named, and settles as the one that answered", async () => {
+      const { fake, complete } = await run({
+        fallbackModelIds: [PRO],
+        answeredBy: PRO,
+      });
+
+      expect(fake.begin).toHaveBeenCalledWith(
+        expect.objectContaining({ model: PRO })
+      );
+      expect(fake.complete).toHaveBeenCalledWith(
+        expect.objectContaining({ model: PRO })
+      );
+      expect(complete).toHaveBeenCalledWith(
+        expect.objectContaining({ modelId: PRO })
+      );
+    });
+
+    it("settles as the turn's own model when the runtime names none", async () => {
+      const { fake, complete } = await run({ fallbackModelIds: [PRO] });
+
+      expect(fake.begin).toHaveBeenCalledWith(
+        expect.objectContaining({ model: PRO })
+      );
+      expect(fake.complete).toHaveBeenCalledWith(
+        expect.objectContaining({ model: MODEL_ID })
+      );
+      expect(complete).toHaveBeenCalledWith(
+        expect.objectContaining({ modelId: MODEL_ID })
+      );
+    });
+
+    it("does not settle as a model the agent never named: nothing was held for it", async () => {
+      const { fake, complete } = await run({ answeredBy: PRO });
+
+      expect(fake.begin).toHaveBeenCalledWith(
+        expect.objectContaining({ model: MODEL_ID })
+      );
+      expect(fake.complete).toHaveBeenCalledWith(
+        expect.objectContaining({ model: MODEL_ID })
+      );
+      expect(complete).toHaveBeenCalledWith(
+        expect.objectContaining({ modelId: MODEL_ID })
+      );
+    });
+  });
+
   it("settles usage on another model as that model's own execution", async () => {
     registerModels(DEFAULT_MODELS);
     const fake = fakeExecutions();
@@ -1711,6 +2080,68 @@ describe("POST streaming", () => {
       });
     }
 
+    it("reports each step as it finishes, and how many the turn took", async () => {
+      const fake = fakeExecutions({
+        extend: vi.fn().mockResolvedValue({ allowed: true }),
+      });
+      const step = vi.fn();
+      const complete = vi.fn();
+      const { POST } = createChatHandler(
+        await loopingConfig(fake, loopingModel(2), {
+          onTurn: { step, complete },
+        })
+      );
+      await (await POST(turn("go"))).text();
+
+      await vi.waitFor(() => expect(complete).toHaveBeenCalledTimes(1));
+      expect(step).toHaveBeenCalledTimes(3);
+      expect(step.mock.calls.map(([event]) => event)).toEqual([
+        expect.objectContaining({
+          executionId: "e-1",
+          index: 0,
+          finishReason: "tool-calls",
+          toolNames: ["ping"],
+          usage: expect.objectContaining({
+            inputTokens: 100,
+            outputTokens: 10,
+          }),
+        }),
+        expect.objectContaining({ index: 1, toolNames: ["ping"] }),
+        expect.objectContaining({
+          index: 2,
+          finishReason: "stop",
+          toolNames: [],
+        }),
+      ]);
+      for (const [event] of step.mock.calls) {
+        expect(event.turn.conversationId).toBe(CONVERSATION_ID);
+        expect(event.durationMs).toBeGreaterThanOrEqual(0);
+      }
+      expect(complete).toHaveBeenCalledWith(
+        expect.objectContaining({ steps: 3 })
+      );
+    });
+
+    it("a step hook that throws does not end the turn", async () => {
+      const fake = fakeExecutions({
+        extend: vi.fn().mockResolvedValue({ allowed: true }),
+      });
+      const { POST } = createChatHandler(
+        await loopingConfig(fake, loopingModel(1), {
+          onTurn: {
+            step: () => {
+              throw new Error("telemetry down");
+            },
+          },
+        })
+      );
+      const text = await (await POST(turn("go"))).text();
+
+      expect(text).not.toContain('"type":"error"');
+      await vi.waitFor(() => expect(fake.complete).toHaveBeenCalledTimes(1));
+      expect(fake.fail).not.toHaveBeenCalled();
+    });
+
     it("stops after the step whose successor is refused, and settles it", async () => {
       const extend = vi.fn().mockResolvedValue({
         allowed: false,
@@ -1760,6 +2191,15 @@ describe("POST streaming", () => {
             holdRefusal: { code: "insufficient_credits", reason: "Not enough" },
           })
         )
+      );
+      // The stored reply says so too, for when the conversation reopens.
+      await vi.waitFor(() =>
+        expect(
+          store.messages.find((m) => m.role === "assistant")
+        ).toMatchObject({
+          stopReason: "hold_refused",
+          stopCode: "insufficient_credits",
+        })
       );
     });
 
@@ -3168,5 +3608,257 @@ describe("numberCheck", () => {
     );
     const text = await (await POST(turn("what is the fee?"))).text();
     expect(text).not.toContain("Unsourced");
+  });
+});
+
+describe("a turn that is charged is a turn that is recorded", () => {
+  /** A model that notes what the store held when it was asked. */
+  function witness(seen: { roles: string[] | null }) {
+    return createStubLanguageModel({
+      modelId: MODEL_ID,
+      reply: () => {
+        seen.roles = store.messages.map((message) => message.role);
+        return "noted";
+      },
+      chunkDelayInMs: 0,
+    });
+  }
+
+  it("stores the reader's message once the turn is admitted, before the model is asked", async () => {
+    const seen = { roles: null as string[] | null };
+    const { POST } = createChatHandler(
+      baseConfig(fakeExecutions().executions, {
+        model: { defaultId: MODEL_ID, resolve: () => witness(seen) },
+      })
+    );
+    await (await POST(turn("is this kept?"))).text();
+
+    expect(seen.roles).toEqual(["user"]);
+    expect(store.messages.map((message) => message.role)).toEqual([
+      "user",
+      "assistant",
+    ]);
+    expect(store.messages.filter((m) => m.id === "m-user-1")).toHaveLength(1);
+  });
+
+  it("stores nothing for a turn admission refuses", async () => {
+    const refused = fakeExecutions({
+      allowed: false,
+      code: "insufficient_credits",
+    });
+    const { POST } = createChatHandler(baseConfig(refused.executions));
+    expect((await POST(turn("not this one"))).status).toBe(402);
+    expect(store.messages).toEqual([]);
+    expect(store.upserts).toBe(0);
+  });
+
+  it("leaves the store alone when the transcript is kept elsewhere", async () => {
+    const seen = { roles: null as string[] | null };
+    const persist = vi.fn(async () => undefined);
+    for (const choice of [false, persist] as const) {
+      store.upserts = 0;
+      const { POST } = createChatHandler(
+        baseConfig(fakeExecutions().executions, {
+          model: { defaultId: MODEL_ID, resolve: () => witness(seen) },
+          persist: choice,
+        })
+      );
+      await (await POST(turn("mine to keep"))).text();
+      expect(seen.roles).toEqual([]);
+      expect(store.upserts).toBe(0);
+    }
+    expect(persist).toHaveBeenCalledTimes(1);
+  });
+
+  it("still answers when the early write fails, and stores both messages at the end", async () => {
+    store.failUpserts = 1;
+    const { POST } = createChatHandler(baseConfig(fakeExecutions().executions));
+    const response = await POST(turn("the database blinked"));
+    expect(response.status).toBe(200);
+    await response.text();
+
+    expect(store.messages.map((message) => message.role)).toEqual([
+      "user",
+      "assistant",
+    ]);
+  });
+
+  it("tries the final write again before it gives the transcript up", async () => {
+    const fail = vi.fn();
+    const { POST } = createChatHandler(
+      baseConfig(fakeExecutions().executions, {
+        model: {
+          defaultId: MODEL_ID,
+          resolve: () =>
+            createStubLanguageModel({
+              modelId: MODEL_ID,
+              reply: () => {
+                // The early write has landed; the next two fail.
+                store.failUpserts = 2;
+                return "kept in the end";
+              },
+              chunkDelayInMs: 0,
+            }),
+        },
+        onTurn: { fail },
+      })
+    );
+    await (await POST(turn("persist me"))).text();
+
+    expect(store.messages.map((message) => message.role)).toEqual([
+      "user",
+      "assistant",
+    ]);
+    expect(fail).not.toHaveBeenCalled();
+  });
+
+  it("reports the transcript lost only after every try has failed", async () => {
+    const fail = vi.fn();
+    const { POST } = createChatHandler(
+      baseConfig(fakeExecutions().executions, {
+        model: {
+          defaultId: MODEL_ID,
+          resolve: () =>
+            createStubLanguageModel({
+              modelId: MODEL_ID,
+              reply: () => {
+                store.failUpserts = 99;
+                return "never stored";
+              },
+              chunkDelayInMs: 0,
+            }),
+        },
+        onTurn: { fail },
+      })
+    );
+    await (await POST(turn("persist me"))).text();
+
+    expect(store.messages.map((message) => message.role)).toEqual(["user"]);
+    expect(fail).toHaveBeenCalledWith(
+      expect.objectContaining({ phase: "persistence" })
+    );
+  });
+});
+
+describe("who a write is taken from", () => {
+  const from = (origin: string, method = "POST") =>
+    new Request(
+      `http://app.test/api/chat${method === "DELETE" ? `?id=${CONVERSATION_ID}` : ""}`,
+      {
+        method,
+        headers: { "content-type": "application/json", origin },
+        ...(method === "POST"
+          ? {
+              body: JSON.stringify({
+                id: CONVERSATION_ID,
+                messages: [userMessage("hi")],
+              }),
+            }
+          : {}),
+      }
+    );
+
+  it("refuses a turn another origin sent with the reader's cookie, before anything runs", async () => {
+    const fake = fakeExecutions();
+    const refuse = vi.fn();
+    const { POST } = createChatHandler(
+      baseConfig(fake.executions, { onTurn: { refuse } })
+    );
+
+    // A sibling origin of the same site: SameSite=Lax lets its cookie through.
+    const response = await POST(from("http://www.app.test"));
+
+    expect(response.status).toBe(401);
+    expect(mocks.requireWorkspace).not.toHaveBeenCalled();
+    expect(fake.begin).not.toHaveBeenCalled();
+    expect(store.messages).toEqual([]);
+    expect(refuse).toHaveBeenCalledWith(
+      expect.objectContaining({ reasonCode: "origin_not_allowed" })
+    );
+  });
+
+  it("takes a turn from the app's own origin and from one the deployment listed", async () => {
+    const { POST } = createChatHandler(
+      baseConfig(fakeExecutions().executions, {
+        cors: { origins: ["https://widget.partner.test"] },
+      })
+    );
+
+    expect((await POST(from("http://app.test"))).status).toBe(200);
+    const widget = await POST(from("https://widget.partner.test"));
+    expect(widget.status).toBe(200);
+    expect(widget.headers.get("Access-Control-Allow-Origin")).toBe(
+      "https://widget.partner.test"
+    );
+  });
+
+  it("keeps a conversation another origin asked to delete", async () => {
+    store.rows.set(CONVERSATION_ID, {
+      id: CONVERSATION_ID,
+      workspaceId: "ws-1",
+      userId: "u-1",
+      agentId: "assistant",
+      modelId: null,
+      title: null,
+    });
+    const { DELETE } = createChatHandler(
+      baseConfig(fakeExecutions().executions)
+    );
+
+    const response = await DELETE(from("https://evil.test", "DELETE"));
+
+    expect(response.status).toBe(401);
+    expect(store.rows.has(CONVERSATION_ID)).toBe(true);
+  });
+});
+
+describe("work that outlives the response", () => {
+  afterEach(() => clearBackgroundTaskRunner());
+
+  it("hands the release of a failed turn's hold to the deployment's background runner", async () => {
+    const kept: Promise<unknown>[] = [];
+    setBackgroundTaskRunner((task) => kept.push(task));
+    const fake = fakeExecutions();
+    const { POST } = createChatHandler(
+      baseConfig(fake.executions, {
+        model: {
+          defaultId: MODEL_ID,
+          resolve: () =>
+            createStubLanguageModel({
+              modelId: MODEL_ID,
+              reply: () => {
+                throw new Error("provider is down");
+              },
+              chunkDelayInMs: 0,
+            }),
+        },
+      })
+    );
+    await (await POST(turn("will fail"))).text();
+
+    expect(fake.fail).toHaveBeenCalled();
+    expect(kept.length).toBeGreaterThan(0);
+    await Promise.all(kept);
+  });
+
+  it("releases the hold the same way where no runner is bound", async () => {
+    const fake = fakeExecutions();
+    const { POST } = createChatHandler(
+      baseConfig(fake.executions, {
+        model: {
+          defaultId: MODEL_ID,
+          resolve: () =>
+            createStubLanguageModel({
+              modelId: MODEL_ID,
+              reply: () => {
+                throw new Error("provider is down");
+              },
+              chunkDelayInMs: 0,
+            }),
+        },
+      })
+    );
+    await (await POST(turn("will fail"))).text();
+    expect(fake.fail).toHaveBeenCalled();
   });
 });

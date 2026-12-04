@@ -112,11 +112,14 @@ export type ChatMessageMetadata = {
   /** ISO-8601. */
   finishedAt?: string;
   /**
-   * Set when the transport ended the tool loop before the model did:
-   * `hold_refused`, the next step's hold was refused or could not be
-   * taken, so the reply ends with the steps it took.
+   * Set when the reply ended before the model finished it.
+   * `hold_refused`: the transport ended the tool loop, because the next
+   * step's hold was refused or could not be taken, so the reply ends
+   * with the steps it took. `aborted`: the reader stopped it or went
+   * away; the stream carries no finish for such a reply, so this is on
+   * the stored message alone, read when the conversation reopens.
    */
-  stopReason?: "hold_refused";
+  stopReason?: "hold_refused" | "aborted";
   /**
    * With `stopReason`, why the hold was refused, as the execution port
    * named it: a workspace's balance (`insufficient_credits`,

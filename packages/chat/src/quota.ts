@@ -5,7 +5,7 @@
  */
 
 import { requireWorkspace } from "@intelligo-dev/auth";
-import { estimateQuota } from "@intelligo-dev/billing";
+import { estimateQuota, estimateQuotaForModels } from "@intelligo-dev/billing";
 import { createLogger } from "@intelligo-dev/core/logger";
 
 import type { ChatQuotaState } from "./client";
@@ -21,7 +21,18 @@ async function readState(
   modelId: string,
   upgradeHref: string
 ): Promise<ChatQuotaState> {
-  const quota = await estimateQuota(workspaceId, { modelId });
+  return stateOf(
+    await estimateQuota(workspaceId, { modelId }),
+    modelId,
+    upgradeHref
+  );
+}
+
+function stateOf(
+  quota: Awaited<ReturnType<typeof estimateQuota>>,
+  modelId: string,
+  upgradeHref: string
+): ChatQuotaState {
   if (quota.code === "unknown_model") {
     // A deployment error, not the reader's balance: the page shows
     // neutral copy, and this line is where the operator finds out.
@@ -67,7 +78,8 @@ export async function getChatQuotaState(options: {
  * The same estimate for each model the composer offers, keyed by model
  * id, so the banner can follow the picker: a turn on a dearer model has
  * a larger worst case, and the balance that funds one may not fund the
- * other. Never throws; a model whose read failed is left out.
+ * other. One read serves every model. Never throws; empty when the read
+ * fails.
  */
 export async function getChatQuotaStates(options: {
   modelIds: readonly string[];
@@ -81,23 +93,15 @@ export async function getChatQuotaStates(options: {
   try {
     const workspaceId =
       options.workspaceId ?? (await requireWorkspace()).workspace.id;
-    const entries = await Promise.all(
-      modelIds.map(async (modelId) => {
-        try {
-          return [
-            modelId,
-            await readState(workspaceId, modelId, options.upgradeHref),
-          ] as const;
-        } catch (error) {
-          log.warn("quota state unavailable", {
-            modelId,
-            error: errorMessage(error),
-          });
-          return null;
-        }
-      })
+    // One read of the balances and of the deployment's spend for the
+    // whole picker, each model decided from it.
+    const estimates = await estimateQuotaForModels(workspaceId, modelIds);
+    return Object.fromEntries(
+      Object.entries(estimates).map(([modelId, quota]) => [
+        modelId,
+        stateOf(quota, modelId, options.upgradeHref),
+      ])
     );
-    return Object.fromEntries(entries.filter((entry) => entry !== null));
   } catch (error) {
     log.warn("quota state unavailable", { error: errorMessage(error) });
     return {};

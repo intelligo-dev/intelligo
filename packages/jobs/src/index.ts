@@ -10,7 +10,7 @@
  * the same queue without double-processing.
  */
 
-import { db } from "@intelligo-dev/core/db";
+import { db, type DbExecutor } from "@intelligo-dev/core/db";
 import { createLogger } from "@intelligo-dev/core/logger";
 import { and, desc, eq, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
 
@@ -29,9 +29,48 @@ export type EnqueueInput = {
   /** Delay before the job becomes claimable. */
   runAt?: Date;
   maxAttempts?: number;
+  /**
+   * At most one job of this kind waits or runs under a key. While one
+   * does, `enqueue` adds nothing and returns that job's id: the way to
+   * ask for "this workspace's sync" from several places and run it once.
+   */
+  dedupeKey?: string;
 };
 
-export type JobHandler = (job: Job) => Promise<void>;
+/**
+ * Runs one job. `signal` aborts when the job has run for as long as the
+ * queue waits before taking a `running` job for abandoned: from then on
+ * another worker may claim it, so a handler that can stop should.
+ */
+export type JobHandler = (job: Job, signal: AbortSignal) => Promise<void>;
+
+export type DrainOptions = {
+  /** The most jobs one drain claims. Default 10. */
+  limit?: number;
+  /** Stop claiming this long after the drain began, to fit a route's time limit. */
+  deadlineMs?: number;
+  /**
+   * Keep claiming past `limit` until nothing is due. Bound it with
+   * `deadlineMs`: a queue that fills as fast as it drains never empties.
+   */
+  untilEmpty?: boolean;
+  /**
+   * How many jobs run at once. Default 1. Each is still claimed alone,
+   * as its worker becomes free.
+   */
+  concurrency?: number;
+  /**
+   * How long a `running` job is left to its worker before another may
+   * claim it, and when a handler's `signal` aborts. Default thirty
+   * minutes; every worker draining one queue should agree on it.
+   */
+  abandonedAfterMs?: number;
+  /**
+   * Claim jobs of these kinds only. For work that should start now and
+   * not at the next scheduled drain: enqueue it, then drain its kind.
+   */
+  kinds?: readonly string[];
+};
 
 export type JobQueue = {
   enqueue(input: EnqueueInput): Promise<string>;
@@ -48,22 +87,73 @@ export type DrainResult = {
   failed: number;
   /** Jobs whose kind had no registered handler — left pending. */
   unhandled: string[];
-  /** Claimed but not started before `deadlineMs`; put back pending. */
+  /**
+   * Always 0: a drain claims a job only to run it at once, so none is
+   * ever claimed and put back. Kept for callers that read it.
+   */
   deferred: number;
 };
 
-export async function enqueue(input: EnqueueInput): Promise<string> {
-  const id = crypto.randomUUID();
-  await db.insert(jobs).values({
-    id,
+/**
+ * Adds a job. With `tx`, the insert is part of the caller's transaction:
+ * the job exists if the write it follows was kept, and not otherwise.
+ */
+export async function enqueue(
+  input: EnqueueInput,
+  options: { tx?: DbExecutor } = {}
+): Promise<string> {
+  const executor = options.tx ?? db;
+  const values = {
     workspaceId: input.workspaceId ?? null,
     kind: input.kind,
     payload: input.payload ?? null,
     runAt: input.runAt ?? new Date(),
     maxAttempts: input.maxAttempts ?? 3,
-  });
-  return id;
+  };
+  if (input.dedupeKey === undefined) {
+    const id = crypto.randomUUID();
+    await executor.insert(jobs).values({ id, ...values });
+    return id;
+  }
+
+  // The job holding the key can finish between the refused insert and
+  // the read of its id; the key is then free and the insert is tried
+  // once more.
+  for (let attempt = 1; ; attempt++) {
+    const id = crypto.randomUUID();
+    const inserted = await executor
+      .insert(jobs)
+      .values({ id, ...values, dedupeKey: input.dedupeKey })
+      .onConflictDoNothing({
+        target: [jobs.kind, jobs.dedupeKey],
+        where: LIVE,
+      })
+      .returning({ id: jobs.id });
+    if (inserted[0]) return inserted[0].id;
+
+    const [holder] = await executor
+      .select({ id: jobs.id })
+      .from(jobs)
+      .where(
+        and(
+          eq(jobs.kind, input.kind),
+          eq(jobs.dedupeKey, input.dedupeKey),
+          LIVE
+        )
+      )
+      .limit(1);
+    if (holder) return holder.id;
+    if (attempt >= DEDUPE_ATTEMPTS) {
+      throw new Error(
+        `Could not enqueue ${input.kind}: its dedupe key changed hands ${DEDUPE_ATTEMPTS} times.`
+      );
+    }
+  }
 }
+
+/** A job that waits or runs: the rows the dedupe index covers. */
+const LIVE = sql`${jobs.status} in ('pending', 'running')`;
+const DEDUPE_ATTEMPTS = 3;
 
 /**
  * Claim due jobs atomically. SKIP LOCKED means a concurrent worker
@@ -76,15 +166,21 @@ export async function enqueue(input: EnqueueInput): Promise<string> {
  * row: every later write by that worker matches it, and a worker that
  * claims the row again writes a different one.
  */
-async function claim(limit: number): Promise<{ claimed: Job[]; at: Date }> {
-  const now = new Date();
-  const abandonedBefore = new Date(now.getTime() - ABANDONED_AFTER_MS);
-  const abandoned = and(
+/** A `running` row whose worker stopped: started too long ago to still be held. */
+function abandonedAt(now: Date, afterMs: number) {
+  return and(
     eq(jobs.status, "running"),
-    lt(jobs.startedAt, abandonedBefore)
+    lt(jobs.startedAt, new Date(now.getTime() - afterMs))
   );
-  // An abandoned job that has used its attempts — one whose handler
-  // keeps killing the worker — fails here instead of being run again.
+}
+
+/**
+ * An abandoned job that has used its attempts — one whose handler keeps
+ * killing the worker — fails here instead of being run again. Once per
+ * drain, before it claims anything.
+ */
+async function failExhausted(abandonedAfterMs: number): Promise<void> {
+  const now = new Date();
   await db
     .update(jobs)
     .set({
@@ -92,14 +188,31 @@ async function claim(limit: number): Promise<{ claimed: Job[]; at: Date }> {
       finishedAt: now,
       lastError: "The worker stopped while the handler ran.",
     })
-    .where(and(abandoned, gte(jobs.attempts, jobs.maxAttempts)));
+    .where(
+      and(
+        abandonedAt(now, abandonedAfterMs),
+        gte(jobs.attempts, jobs.maxAttempts)
+      )
+    );
+}
+
+async function claim(
+  limit: number,
+  abandonedAfterMs: number,
+  kinds?: readonly string[]
+): Promise<{ claimed: Job[]; at: Date }> {
+  const now = new Date();
+  const abandoned = abandonedAt(now, abandonedAfterMs);
   const due = db
     .select({ id: jobs.id })
     .from(jobs)
     .where(
-      or(
-        and(eq(jobs.status, "pending"), lte(jobs.runAt, now)),
-        and(abandoned, lt(jobs.attempts, jobs.maxAttempts))
+      and(
+        kinds ? inArray(jobs.kind, [...kinds]) : undefined,
+        or(
+          and(eq(jobs.status, "pending"), lte(jobs.runAt, now)),
+          and(abandoned, lt(jobs.attempts, jobs.maxAttempts))
+        )
       )
     )
     .orderBy(jobs.runAt)
@@ -113,7 +226,12 @@ async function claim(limit: number): Promise<{ claimed: Job[]; at: Date }> {
       attempts: sql`${jobs.attempts} + 1`,
       startedAt: now,
     })
-    .where(inArray(jobs.id, due))
+    // `= ANY(ARRAY(…))`, not `IN (…)`: an array from a subquery is
+    // worked out once, before the update runs. Under `IN` the planner
+    // may run the subquery again for each row it tests, and a subquery
+    // that skips locked rows then hands back a different row each time:
+    // a claim of one took every due job.
+    .where(sql`${jobs.id} = ANY(ARRAY(${due}))`)
     .returning();
   return { claimed, at: now };
 }
@@ -149,7 +267,7 @@ async function writeOutcome(
           jobId: job.id,
           kind: job.kind,
           status: String(fields.status),
-          error: error instanceof Error ? error.message : String(error),
+          error,
         });
         return;
       }
@@ -159,47 +277,64 @@ async function writeOutcome(
 }
 
 /**
- * Run the due jobs, one at a time. `deadlineMs` stops starting new ones
- * that long after the drain began, so a run fits its route's time limit;
- * the claimed jobs it did not start go back, attempt unspent, as
- * `deferred`.
- *
- * A job runs only while this worker still holds it: one that waited in
- * the batch long enough for another worker to claim it as abandoned is
- * skipped here, and none of this worker's writes land on it.
+ * Run the due jobs, one at a time, up to `limit`. Each is claimed only
+ * when the one before it has ended, so this worker never holds a job it
+ * is not running: a handler that takes the worker down with it — a
+ * crash, a function killed at its time limit — strands that one job,
+ * and the rest stay `pending` with no attempt spent, for any worker to
+ * run at once. `deadlineMs` stops claiming that long after the drain
+ * began, so a run fits its route's time limit.
  */
 export async function drain(
   handlers: Record<string, JobHandler>,
-  options: { limit?: number; deadlineMs?: number } = {}
+  options: DrainOptions = {}
 ): Promise<DrainResult> {
   const deadline =
     options.deadlineMs === undefined
       ? Number.POSITIVE_INFINITY
       : Date.now() + options.deadlineMs;
-  const { claimed: claimedJobs, at: claimedAt } = await claim(
-    options.limit ?? 10
-  );
+  const limit = options.untilEmpty
+    ? Number.POSITIVE_INFINITY
+    : (options.limit ?? 10);
+  const abandonedAfterMs = options.abandonedAfterMs ?? ABANDONED_AFTER_MS;
+  const workers = Math.max(1, Math.floor(options.concurrency ?? 1));
   const result: DrainResult = {
-    claimed: claimedJobs.length,
+    claimed: 0,
     succeeded: 0,
     failed: 0,
     unhandled: [],
     deferred: 0,
   };
 
-  for (const job of claimedJobs) {
-    try {
-      await runClaimed(job, claimedAt, handlers, deadline, result);
-    } catch (error) {
-      // A bookkeeping write failed; the job stays `running` and is
-      // claimed again once abandoned. The rest of the batch still runs.
-      log.error("Job bookkeeping failed", {
-        jobId: job.id,
-        kind: job.kind,
-        error: error instanceof Error ? error.message : String(error),
-      });
+  await failExhausted(abandonedAfterMs);
+
+  // Claims the workers have taken or are taking, so that together they
+  // stay within the one limit.
+  let taken = 0;
+  const work = async (): Promise<void> => {
+    while (taken < limit && Date.now() < deadline) {
+      taken += 1;
+      const { claimed, at } = await claim(1, abandonedAfterMs, options.kinds);
+      const job = claimed[0];
+      if (!job) {
+        taken -= 1;
+        return;
+      }
+      result.claimed += 1;
+      try {
+        await runClaimed(job, at, handlers, result, abandonedAfterMs);
+      } catch (error) {
+        // A bookkeeping write failed; the job stays `running` and is
+        // claimed again once abandoned. The next job still runs.
+        log.error("Job bookkeeping failed", {
+          jobId: job.id,
+          kind: job.kind,
+          error,
+        });
+      }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: workers }, work));
 
   return result;
 }
@@ -208,21 +343,9 @@ async function runClaimed(
   job: Job,
   claimedAt: Date,
   handlers: Record<string, JobHandler>,
-  deadline: number,
-  result: DrainResult
+  result: DrainResult,
+  abandonedAfterMs: number
 ): Promise<void> {
-  if (Date.now() >= deadline) {
-    result.deferred += 1;
-    await db
-      .update(jobs)
-      .set({
-        status: "pending",
-        attempts: sql`${jobs.attempts} - 1`,
-        startedAt: null,
-      })
-      .where(held(job.id, claimedAt));
-    return;
-  }
   const handler = handlers[job.kind];
 
   if (!handler) {
@@ -243,22 +366,21 @@ async function runClaimed(
     return;
   }
 
-  // A batch runs one job at a time; the clock that decides a job was
-  // abandoned starts when its own handler does. The restamp is also the
-  // check that the row is still this worker's to run.
-  const startedAt = new Date(Math.max(Date.now(), claimedAt.getTime() + 1));
-  const started = await db
-    .update(jobs)
-    .set({ startedAt })
-    .where(held(job.id, claimedAt))
-    .returning({ id: jobs.id });
-  if (started.length === 0) return;
+  // The claim's `startedAt` is this worker's hold, and the handler runs
+  // at once: the clock that decides a job was abandoned starts with it.
+  const startedAt = claimedAt;
 
+  // Past this the job may be claimed by another worker; the handler is
+  // told, and what it does then is its own to decide.
+  const abandoned = new AbortController();
+  const timer = setTimeout(() => abandoned.abort(), abandonedAfterMs);
   let failure: string | undefined;
   try {
-    await handler(job);
+    await handler(job, abandoned.signal);
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error);
+  } finally {
+    clearTimeout(timer);
   }
 
   if (failure === undefined) {
@@ -298,6 +420,67 @@ export async function listFailedJobs(limit = 50) {
     .where(eq(jobs.status, "failed"))
     .orderBy(desc(jobs.finishedAt))
     .limit(limit);
+}
+
+/**
+ * Puts a failed job back in the queue, due now and with its attempts
+ * returned. False when the job is not `failed`, or when another job
+ * already waits or runs under its dedupe key.
+ */
+export async function retryJob(id: string): Promise<boolean> {
+  const { rowCount } = await db
+    .update(jobs)
+    .set({
+      status: "pending",
+      attempts: 0,
+      runAt: new Date(),
+      startedAt: null,
+      finishedAt: null,
+    })
+    .where(
+      and(
+        eq(jobs.id, id),
+        eq(jobs.status, "failed"),
+        sql`not exists (
+          select 1 from jobs as holder
+          where holder.kind = ${jobs.kind}
+            and holder.dedupe_key = ${jobs.dedupeKey}
+            and holder.status in ('pending', 'running')
+        )`
+      )
+    );
+  return (rowCount ?? 0) > 0;
+}
+
+const RETRY_BATCH = 500;
+
+/**
+ * Retries failed jobs, of one kind or of every kind, oldest failure
+ * first and at most `limit` (default 500) a call. Returns how many
+ * went back in the queue.
+ */
+export async function retryFailedJobs(
+  options: { kind?: string; limit?: number } = {}
+): Promise<number> {
+  const failed = await db
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(
+      and(
+        eq(jobs.status, "failed"),
+        options.kind === undefined ? undefined : eq(jobs.kind, options.kind)
+      )
+    )
+    .orderBy(jobs.finishedAt)
+    .limit(options.limit ?? RETRY_BATCH);
+
+  // One at a time: two failed jobs can share a dedupe key, and only the
+  // first of them may take it.
+  let retried = 0;
+  for (const { id } of failed) {
+    if (await retryJob(id)) retried += 1;
+  }
+  return retried;
 }
 
 const PRUNE_BATCH = 1_000;

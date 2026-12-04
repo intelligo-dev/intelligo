@@ -53,6 +53,7 @@ export const GENERATED = [
   "registry/install-order.md",
   "registry/config-seams.md",
   "getting-started/environment.md",
+  "guides/upgrading.md",
 ];
 
 export const isGenerated = (rel) =>
@@ -438,6 +439,10 @@ const ENV_TEMPLATE = "packages/cli/templates/app-scaffold/env.example.tpl";
 const ENV_NOT_DOCUMENTED = new Set([
   "NODE_ENV",
   "TEST_PG_URL",
+  // A test suite's, read by `@intelligo-dev/core/testing`: where its
+  // fixtures may write, and whether a test runner is what is running.
+  "TEST_DATABASE_URL",
+  "VITEST",
   // The legacy alias BETTER_AUTH_SECRET's entry names.
   "AUTH_SECRET",
 ]);
@@ -554,6 +559,52 @@ export function seamMap(
   );
 }
 
+// --- upgrading ---------------------------------------------------------------
+
+/**
+ * The upgrading guide: the newest release's notes from docs/migrations,
+ * which are written in the order an upgrade is done, with the earlier
+ * releases' notes linked under it. The notes stay the source, so the
+ * page and the file a release ships with cannot say different things.
+ */
+function upgradingPage(root) {
+  const dir = "docs/migrations";
+  const versions = readdirSync(join(root, dir))
+    .filter((name) => /^\d.*\.md$/.test(name))
+    .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+  const [newest, ...older] = versions;
+  if (!newest) throw new Error(`docs: no release notes in ${dir}`);
+
+  const notes = read(root, `${dir}/${newest}`);
+  const title = notes.match(/^# (.+)$/m)?.[1];
+  if (!title) throw new Error(`docs: ${dir}/${newest} has no title`);
+  const body = rewriteLinks(
+    notes.replace(/^# .+\n+/, "").trimEnd(),
+    `${dir}/${newest}`
+  );
+  const earlier = older.map((file) => {
+    const heading = read(root, `${dir}/${file}`).match(/^# (.+)$/m)?.[1];
+    return `- [${heading ?? file}](${GITHUB}/blob/main/${dir}/${file})`;
+  });
+
+  return {
+    "guides/upgrading.md":
+      frontmatter({
+        title: "Upgrading",
+        description:
+          "Move an app to the newest release in the order the upgrade is done: packages, database, installed pages, your own files, then the checks.",
+        order: 11,
+      }) +
+      `${marker(`${dir}/${newest}`)}\n\n` +
+      `**${title}.** ` +
+      body +
+      "\n" +
+      (earlier.length > 0
+        ? `\n## Earlier releases\n\n${earlier.join("\n")}\n`
+        : ""),
+  };
+}
+
 /** Every generated docs page, keyed by path under DOCS_DIR. */
 export function generateDocs(root) {
   const pages = {
@@ -561,6 +612,7 @@ export function generateDocs(root) {
     ...cliPage(root),
     ...registryPages(root),
     ...environmentPage(root),
+    ...upgradingPage(root),
   };
   return Object.fromEntries(
     Object.entries(pages).map(([rel, md]) => [rel, stripAdrRefs(md)])

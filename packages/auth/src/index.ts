@@ -2,7 +2,9 @@
  * Server-side auth. Client components use `@intelligo-dev/auth/client`.
  */
 
-export { auth } from "./server";
+export { auth, configureAuth } from "./server";
+export type { AuthExtension, ConfiguredAuth } from "./server";
+export { passwordProblem, type PasswordRule } from "./request-rules";
 export {
   getAuthSession,
   requireAuth,
@@ -19,11 +21,21 @@ export {
 } from "./guard-error";
 export { ensureUserWorkspace } from "./workspace-init";
 export {
+  SECURITY_EVENT,
+  emitSecurityEvent,
+  setSecurityEventHandler,
+  type SecurityEvent,
+  type SecurityEventHandler,
+} from "./security-events";
+export {
   setWorkspaceCreatedHandler,
   clearWorkspaceCreatedHandler,
+  setWorkspaceCreatedDelivery,
+  runWorkspaceCreated,
   setPersonalWorkspaceName,
   clearPersonalWorkspaceName,
   type PersonalWorkspaceNamer,
+  type WorkspaceCreatedDelivery,
 } from "./workspace-bootstrap";
 export {
   DEFAULT_WORKSPACE_CEILING,
@@ -114,6 +126,7 @@ export {
   type PendingDeletion,
   type PurgeDeletedAccountsOptions,
 } from "./account-deletion";
+export { pruneExpiredAuthRows } from "./prune";
 
 export {
   createProfileService,
@@ -132,6 +145,11 @@ export {
   preferredLanguageSchema,
   type UpdateProfileInput,
 } from "./profile/schemas";
+export {
+  createAccountSecurityService,
+  type AccountSecurityService,
+  type AccountSession,
+} from "./profile/security";
 
 export {
   createOnboardingService,

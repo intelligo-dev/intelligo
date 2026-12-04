@@ -46,7 +46,11 @@ vi.mock("drizzle-orm", () => ({
   lt: vi.fn((col: unknown, val: unknown) => ({ op: "lt", col, val })),
 }));
 
-import { recordAuditEvent, recordAuditEventOrThrow } from "./index";
+import {
+  recordAuditEvent,
+  recordAuditEventOrThrow,
+  recordSecurityEvent,
+} from "./index";
 
 function row() {
   return mocks.insertValues.mock.calls[0]![0]! as Record<string, unknown>;
@@ -113,6 +117,57 @@ describe("recordAuditEvent", () => {
         resourceKind: "execution",
       })
     ).resolves.toBeUndefined();
+  });
+});
+
+describe("recordSecurityEvent", () => {
+  const event = {
+    action: "member.role_changed",
+    workspaceId: "ws-1",
+    actorId: "u-1",
+    impersonatedBy: null,
+    resource: { kind: "member", id: "mem-2" },
+    metadata: { role: "admin" },
+  };
+
+  it("writes what a workspace's own people did as its user's row", async () => {
+    await recordSecurityEvent(event);
+
+    expect(row()).toMatchObject({
+      workspaceId: "ws-1",
+      actorId: "u-1",
+      actorKind: "user",
+      action: "member.role_changed",
+      resourceKind: "member",
+      resourceId: "mem-2",
+      metadata: { role: "admin" },
+    });
+  });
+
+  it("names the platform admin who was acting as the user", async () => {
+    await recordSecurityEvent({ ...event, impersonatedBy: "admin-1" });
+
+    expect(row()).toMatchObject({
+      actorId: "u-1",
+      actorKind: "support",
+      metadata: { role: "admin", impersonatedBy: "admin-1" },
+    });
+  });
+
+  it("keeps a deleted workspace's row, which has no workspace left to point at", async () => {
+    await recordSecurityEvent({
+      action: "workspace.deleted",
+      workspaceId: "ws-1",
+      actorId: "u-1",
+      resource: { kind: "workspace", id: "ws-1" },
+    });
+
+    expect(row()).toMatchObject({
+      workspaceId: null,
+      resourceKind: "workspace",
+      resourceId: "ws-1",
+      metadata: null,
+    });
   });
 });
 

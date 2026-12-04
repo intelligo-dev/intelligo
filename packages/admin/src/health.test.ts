@@ -57,6 +57,7 @@ import {
   clearIntegrationProbes,
   getIntegrationHealth,
   registerIntegrationProbe,
+  runIntegrationProbes,
 } from "./health";
 
 /** Queue counts in the order the checks consume them. */
@@ -109,16 +110,103 @@ describe("getIntegrationHealth", () => {
     // Payment, mail and model providers are the product's, registered by
     // its composition root; admin may not import billing.
     expect(rows.map((r) => r.key).sort()).toEqual([
+      "composition",
       "database",
       "jobs",
+      "maintenance",
       "settlement",
     ]);
+  });
+
+  it("says what the composition root bound, by key and count and nothing else", async () => {
+    const { createRegistry, createRegistryRef } =
+      await import("@intelligo-dev/core/registry");
+    const run = crypto.randomUUID();
+    createRegistry<string>(`test/${run}-plans`).set("pro", "plan-secret-name");
+    createRegistryRef<unknown>(`test/${run}-sink`, null);
+
+    const row = (await runIntegrationProbes()).find(
+      (r) => r.key === "composition"
+    )!;
+
+    expect(row.status).toBe("ok");
+    expect(row.detail).toContain(`test/${run}-plans (1)`);
+    // What nothing was bound to is named too, so a seam left empty shows.
+    expect(row.detail).toContain(`test/${run}-sink`);
+    expect(row.detail).not.toContain("plan-secret-name");
+    expect(row.metrics).toMatchObject({
+      bound: expect.any(Number),
+      empty: expect.any(Number),
+    });
+    expect(Number(row.metrics!.bound)).toBeGreaterThan(0);
+    expect(Number(row.metrics!.empty)).toBeGreaterThan(0);
+  });
+
+  it("does not raise an alarm over a maintenance route that has never recorded a run", async () => {
+    // An app whose route predates the heartbeat is not broken by upgrading.
+    const row = find(await getIntegrationHealth(), "maintenance");
+
+    expect(row.status).toBe("unconfigured");
   });
 
   it("reads a healthy database round-trip as ok", async () => {
     const rows = await getIntegrationHealth();
 
     expect(find(rows, "database").status).toBe("ok");
+  });
+
+  it.each([
+    ["node-postgres", { rows: [{ tz: "Asia/Ulaanbaatar" }] }],
+    [
+      "a driver that answers with the rows themselves",
+      [{ tz: "Europe/Berlin" }],
+    ],
+  ])(
+    "reports a database that keeps time off UTC as down, with the fix (%s)",
+    async (_driver, answer) => {
+      mocks.execute.mockResolvedValue(answer);
+
+      const row = find(await getIntegrationHealth(), "database");
+
+      // The schema's timestamps carry no zone: off UTC, a fresh run
+      // looks stale and a pending payment never settles.
+      expect(row.status).toBe("down");
+      expect(row.detail).toMatch(/SET timezone TO 'UTC'/);
+      expect(row.metrics).toMatchObject({
+        timeZone:
+          (answer as { rows?: { tz: string }[] }).rows?.[0]?.tz ??
+          (answer as { tz: string }[])[0]!.tz,
+      });
+    }
+  );
+
+  it.each(["UTC", "Etc/UTC", "utc", "GMT"])(
+    "reads a database on %s as ok",
+    async (tz) => {
+      mocks.execute.mockResolvedValue({ rows: [{ tz }] });
+      expect(find(await getIntegrationHealth(), "database").status).toBe("ok");
+    }
+  );
+
+  it("runs the same checks without the gate for a caller that has its own", async () => {
+    mocks.assertPlatformAdmin.mockRejectedValue(new Error("forbidden"));
+    registerIntegrationProbe({
+      key: "stripe",
+      label: "Stripe",
+      check: async () => ({ status: "ok", detail: "reachable" }),
+    });
+
+    const rows = await runIntegrationProbes();
+
+    expect(mocks.assertPlatformAdmin).not.toHaveBeenCalled();
+    expect(rows.map((row) => row.key).sort()).toEqual([
+      "composition",
+      "database",
+      "jobs",
+      "maintenance",
+      "settlement",
+      "stripe",
+    ]);
   });
 
   it("reports the database as down when the round-trip throws", async () => {

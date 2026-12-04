@@ -124,6 +124,56 @@ The mapper is read on every sign-in, so registering it after the auth module loa
 
 In client components, import from `@intelligo-dev/auth/client`: `authClient`, plus `useSession`, `signIn`, `signUp` and `signOut` taken from it. Server code never imports this subpath.
 
+### Your own Better-Auth plugins
+
+The instance is the framework's, and a product adds to it: a plugin, a session setting, a field on the user, a request hook. `configureAuth` takes them and returns the same instance with your plugin in its types. Call it from a file the composition root imports, so it has run before anything is served:
+
+```ts title="lib/auth.ts"
+import { passkey } from "@better-auth/passkey";
+import { configureAuth } from "@intelligo-dev/auth";
+
+import { passkeys } from "@/lib/db/schema";
+
+export const auth = configureAuth({
+  plugins: [passkey()],
+  // The table behind the plugin's model: yours, in your schema and migrations.
+  tables: { passkey: passkeys },
+  session: { expiresIn: 60 * 60 * 24 * 30 },
+});
+```
+
+```ts title="lib/intelligo.ts"
+import "@/lib/auth";
+```
+
+Your code calls the plugin's endpoints on what `lib/auth.ts` exports; the guards and services keep using the framework's `auth`, which is that instance. What the framework relies on stays: its own plugins (`organization`, `admin` and the declared OAuth providers), its database hooks and the `deletedAt` user field. A plugin that takes one of those ids is refused, and so is a call made after the instance has served a request in production, because the requests before it ran without your plugin.
+
+The instance is built on first use, not at import. The client half of a plugin goes into a client of your own, which your components use beside the framework's `authClient`:
+
+```ts title="lib/auth-client.ts"
+import { passkeyClient } from "@better-auth/passkey/client";
+import { createIntelligoAuthClient } from "@intelligo-dev/auth/client";
+
+export const authClient = createIntelligoAuthClient({
+  plugins: [passkeyClient()],
+});
+```
+
+### Passwords and sessions
+
+The instance holds the password rule on every path that sets one: sign-up, reset and change take a password of 8 to 128 characters with an upper-case letter, a lower-case one and a number, whatever form or client sent it. A product with another rule passes it to `configureAuth`:
+
+```ts title="lib/auth.ts"
+export const auth = configureAuth({
+  passwordRule: (password) =>
+    password.length < 14 ? "A password is at least 14 characters." : null,
+});
+```
+
+Two-step sign-in is part of the instance: a person who sets an authenticator app up is asked for its six-digit code after the password, or for one of the backup codes shown at setup. The sign-in form asks in place, and nothing is signed in until a code is accepted. Sign-in is unchanged for everyone who has not set it up.
+
+The `security-settings` block is the page for a signed-in person: change the password, which signs the account out everywhere else, turn two-step sign-in on or off, and see and end the sessions it is signed in from. Its list comes from `createAccountSecurityService()`, whose `listSessions`, `revokeSession` and `revokeOtherSessions` each resolve the caller and look a session up among the caller's own. An admin acting as a user reads the list and can end nothing: the password, the email, the account's deletion and its sessions are the owner's.
+
 ## Invitations and the team service
 
 `createTeamService(ports)` owns membership: `inviteMember`, `cancelInvitation`, `removeMember`, `updateMemberRole`, `acceptInvitation`, `rejectInvitation` and the lists. Each method authorizes itself. What the auth package must not know arrives as a port, bound in a file you own:
@@ -175,6 +225,8 @@ The first time a user gets a workspace, `ensureUserWorkspace` calls `onWorkspace
 ## Platform admins
 
 A platform admin is a row, not a workspace role: `users.role` holds `platform-admin`. List emails in `PLATFORM_ADMIN_EMAILS`, comma-separated; `requirePlatformAdmin()` promotes a listed user into the column the first time it runs, and throws `"Insufficient permissions"` for anyone with neither. The allowlist counts a verified address only; on a development machine with no email provider, verify through the link the console provider logs, or run `intelligo admin grant <email>`, which writes the column directly. Never gate a cross-workspace surface on `owner`: every signup owns a workspace.
+
+`PLATFORM_ADMIN_REQUIRE_2FA=true` holds the console to admins who have turned two-step sign-in on: one without it is refused, and promoted only once they have it.
 
 Impersonation goes through `startImpersonation({ targetUserId, reason })` and `stopImpersonation({ targetUserId })` from `@intelligo-dev/admin`. Starting requires a platform admin and a reason, writes the audit event first and aborts if it cannot be written, lasts at most 30 minutes, and refuses another admin as the target; stopping is audited too. `impersonateUser` in `@intelligo-dev/auth` verifies the caller is a platform admin and the target is not, but writes no audit event, so call the admin functions instead.
 

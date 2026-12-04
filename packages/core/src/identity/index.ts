@@ -16,6 +16,20 @@ export {
 } from "./service";
 
 export {
+  recordMemory,
+  listMemories,
+  deleteMemory,
+  getProfileSnapshot,
+  type RecordMemoryInput,
+} from "./memories";
+
+export {
+  renderFactsForPrompt,
+  type PromptFact,
+  type RenderFactsOptions,
+} from "./prompt";
+
+export {
   IdentityServiceError,
   isIdentityServiceError,
   type IdentityServiceErrorCode,

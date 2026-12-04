@@ -76,6 +76,25 @@ export const DELETE = withWorkspace<{ params: Promise<{ id: string }> }>(
 );
 ```
 
+`errorResponse(error)` ends a handler's `catch` for an error the route has no
+answer of its own for. A typed error of the framework's (a service's
+`not_found`, `forbidden`, `invalid_input`, a guard's refusal) becomes its
+status and `{ "error": <code> }`; anything else is logged whole and answered
+as a 500 whose body is `{ "error": "internal_error" }`. The error's message
+never reaches the response:
+
+```ts
+import { errorResponse, withWorkspace } from "@intelligo-dev/next/route";
+
+export const GET = withWorkspace(async (request, { workspace, user }) => {
+  try {
+    return Response.json(await conversations.getConversation(actor, id));
+  } catch (error) {
+    return errorResponse(error);
+  }
+});
+```
+
 A route that begins an execution answers a refused one with
 `executionRefusalResponse(run)`: 402 `QUOTA_EXCEEDED` for what the workspace
 can fix by paying, 503 for what only the deployment can (`MODEL_UNAVAILABLE`,
@@ -90,8 +109,52 @@ registry item's actions:
 import type { ActionResult } from "@intelligo-dev/next";
 ```
 
+`actionFailure(scope, error, message)` ends an action's `catch` for an error
+it has no copy of its own for. It logs the error itself under `scope` (stack
+and cause; the logger takes credentials out of the text) and returns
+`message` as the failure, so the error's own text never reaches the form. A
+caller the auth guard refused is not logged:
+
+```ts
+import { actionFailure } from "@intelligo-dev/next";
+
+try {
+  await orders.cancel(id);
+  return { success: true, data: undefined };
+} catch (error) {
+  if (isOrderError(error)) return { success: false, error: t(error.code) };
+  return actionFailure("orders", error, t("errors.generic"));
+}
+```
+
+Every route under `withAuth`, `withWorkspace`, `withRole` or `withCronSecret`
+runs under its request's id — the `x-request-id` it arrived with, or a new
+one — so each line the handler and the code below it log carries
+`requestId`.
+
+`contentSecurityPolicy(options)` from `@intelligo-dev/next/csp` writes a
+policy for scripts, styles, images, frames and form targets as a
+`Content-Security-Policy-Report-Only` header: the browser reports what it
+would block and blocks nothing, until you send the same value under the
+enforcing name. It returns the `{ key, value }` pair `headers()` in
+`next.config.mjs` takes, allows the app itself by default, and takes the
+hosts your pages use (`script`, `connect`, `img`, `frame`, `formAction`), a
+per-request `nonce`, a `reportUri` and `development`. A source that is not
+a scheme or a host throws:
+
+```js
+// next.config.mjs
+import { contentSecurityPolicy } from "@intelligo-dev/next/csp";
+
+const reported = contentSecurityPolicy({
+  development: process.env.NODE_ENV !== "production",
+  img: ["https://lh3.googleusercontent.com"],
+});
+```
+
 The subpaths are separate so that binding the request context does not load
-the configured Better-Auth server instance.
+the configured Better-Auth server instance, and so that `/csp`, which imports
+nothing, loads from a config file.
 
 ## Why a package
 
@@ -104,6 +167,7 @@ it anywhere else — is what makes that true.
 
 - `@intelligo-dev/next`
 - `@intelligo-dev/next/auth`
+- `@intelligo-dev/next/csp`
 - `@intelligo-dev/next/route`
 
 [npm](https://www.npmjs.com/package/@intelligo-dev/next) · [source](https://github.com/intelligo-dev/intelligo/tree/main/packages/next)

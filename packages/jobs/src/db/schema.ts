@@ -14,7 +14,9 @@ import {
   integer,
   jsonb,
   index,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { organization } from "@intelligo-dev/core/db/schema";
 
 export const jobs = pgTable(
@@ -38,8 +40,16 @@ export const jobs = pgTable(
     finishedAt: timestamp("finished_at"),
     lastError: text("last_error"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
+    /**
+     * At most one job of a kind waits or runs under a key: a second
+     * `enqueue` with it returns the first job. Null means no such rule.
+     */
+    dedupeKey: text("dedupe_key"),
   },
   (table) => [
+    uniqueIndex("jobs_dedupe_idx")
+      .on(table.kind, table.dedupeKey)
+      .where(sql`${table.status} in ('pending', 'running')`),
     index("jobs_claim_idx").on(table.status, table.runAt),
     index("jobs_kind_idx").on(table.kind, table.status),
     index("jobs_workspace_idx").on(table.workspaceId),

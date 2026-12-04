@@ -351,6 +351,8 @@ describe("the rulesets", () => {
       "reports that the review window is not set up yet",
     "Production dependency audit":
       "fails on an advisory published upstream, whatever the pull request changed; the weekly run and main's run report it",
+    "A consumer outside the monorepo":
+      "runs only on a pull request that changes a template, the registry's item list or the script, so a required check would wait for ever on every other one; the nightly run and the release checks report it",
     "Browser journey (reference app)":
       "boots a production build in a browser for up to 30 minutes; a failure is read in the run until the journey has held green on main",
   };

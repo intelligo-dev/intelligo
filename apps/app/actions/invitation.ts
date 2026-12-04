@@ -10,7 +10,12 @@
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 
+import { createLogger } from "@intelligo-dev/core/logger";
+
+const log = createLogger("invitation-accept");
+
 import {
+  isAuthGuardError,
   isTeamServiceError,
   type TeamServiceErrorCode,
 } from "@intelligo-dev/auth";
@@ -30,6 +35,7 @@ function friendlyMessages(
   return {
     invitation_not_found: t("errors.invitationNotFound"),
     accept_verification_failed: t("errors.acceptVerificationFailed"),
+    email_not_verified: t("unverified.description"),
     forbidden: t("errors.forbidden"),
     invalid_input: t("errors.invalidInput"),
     provider_error: t("errors.providerError"),
@@ -39,6 +45,11 @@ function friendlyMessages(
 function toMessage(error: unknown, fallback: string, t: Translator): string {
   if (isTeamServiceError(error)) {
     return friendlyMessages(t)[error.code] ?? fallback;
+  }
+  // Not one of the service's own refusals, nor the guard's: a bug, or
+  // something down.
+  if (!isAuthGuardError(error)) {
+    log.error("An invitation action failed", { error });
   }
   return fallback;
 }

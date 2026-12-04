@@ -86,6 +86,8 @@ INTELLIGO_BILLING_PRODUCT=__APP_SLUG__
 # LOOPS_TRANSACTIONAL_ID_<KEY>, e.g. LOOPS_TRANSACTIONAL_ID_VERIFY_EMAIL.
 # LOOPS_API_KEY=
 # With both keys set Resend wins; force one with resend | loops | console.
+# For a provider of your own (SES, Postmark, SMTP), set custom and bind it
+# in lib/intelligo.ts with setEmailProvider from @intelligo-dev/core/email.
 # EMAIL_PROVIDER=
 
 # Stripe. Billing pages say "not configured" until these are set; the
@@ -126,9 +128,18 @@ INTELLIGO_BILLING_PRODUCT=__APP_SLUG__
 # Defaults to info in production and debug elsewhere.
 # LOG_LEVEL=
 
+# In production the log shortens every id. Set to 1 to write the ids of
+# runs, requests, jobs and conversations whole, so a line can be looked
+# up against its row. Ids of people and workspaces stay shortened.
+# LOG_FULL_IDS=
+
 # Comma-separated emails allowed to reach the Intelligo admin console.
 # Closed by default: with no value, nobody is a platform admin.
 # PLATFORM_ADMIN_EMAILS=
+
+# Set to true to refuse the console to a platform admin who has not
+# turned two-step sign-in on (Settings, Security).
+# PLATFORM_ADMIN_REQUIRE_2FA=
 
 # Days a deleted account can still be restored before it is purged
 # (default 30). The restore screen and the purge both read it.

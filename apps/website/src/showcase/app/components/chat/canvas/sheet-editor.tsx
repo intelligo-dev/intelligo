@@ -15,7 +15,7 @@ import { useTheme } from "next-themes";
 
 import "react-data-grid/lib/styles.css";
 
-import type { CanvasContentProps } from "@showcase/lib/chat-canvas-config";
+import type { CanvasContentProps } from "./types";
 
 const MIN_ROWS = 40;
 const MIN_COLS = 16;

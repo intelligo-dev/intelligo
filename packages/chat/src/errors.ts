@@ -21,7 +21,57 @@ export const CHAT_ERROR_STATUS: Readonly<Record<ChatErrorCode, number>> = {
   MODEL_UNAVAILABLE: 503,
   // The deployment's to lift, not the reader's to pay for.
   SPEND_CAP_REACHED: 503,
+  // The default; a `ChatTurnRefusal` may name 400 or 403 instead.
+  REFUSED: 422,
 };
+
+export type ChatTurnRefusalStatus = 400 | 403 | 422;
+
+/**
+ * Thrown from `resolveAgent` or `prepareMessages` to refuse a turn for a
+ * reason of the product's own: a profile not yet filled in, a question
+ * outside what the assistant answers, an agent the caller may not use.
+ * The transport answers `REFUSED` with this message and `reasonCode`
+ * instead of a 500, fires `onTurn.refuse` rather than `onTurn.fail`, and
+ * starts no run. Tokens already reported with `turn.addUsage` are still
+ * charged.
+ *
+ * `message` is shown to the reader as it is: write it in their language.
+ */
+export class ChatTurnRefusal extends Error {
+  readonly reasonCode: string;
+  readonly status: ChatTurnRefusalStatus;
+
+  constructor(input: {
+    /** A stable code of the product's own, for its client and its logs. */
+    reasonCode: string;
+    /** What the reader is told. */
+    message: string;
+    /** Default 422. */
+    status?: ChatTurnRefusalStatus;
+  }) {
+    super(input.message);
+    this.name = "ChatTurnRefusal";
+    this.reasonCode = input.reasonCode;
+    this.status = input.status ?? 422;
+  }
+}
+
+const REFUSAL_STATUSES: ReadonlySet<number> = new Set([400, 403, 422]);
+
+/**
+ * By name and shape, not `instanceof`: a bundler that loads this module
+ * twice gives the product's throw and the transport's check two classes.
+ */
+export function isChatTurnRefusal(error: unknown): error is ChatTurnRefusal {
+  if (!(error instanceof Error)) return false;
+  const candidate = error as Partial<ChatTurnRefusal>;
+  return (
+    candidate.name === "ChatTurnRefusal" &&
+    typeof candidate.reasonCode === "string" &&
+    REFUSAL_STATUSES.has(candidate.status as number)
+  );
+}
 
 /**
  * Every message the transport can answer with. One key per situation,
@@ -39,6 +89,7 @@ export type ChatMessageKey =
   | "billingNotConfigured"
   | "modelUnavailable"
   | "spendCapReached"
+  | "workspaceBusy"
   | "internalError"
   | "streamError";
 
@@ -63,6 +114,7 @@ const ENGLISH: Readonly<Record<ChatMessageKey, string>> = {
   modelUnavailable: "Chat is temporarily unavailable. Please try again later.",
   spendCapReached:
     "This app has reached its AI spending limit for now. Please try again later.",
+  workspaceBusy: "The workspace is busy. Try again in a moment.",
   internalError: "Something went wrong.",
   streamError: "Something went wrong while generating a response.",
 };
@@ -78,8 +130,9 @@ export function refuse(
   code: ChatErrorCode,
   error: string,
   extra: Partial<Omit<ChatErrorBody, "error" | "code">> = {},
-  headers: Record<string, string> = {}
+  headers: Record<string, string> = {},
+  status: number = CHAT_ERROR_STATUS[code]
 ): Response {
   const body: ChatErrorBody = { error, code, ...extra };
-  return Response.json(body, { status: CHAT_ERROR_STATUS[code], headers });
+  return Response.json(body, { status, headers });
 }

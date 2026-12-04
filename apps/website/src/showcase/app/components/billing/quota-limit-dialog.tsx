@@ -62,7 +62,7 @@ export function QuotaLimitDialog({
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent closeLabel={t("dialogClose")} className="sm:max-w-md">
         <DialogHeader>
           <div className="mx-auto mb-2 flex size-12 items-center justify-center rounded-full bg-primary/10">
             <Sparkles className="size-6 text-primary" aria-hidden />
