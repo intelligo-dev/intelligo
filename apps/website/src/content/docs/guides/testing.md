@@ -159,6 +159,34 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("orders", () => {
 
 `useTestDatabase()` points the framework at `TEST_DATABASE_URL` and refuses a production process. `leaks` looks for the other workspace's canary and ids in whatever the call answered; put `theirs.canary` in the free-text fields of the rows you seed for it. `fingerprintRows` hashes every row reachable from the workspace in every table that names a workspace, a user or a conversation, your own tables included, so a write that should not have happened shows as a changed hash. It proves what these calls did, not that every query in the app is scoped.
 
+The rest of the entry is for the cases around that one:
+
+| Export                                   | For                                                                                                               |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `headersOf(actor)`                       | The request headers of an actor, for a call that takes them instead of reading the request                        |
+| `activeWorkspaceOf(actor)`               | The workspace every guard resolves for the actor                                                                  |
+| `setActiveWorkspace(actor, workspaceId)` | Switching it, as the workspace switcher does; it checks the switch took                                           |
+| `testWorkspaceIds(workspace)`            | The ids a test workspace was made with: what another tenant must never be answered with                           |
+| `settledFingerprint(workspace)`          | `fingerprintRows` once background work the tenant's creation started has landed: read until two readings agree    |
+| `VOLATILE_COLUMNS`, `EXCLUDED_TABLES`    | What a fingerprint leaves out, each with its reason; a table of your own that names a workspace is in it unlisted |
+| `TEST_PASSWORD`                          | The password every test account is signed up with                                                                 |
+
+## Signing in through the second step
+
+An account with two-step sign-in is not signed in by its password alone, so a script or a test that signs in for one works the code out as the authenticator app would. `totpCode(secretOrUri)` takes the `otpauth://` address setup returns, or its secret, and gives the six digits for now:
+
+```ts
+import { totpCode } from "@intelligo-dev/auth/testing";
+
+// `post` is your own helper: a JSON request with the session cookie and
+// an `Origin` equal to `NEXT_PUBLIC_APP_URL`.
+const setup = await post("/api/auth/two-factor/enable", { password });
+const { totpURI } = await setup.json();
+await post("/api/auth/two-factor/verify-totp", { code: totpCode(totpURI) });
+```
+
+Sign-in then answers `twoFactorRedirect: true`, and the session cookie arrives with the answer to `/api/auth/two-factor/verify-totp`. Better-Auth limits those paths to a few requests in ten seconds; a test that makes several clears the `rate_limits` table of its own database between them.
+
 ## Driving the chat from a script
 
 An eval or a smoke scenario talks to `/api/chat` the way the browser does. Sign in with Better-Auth's `POST /api/auth/sign-in/email`, sending an `Origin` header equal to `NEXT_PUBLIC_APP_URL` (the CSRF check refuses a request without one), and keep the session cookie it sets. Post each turn to `/api/chat` with that cookie and the same `Origin`, in the body the AI SDK's `DefaultChatTransport` sends: `{ id, messages, trigger: "submit-message" }`, where `id` is the conversation and `messages` ends with the new user `UIMessage` (the transport reads the earlier turns from what it stored). The answer is the AI SDK's UI message stream: the SDK's stream reader turns it into the assistant message with its text, tool and `data-*` parts. The turn's token usage is on the message's `metadata.usage`.

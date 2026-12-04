@@ -112,7 +112,11 @@ keeps the model, tokens and provider cost, so the margin on fixed-price work
 stays visible. The price must be a positive whole number of micros in the
 deployment's billing currency; one that is not throws a `ChargeError`
 (`invalid_amount`, `currency_mismatch`) rather than refusing. `estimateQuota(workspaceId, { amount })` answers the same question
-without holding anything.
+without holding anything. `estimateQuotaForModels(workspaceId, modelIds)`
+answers it for several models at once, keyed by model id, from one read of the
+workspace's balances: what a page asks when its picker offers a list. A model
+with no registered price is refused in its own entry (`unknown_model`) and
+fails no other.
 
 ## Refunds and credits
 
@@ -206,7 +210,8 @@ fixed-price run that pays a provider per call names that cost with
 at nothing against the cap and its tokens count when it settles. The price
 is in the deployment's currency and the provider cost in US dollars, a whole
 number of micros, zero or more: anything else is refused before the run is
-held or recorded.
+held or recorded. A test that composes a fresh root turns the cap off again
+with `clearSpendCap()`.
 
 ## A bounded wait for a workspace's lock
 
@@ -232,7 +237,14 @@ it.
 
 `checkRateLimit(workspaceId, planSlug, endpoint?)` counts in the `"chat"` bucket
 unless the caller names another; a route that should not spend chat's allowance
-passes its own name. `checkRateLimit(subject, { limit, windowMs, endpoint })`
+passes its own name. `getWorkspacePlanSlug(workspaceId)` is the plan to pass:
+the slug of the plan in force, read from the subscription's own row and
+nothing else, and `"free"` for a workspace with no subscription or one that no
+longer entitles.
+
+A plan's limits are kept in a column an operator can edit. A row whose limits
+are not an object of numbers is reported as a `PlanLimitsError` naming the
+plan to fix (`isPlanLimitsError(error)`), by whichever limit check read it. `checkRateLimit(subject, { limit, windowMs, endpoint })`
 counts any subject — a workspace, or a hashed IP for requests nobody signed in
 to make — against its own limit per window of whole seconds, a day included:
 

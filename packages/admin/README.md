@@ -54,8 +54,7 @@ export default async function SignupsPage() {
 
 The reads:
 
-- `getPlatformOverview()`, `listWorkspaces(limit)`, `listUnsettledExecutions()`,
-  `listWorkspaceExecutions(workspaceId, limit)`, `listFailedJobs(limit)`;
+- `getPlatformOverview()`, `listWorkspaces(limit)`, `listUnsettledExecutions()`;
 - `listUserSummaries({ query, limit, offset })`: users, newest first, each with
   every workspace it belongs to, its role there and the workspace's plan.
   `query` matches the email, the name or a workspace's name literally (`%` and
@@ -72,7 +71,17 @@ The reads:
   resource by name;
 - `getRevenue()`, `getProviderCostTotal()`, `getPlanDistribution()`,
   `getUsageByModel(limit)`, `getUsageByUser(limit)`,
-  `listUsageRecords(limit, offset)` and `countUsageRecords()`.
+  `listUsageRecords(limit, offset)` and `countUsageRecords()`;
+- `listWorkspaceExecutions(workspaceId, limit, offset)` and
+  `countWorkspaceExecutions(workspaceId)`: a workspace's runs, newest first,
+  and how many there are for paging;
+- `getExecutionDetail(ref, { workspaceId })`: one run by its execution id or
+  its request id, which is what a chat refusal and a trace quote. With
+  `workspaceId` it answers only for a run of that workspace, and null
+  otherwise;
+- `listFailedJobs(limit)` and `retryFailedJob(id)`: the jobs that ran out of
+  attempts, and putting one back in the queue. `retryFailedJob` answers false
+  when the job is no longer failed or another job holds its dedupe key.
 
 Each checks for itself that a platform admin is asking, so a page that forgot
 the gate refuses rather than listing every tenant.
@@ -121,6 +130,18 @@ registerIntegrationProbe({
   check: async () => ({ status: "ok", detail: "Reachable" }),
 });
 ```
+
+`getIntegrationHealth()` asks for a platform admin. `runIntegrationProbes()`
+runs the same checks with no gate of its own, for a caller that brings one: a
+route behind `withCronSecret` that a monitor polls, or a deploy script. Keep it
+off pages and public routes: its rows carry raw error messages and
+platform-wide counts.
+
+`checkMaintenance({ everyMs, name })` says whether the scheduled maintenance
+route is still running: `unconfigured` with no run on record, `down` once
+three expected runs are missed, and `degraded` when the last run finished with
+errors. It is one of the built-in rows, and is exported for a probe of your
+own schedule.
 
 ## Licence
 

@@ -62,6 +62,12 @@ export const RATE_LIMITS = plans.values({
 - [ ] `PLATFORM_ADMIN_EMAILS` names only verified addresses of people who need the console.
 - [ ] To revoke an admin, remove the address from `PLATFORM_ADMIN_EMAILS`, then run `pnpm exec intelligo admin revoke <email> --force` against production. The revoke is audited, and an address left in the variable is promoted again on its next visit.
 - [ ] Impersonation reasons are reviewed: every start and stop is in the audit log.
+- [ ] Every platform admin has turned two-step sign-in on, and `PLATFORM_ADMIN_REQUIRE_2FA=true` is set: the console then refuses an admin without it.
+
+## Accounts
+
+- [ ] The `security-settings` block is installed, so a person can change their password, turn two-step sign-in on and end sessions they do not recognise. Without it nobody can turn the second step on.
+- [ ] The password rule the server holds is the one your sign-up and reset forms state. If your forms ask for something else, the same rule is passed to `configureAuth({ passwordRule })`.
 
 ## The maintenance cron
 
