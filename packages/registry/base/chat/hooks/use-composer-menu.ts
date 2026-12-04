@@ -29,6 +29,9 @@ type Trigger = { kind: ComposerMenuKind; start: number; query: string };
 
 const SEARCH_DEBOUNCE_MS = 150;
 
+/** One list for "no commands", so what depends on it does not see a new one each render. */
+const NO_COMMANDS: NonNullable<typeof chatConfig.commands> = [];
+
 /** The trigger under the caret, if the text at that point is one. */
 export function detectTrigger(
   text: string,
@@ -69,7 +72,7 @@ export function useComposerMenu({
   const dismissed = useRef<string | null>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const commands = chatConfig.commands ?? [];
+  const commands = chatConfig.commands ?? NO_COMMANDS;
   const mentions = chatConfig.mentions;
   const mentionTrigger = mentions?.trigger ?? "@";
 
