@@ -666,7 +666,7 @@ is what makes the server's answer match the composer's offer.
 
 ### `lib/chat-renderers.tsx`
 
-Bundled for the browser: no server imports, no secrets. Exports `ToolPartState`, `CanvasRef`, `ToolRendererActions`, `ToolRendererProps`, `ToolActivityRow`, `ToolRenderer`, `DataRendererProps`, `TOOL_RENDERERS`, `DATA_RENDERERS`, `resolveToolRenderer`, `hasToolRenderer`, `hasToolCard`, `getToolRenderer`, `getDataRenderer`, `toolLabel`, `DefaultToolCard`, `ArtifactLinkCard`, `parseUnifiedDiff`, `FileDiffCard`, `ImageGenerationCard`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/chat/lib/chat-renderers.tsx)
+Bundled for the browser: no server imports, no secrets. Exports `TOOL_RENDERERS`, `DATA_RENDERERS`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/chat/lib/chat-renderers.tsx)
 
 How a tool, and any runtime's data part, shows up in the chat.
 
@@ -674,8 +674,15 @@ This is the extension point a product uses most. Adding a tool to
 the agent is one entry in `TOOL_RENDERERS` below — a plain object
 literal in source you own; there is no `register()` call, nothing
 runs as an import side effect, and a product package's
-card compiles against the structural props here rather than against
-the AI SDK's types.
+card compiles against the structural props in
+`components/chat/renderers/types.ts` rather than against the AI
+SDK's types.
+
+This file holds the two maps and nothing else. The shapes its
+entries are written against, the cards the chat ships and the code
+that reads the maps live under `components/chat/renderers/`, which
+`intelligo sync` keeps current: a release can add a prop or fix a
+card without this file, which is yours, having to change.
 
 A tool call is either a row in the activity stream — the one-line
 "Searched the web ▸" the agent's work folds into — or its own card.

@@ -69,9 +69,11 @@ import {
   hasToolCard,
   hasToolRenderer,
   resolveToolRenderer,
-  type ToolRendererActions,
-  type ToolRendererProps,
-} from "@showcase/lib/chat-renderers";
+} from "@showcase/components/chat/renderers/resolve";
+import type {
+  ToolRendererActions,
+  ToolRendererProps,
+} from "@showcase/components/chat/renderers/types";
 import {
   collectSources,
   groupParts,

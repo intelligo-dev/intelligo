@@ -47,7 +47,7 @@ import {
   fileNameOf,
   resolveCanvasKind,
 } from "@/lib/chat-canvas-config";
-import type { CanvasRef } from "@/lib/chat-renderers";
+import type { CanvasRef } from "./renderers/types";
 import { cn } from "@/lib/utils";
 import { listArtifactVersions, saveArtifactVersion } from "@/actions/chat";
 

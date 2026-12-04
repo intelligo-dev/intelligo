@@ -14,7 +14,7 @@ import { ReasoningText } from "@/components/ui/ai-reasoning-text";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useIsMobile } from "@/hooks/use-mobile";
-import type { ToolRendererActions } from "@/lib/chat-renderers";
+import type { ToolRendererActions } from "./renderers/types";
 import { Message, type MessageVersion } from "./message";
 import type { MessageVote } from "./message-actions";
 

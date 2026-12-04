@@ -34,7 +34,7 @@ import type {
 
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
-import type { CanvasRef } from "@/lib/chat-renderers";
+import type { CanvasRef } from "./renderers/types";
 import { cn } from "@/lib/utils";
 
 import { ArtifactStreamProvider } from "./artifact-card";

@@ -3037,6 +3037,21 @@
           "target": "components/chat/canvas-guard.tsx"
         },
         {
+          "path": "base/chat/components/renderers/types.ts",
+          "type": "registry:component",
+          "target": "components/chat/renderers/types.ts"
+        },
+        {
+          "path": "base/chat/components/renderers/cards.tsx",
+          "type": "registry:component",
+          "target": "components/chat/renderers/cards.tsx"
+        },
+        {
+          "path": "base/chat/components/renderers/resolve.ts",
+          "type": "registry:component",
+          "target": "components/chat/renderers/resolve.ts"
+        },
+        {
           "path": "base/chat/components/canvas/text-editor.tsx",
           "type": "registry:component",
           "target": "components/chat/canvas/text-editor.tsx"
