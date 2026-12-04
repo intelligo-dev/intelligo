@@ -23,21 +23,21 @@
 
 ## class
 
-- `IdentityServiceError`: `{ cause, code, message, name, stack }`
+- `IdentityServiceError`: `{ cause, code, message, name, stack; }`
 
 ## type
 
-- `FactAuditBy`: `{ actorKind?: AuditActorKind; actorId?: string; reason?: string; }`
-- `IdentityActor`: `{ workspaceId: string; userId: string; }`
-- `IdentityExport`: `{ exportedAt: string; user: { id: string; workspaceId: string; }; facts: UserFact[]; memories: UserMemory[]; snapshot: UserProfileSnapshot | null; audit: UserMemoryAuditRow[]; }`
-- `IdentityServiceErrorCode`: `"not_found" | "invalid_input" | "database_error"`
-- `PromptFact`: `{ category: string; key: string; value: unknown; confidence: number; }`
-- `RecordFactInput`: `FactAuditBy & { category: UserFactCategory; key: string; value: unknown; confidence: number; importance?: number; extractionMethod: UserFactExtractionMethod; sourceProduct?: string | null; sourceSessionId?: string | null; sourceMessageId?: string | null; expiresAt?: Date | null; }`
+- `FactAuditBy`: `{ actorId?: string; actorKind?: AuditActorKind; reason?: string; }`
+- `IdentityActor`: `{ userId: string; workspaceId: string; }`
+- `IdentityExport`: `{ audit: UserMemoryAuditRow[]; exportedAt: string; facts: UserFact[]; memories: UserMemory[]; snapshot: UserProfileSnapshot | null; user: { id: string; workspaceId: string; }; }`
+- `IdentityServiceErrorCode`: `"database_error" | "invalid_input" | "not_found"`
+- `PromptFact`: `{ category: string; confidence: number; key: string; value: unknown; }`
+- `RecordFactInput`: `FactAuditBy & { category: UserFactCategory; confidence: number; expiresAt?: Date | null; extractionMethod: UserFactExtractionMethod; importance?: number; key: string; sourceMessageId?: null | string; sourceProduct?: null | string; sourceSessionId?: null | string; value: unknown; }`
 - `RecordFactResult`: `{ fact: UserFact; written: boolean; }`
-- `RecordMemoryInput`: `{ kind: UserMemoryKind; content: string; importance?: number; sourceProduct?: string | null; sourceSessionId?: string | null; sourceMessageIds?: string[] | null; metadata?: Record<string, unknown> | null; by?: FactAuditBy; }`
-- `RenderFactsOptions`: `{ maxChars?: number; categories?: readonly string[]; minConfidence?: number; }`
-- `SaveProfileSnapshotInput`: `{ summary: string; summaryEn?: string | null; summaryMn?: string | null; factsDigest: unknown; activeGoals?: unknown; personalitySignals?: unknown; relationshipNotes?: unknown; synthesizedByModel?: string | null; synthesizedAt?: Date; nextSynthesisAt?: Date | null; triggerReason?: SynthesisTriggerReason | null; actorKi… (377 characters, sha256 661cc6866cf8)`
-- `UserFact`: `{ id: string; createdAt: Date; userId: string; expiresAt: Date | null; value: unknown; key: string; workspaceId: string; category: "value" | "interest" | "skill" | "goal" | "constraint" | "trait" | "preference" | "context" | "background"; confidence: number; importance: number; sourceProduct: string | null; sourceSessi… (507 characters, sha256 904942003582)`
-- `UserMemory`: `{ id: string; createdAt: Date; userId: string; metadata: unknown; workspaceId: string; content: string; kind: "conversation_summary" | "event" | "insight" | "preference_statement" | "decision" | "struggle" | "success"; importance: number; sourceProduct: string | null; sourceSessionId: string | null; embedding: number[]… (386 characters, sha256 12ea46ac6103)`
-- `UserMemoryAuditRow`: `{ id: string; createdAt: Date; userId: string | null; workspaceId: string | null; reason: string | null; targetKind: "fact" | "memory" | "snapshot"; targetId: string; action: "create" | "update" | "delete" | "view" | "export"; actorKind: "agent" | "user" | "system_job" | "admin"; actorId: string | null; beforeValue: un… (349 characters, sha256 7e3c448381ea)`
-- `UserProfileSnapshot`: `{ userId: string; workspaceId: string; version: number; summary: string; summaryEn: string | null; summaryMn: string | null; factsDigest: unknown; activeGoals: unknown; personalitySignals: unknown; relationshipNotes: unknown; synthesizedByModel: string | null; synthesizedAt: Date; nextSynthesisAt: Date | null; triggerR… (397 characters, sha256 ffa924802e48)`
+- `RecordMemoryInput`: `{ by?: FactAuditBy; content: string; importance?: number; kind: UserMemoryKind; metadata?: Record<string, unknown> | null; sourceMessageIds?: null | string[]; sourceProduct?: null | string; sourceSessionId?: null | string; }`
+- `RenderFactsOptions`: `{ categories?: readonly string[]; maxChars?: number; minConfidence?: number; }`
+- `SaveProfileSnapshotInput`: `{ activeGoals?: unknown; actorId?: string; actorKind?: AuditActorKind; factsDigest: unknown; nextSynthesisAt?: Date | null; personalitySignals?: unknown; reason?: string; relationshipNotes?: unknown; summary: string; summaryEn?: null | string; summaryMn?: null | string; synthesizedAt?: Date; synthesizedByModel?: null |… (377 characters, sha256 444dc9279c3b)`
+- `UserFact`: `{ category: "background" | "constraint" | "context" | "goal" | "interest" | "preference" | "skill" | "trait" | "value"; confidence: number; createdAt: Date; expiresAt: Date | null; extractionMethod: "explicit_user_input" | "inline_tool" | "llm_extraction" | "onboarding_form" | null; id: string; importance: number; key:… (507 characters, sha256 760e4efce2c7)`
+- `UserMemory`: `{ content: string; createdAt: Date; decayFactor: number; embedding: null | number[]; id: string; importance: number; kind: "conversation_summary" | "decision" | "event" | "insight" | "preference_statement" | "struggle" | "success"; metadata: unknown; sourceMessageIds: null | string[]; sourceProduct: null | string; sour… (386 characters, sha256 82760b34b2c2)`
+- `UserMemoryAuditRow`: `{ action: "create" | "delete" | "export" | "update" | "view"; actorId: null | string; actorKind: "admin" | "agent" | "system_job" | "user"; afterValue: unknown; beforeValue: unknown; createdAt: Date; id: string; reason: null | string; targetId: string; targetKind: "fact" | "memory" | "snapshot"; userId: null | string; … (349 characters, sha256 020337cd95c9)`
+- `UserProfileSnapshot`: `{ activeGoals: unknown; factsDigest: unknown; nextSynthesisAt: Date | null; personalitySignals: unknown; relationshipNotes: unknown; summary: string; summaryEn: null | string; summaryMn: null | string; synthesizedAt: Date; synthesizedByModel: null | string; triggerReason: "daily_cron" | "fact_threshold" | "manual" | "s… (397 characters, sha256 203f4ca5a9bb)`

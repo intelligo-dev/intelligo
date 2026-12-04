@@ -6,61 +6,61 @@
 
 ## function
 
-- `BaseLayout`: `({ preview, children }: BaseLayoutProps) => React.JSX.Element`
+- `BaseLayout`: `({ preview, children; }: BaseLayoutProps) => React.JSX.Element`
+- `PasswordResetEmail`: `({ userName, resetUrl,; }: PasswordResetEmailProps) => React.JSX.Element`
+- `PaymentFailedEmail`: `({ workspaceName, amount, updatePaymentUrl,; }: PaymentFailedEmailProps) => React.JSX.Element`
+- `QuotaWarningEmail`: `({ workspaceName, percentageUsed, used, allowance, upgradeUrl, isExceeded,; }: QuotaWarningEmailProps) => React.JSX.Element`
+- `SubscriptionConfirmedEmail`: `({ workspaceName, planName, amount, dashboardUrl,; }: SubscriptionConfirmedEmailProps) => React.JSX.Element`
+- `TrialExpiryEmail`: `({ workspaceName, expiryDate, daysRemaining, upgradeUrl,; }: TrialExpiryEmailProps) => React.JSX.Element`
+- `TrialWarningEmail`: `({ workspaceName, creditsRemaining, totalCredits, percentageRemaining, upgradeUrl, isDepleted,; }: TrialWarningEmailProps) => React.JSX.Element`
+- `VerifyEmailEmail`: `({ userName, verificationUrl,; }: VerifyEmailEmailProps) => React.JSX.Element`
+- `WelcomeEmail`: `({ userName, dashboardUrl; }: WelcomeEmailProps) => React.JSX.Element`
+- `WorkspaceInvitationEmail`: `({ inviterName, workspaceName, role, acceptUrl, declineUrl,; }: WorkspaceInvitationEmailProps) => React.JSX.Element`
 - `emailBrand`: `() => EmailBrand`
 - `getEmailProvider`: `() => EmailProvider`
-- `PasswordResetEmail`: `({ userName, resetUrl, }: PasswordResetEmailProps) => React.JSX.Element`
-- `PaymentFailedEmail`: `({ workspaceName, amount, updatePaymentUrl, }: PaymentFailedEmailProps) => React.JSX.Element`
-- `QuotaWarningEmail`: `({ workspaceName, percentageUsed, used, allowance, upgradeUrl, isExceeded, }: QuotaWarningEmailProps) => React.JSX.Element`
 - `resetEmailProviderCache`: `() => void`
 - `sendEmail`: `(params: SendEmailParams | SendEmailWithComponentParams) => Promise<SendEmailResult>`
-- `sendInvitationEmail`: `(params: { to: string; inviterName: string; workspaceName: string; role: string; acceptUrl: string; declineUrl: string; }) => Promise<SendEmailResult>`
-- `sendPasswordResetEmail`: `(params: { to: string; userName: string; resetUrl: string; }) => Promise<SendEmailResult>`
-- `sendPaymentFailedEmail`: `(params: { to: string; workspaceName: string; amount: string; updatePaymentUrl: string; }) => Promise<SendEmailResult>`
-- `sendQuotaWarningEmail`: `(params: { to: string; workspaceName: string; percentageUsed: number; used: Money; allowance: Money; upgradeUrl: string; isExceeded: boolean; }) => Promise<SendEmailResult>`
-- `sendSubscriptionConfirmedEmail`: `(params: { to: string; workspaceName: string; planName: string; amount: string; dashboardUrl: string; }) => Promise<SendEmailResult>`
-- `sendTrialExpiryEmail`: `(params: { to: string; workspaceName: string; expiryDate: string; daysRemaining: number; upgradeUrl: string; }) => Promise<SendEmailResult>`
-- `sendTrialWarningEmail`: `(params: { to: string; workspaceName: string; creditsRemaining: number; totalCredits: number; percentageRemaining: number; upgradeUrl: string; isDepleted: boolean; }) => Promise<SendEmailResult>`
+- `sendInvitationEmail`: `(params: { acceptUrl: string; declineUrl: string; inviterName: string; role: string; to: string; workspaceName: string; }) => Promise<SendEmailResult>`
+- `sendPasswordResetEmail`: `(params: { resetUrl: string; to: string; userName: string; }) => Promise<SendEmailResult>`
+- `sendPaymentFailedEmail`: `(params: { amount: string; to: string; updatePaymentUrl: string; workspaceName: string; }) => Promise<SendEmailResult>`
+- `sendQuotaWarningEmail`: `(params: { allowance: Money; isExceeded: boolean; percentageUsed: number; to: string; upgradeUrl: string; used: Money; workspaceName: string; }) => Promise<SendEmailResult>`
+- `sendSubscriptionConfirmedEmail`: `(params: { amount: string; dashboardUrl: string; planName: string; to: string; workspaceName: string; }) => Promise<SendEmailResult>`
+- `sendTrialExpiryEmail`: `(params: { daysRemaining: number; expiryDate: string; to: string; upgradeUrl: string; workspaceName: string; }) => Promise<SendEmailResult>`
+- `sendTrialWarningEmail`: `(params: { creditsRemaining: number; isDepleted: boolean; percentageRemaining: number; to: string; totalCredits: number; upgradeUrl: string; workspaceName: string; }) => Promise<SendEmailResult>`
 - `sendVerifyEmail`: `(params: { to: string; userName: string; verificationUrl: string; }) => Promise<SendEmailResult>`
-- `sendWelcomeEmail`: `(params: { to: string; userName: string; dashboardUrl: string; }) => Promise<SendEmailResult>`
+- `sendWelcomeEmail`: `(params: { dashboardUrl: string; to: string; userName: string; }) => Promise<SendEmailResult>`
 - `setEmailCopy`: `(next: EmailCopyResolver | null) => void`
 - `setEmailProvider`: `(provider: EmailProvider | null) => void`
-- `SubscriptionConfirmedEmail`: `({ workspaceName, planName, amount, dashboardUrl, }: SubscriptionConfirmedEmailProps) => React.JSX.Element`
-- `TrialExpiryEmail`: `({ workspaceName, expiryDate, daysRemaining, upgradeUrl, }: TrialExpiryEmailProps) => React.JSX.Element`
-- `TrialWarningEmail`: `({ workspaceName, creditsRemaining, totalCredits, percentageRemaining, upgradeUrl, isDepleted, }: TrialWarningEmailProps) => React.JSX.Element`
-- `VerifyEmailEmail`: `({ userName, verificationUrl, }: VerifyEmailEmailProps) => React.JSX.Element`
-- `WelcomeEmail`: `({ userName, dashboardUrl }: WelcomeEmailProps) => React.JSX.Element`
-- `WorkspaceInvitationEmail`: `({ inviterName, workspaceName, role, acceptUrl, declineUrl, }: WorkspaceInvitationEmailProps) => React.JSX.Element`
 
 ## class
 
-- `ConsoleProvider`: `{ send }`
-- `LoopsProvider`: `{ apiKey, resolveTransactionalId, send, timeoutMs, transactionalIds }`
-- `ResendProvider`: `{ client, send, timeoutMs }`
+- `ConsoleProvider`: `{ send; }`
+- `LoopsProvider`: `{ apiKey, resolveTransactionalId, send, timeoutMs, transactionalIds; }`
+- `ResendProvider`: `{ client, send, timeoutMs; }`
 
 ## interface
 
-- `BaseLayoutProps`: `{ children, preview }`
-- `EmailProvider`: `{ send }`
-- `EmailSendParams`: `{ from, html, replyTo, subject, template, to }`
-- `EmailTemplateRef`: `{ key, variables }`
-- `PasswordResetEmailProps`: `{ resetUrl, userName }`
-- `PaymentFailedEmailProps`: `{ amount, updatePaymentUrl, workspaceName }`
-- `QuotaWarningEmailProps`: `{ allowance, isExceeded, percentageUsed, upgradeUrl, used, workspaceName }`
-- `SendEmailParams`: `{ from, html, locale, replyTo, subject, template, to }`
-- `SendEmailResult`: `{ error, id, success }`
-- `SendEmailWithComponentParams`: `{ from, locale, react, replyTo, subject, template, to }`
-- `SubscriptionConfirmedEmailProps`: `{ amount, dashboardUrl, planName, workspaceName }`
-- `TrialExpiryEmailProps`: `{ daysRemaining, expiryDate, upgradeUrl, workspaceName }`
-- `TrialWarningEmailProps`: `{ creditsRemaining, isDepleted, percentageRemaining, totalCredits, upgradeUrl, workspaceName }`
-- `VerifyEmailEmailProps`: `{ userName, verificationUrl }`
-- `WelcomeEmailProps`: `{ dashboardUrl, userName }`
-- `WorkspaceInvitationEmailProps`: `{ acceptUrl, declineUrl, inviterName, role, workspaceName }`
+- `BaseLayoutProps`: `{ children, preview; }`
+- `EmailProvider`: `{ send; }`
+- `EmailSendParams`: `{ from, html, replyTo, subject, template, to; }`
+- `EmailTemplateRef`: `{ key, variables; }`
+- `PasswordResetEmailProps`: `{ resetUrl, userName; }`
+- `PaymentFailedEmailProps`: `{ amount, updatePaymentUrl, workspaceName; }`
+- `QuotaWarningEmailProps`: `{ allowance, isExceeded, percentageUsed, upgradeUrl, used, workspaceName; }`
+- `SendEmailParams`: `{ from, html, locale, replyTo, subject, template, to; }`
+- `SendEmailResult`: `{ error, id, success; }`
+- `SendEmailWithComponentParams`: `{ from, locale, react, replyTo, subject, template, to; }`
+- `SubscriptionConfirmedEmailProps`: `{ amount, dashboardUrl, planName, workspaceName; }`
+- `TrialExpiryEmailProps`: `{ daysRemaining, expiryDate, upgradeUrl, workspaceName; }`
+- `TrialWarningEmailProps`: `{ creditsRemaining, isDepleted, percentageRemaining, totalCredits, upgradeUrl, workspaceName; }`
+- `VerifyEmailEmailProps`: `{ userName, verificationUrl; }`
+- `WelcomeEmailProps`: `{ dashboardUrl, userName; }`
+- `WorkspaceInvitationEmailProps`: `{ acceptUrl, declineUrl, inviterName, role, workspaceName; }`
 
 ## type
 
-- `EmailBrand`: `{ name: string; supportEmail: string | null; }`
-- `EmailCopy`: `{ subject?: string; react?: React.ReactElement; html?: string; }`
-- `EmailCopyRequest`: `{ key: string; variables: Record<string, string | number>; to: string | string[]; locale: string | null; }`
-- `EmailCopyResolver`: `(email: EmailCopyRequest) => EmailCopy | null | undefined | Promise<EmailCopy | null | undefined>`
-- `EmailProviderName`: `"custom" | "resend" | "loops" | "console"`
+- `EmailBrand`: `{ name: string; supportEmail: null | string; }`
+- `EmailCopy`: `{ html?: string; react?: React.ReactElement; subject?: string; }`
+- `EmailCopyRequest`: `{ key: string; locale: null | string; to: string | string[]; variables: Record<string, string | number>; }`
+- `EmailCopyResolver`: `(email: EmailCopyRequest) => EmailCopy | Promise<EmailCopy | null | undefined> | null | undefined`
+- `EmailProviderName`: `"console" | "custom" | "loops" | "resend"`

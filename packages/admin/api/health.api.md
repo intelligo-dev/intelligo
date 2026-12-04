@@ -13,6 +13,6 @@
 
 ## type
 
-- `HealthStatus`: `"ok" | "degraded" | "down" | "unconfigured"`
-- `IntegrationHealth`: `{ key: string; label: string; status: HealthStatus; detail: string; metrics?: Record<string, number | string>; }`
-- `IntegrationProbe`: `{ key: string; label: string; check: () => Promise<Omit<IntegrationHealth, "key" | "label">>; }`
+- `HealthStatus`: `"degraded" | "down" | "ok" | "unconfigured"`
+- `IntegrationHealth`: `{ detail: string; key: string; label: string; metrics?: Record<string, number | string>; status: HealthStatus; }`
+- `IntegrationProbe`: `{ check: () => Promise<Omit<IntegrationHealth, "key" | "label">>; key: string; label: string; }`

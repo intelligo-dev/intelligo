@@ -17,15 +17,15 @@
 - `extractText`: `(parts: ReadonlyArray<unknown>) => string`
 - `getChatQuotaState`: `(options: { modelId: string; upgradeHref: string; workspaceId?: string; }) => Promise<ChatQuotaState | null>`
 - `getChatQuotaStates`: `(options: { modelIds: readonly string[]; upgradeHref: string; workspaceId?: string; }) => Promise<Record<string, ChatQuotaState>>`
-- `isChatDataPart`: `<NAME extends ChatDataPartName>(part: unknown, name: NAME) => part is { type: `data-${NAME}`; id?: string; data: ChatDataParts[NAME]; }`
+- `isChatDataPart`: `<NAME extends ChatDataPartName>(part: unknown, name: NAME) => part is { data: ChatDataParts[NAME]; id?: string; type: `data-${ NAME; }`; }`
 - `isChatTurnRefusal`: `(error: unknown) => error is ChatTurnRefusal`
 - `lastUserMessage`: `(messages: ReadonlyArray<UIMessage>) => UIMessage | null`
-- `numberCheckStream`: `({ sources, note, onUnknown, reader, }: NumberCheckStreamOptions) => TransformStream<UIMessageChunk, UIMessageChunk>`
+- `numberCheckStream`: `({ sources, note, onUnknown, reader,; }: NumberCheckStreamOptions) => TransformStream<UIMessageChunk, UIMessageChunk>`
 - `onRecord`: `(incoming: readonly MessageLike[], stored: readonly MessageLike[]) => MessageLike[]`
-- `parseChatBody`: `(json: unknown, options: { maxMessageLength: number; attachments: ChatAttachmentPolicy | false; }) => ParsedChatBody`
+- `parseChatBody`: `(json: unknown, options: { attachments: ChatAttachmentPolicy | false; maxMessageLength: number; }) => ParsedChatBody`
 - `parseChatError`: `(error: unknown) => ChatErrorBody | null`
 - `pickUsage`: `(usage: ReportedUsage | undefined) => TokenUsage`
-- `recordChatFeedback`: `(config: Pick<ChatServerConfig, "onTurn">, actor: ChatActor, params: { conversationId: string; messageId: string; vote: ChatFeedback; reason?: string; }) => Promise<RecordChatFeedbackResult>`
+- `recordChatFeedback`: `(config: Pick<ChatServerConfig, "onTurn">, actor: ChatActor, params: { conversationId: string; messageId: string; reason?: string; vote: ChatFeedback; }) => Promise<RecordChatFeedbackResult>`
 - `sanitizeForShare`: `(messages: ReadonlyArray<UIMessage>, policy?: SharePolicy) => UIMessage[]`
 - `sourcesOf`: `(system: string | undefined, messages: readonly MessageLike[]) => NumberSources`
 - `sumStepUsage`: `(steps: ReadonlyArray<{ usage?: TokenUsage; }>) => TokenUsage`
@@ -44,73 +44,73 @@
 
 ## class
 
-- `ChatTurnRefusal`: `{ message, name, reasonCode, stack, status }`
+- `ChatTurnRefusal`: `{ message, name, reasonCode, stack, status; }`
 
 ## interface
 
-- `ChatActor`: `{ userId, workspaceId }`
-- `ChatAgentConfig`: `{ activeTools, capability, fallbackModelIds, featureKey, generation, id, maxSteps, modelId, providerOptions, stopWhen, systemPrompt, tools }`
-- `ChatGenerationOptions`: `{ experimental_transform, frequencyPenalty, headers, maxOutputTokens, maxRetries, onStepEnd, prepareStep, presencePenalty, reasoning, seed, stopSequences, telemetry, temperature, toolChoice, topK, topP }`
-- `ChatModelsConfig`: `{ options }`
-- `ChatNumberCheck`: `{ note, onUnknown, vocabularies }`
-- `ChatServerConfig`: `{ agent, attachments, authenticate, capability, cors, deriveTitle, executions, featureKey, maxBodyBytes, maxMessageLength, maxSteps, messageMetadata, messages, metadata, model, models, normalizeUsage, numberCheck, onRequest, onTurn, persist, prepareMessages, rateLimit, reasoning, resolveAgent, sources, streamTurn, wind… (327 characters, sha256 167e7ce1fdc7)`
-- `ChatTurn`: `{ addUsage, agent, answeredBy, body, conversation, conversationId, executionId, history, request, requestId, state, trigger, updateMetadata, userId, workspaceId, write }`
-- `ChatTurnContext`: `{ addUsage, answeredBy, body, conversation, conversationId, executionId, request, requestId, state, trigger, updateMetadata, userId, workspaceId, write }`
-- `ChatTurnEvents`: `{ approval, complete, fail, feedback, refuse, start, step }`
-- `ChatUsageOptions`: `{ capability, model }`
-- `MessageLike`: `{ parts, role }`
-- `NumberCheckStreamOptions`: `{ note, onUnknown, reader, sources }`
-- `NumberReader`: `{ addJson, addText, spelledAmounts, unknownNumbers }`
-- `NumberSources`: `{ outputs, text }`
-- `NumberVocabulary`: `{ after, before, letter, scales, spelled }`
-- `PreparedTurn`: `{ messages, system }`
-- `RateLimitDecision`: `{ allowed, limit, remaining, resetAt, retryAfterSeconds }`
-- `ResolvedAgent`: `{ activeTools, capability, fallbackModelIds, featureKey, generation, id, maxSteps, modelId, providerOptions, stopWhen, systemPrompt, tools }`
-- `TurnStream`: `{ stream, usage }`
+- `ChatActor`: `{ userId, workspaceId; }`
+- `ChatAgentConfig`: `{ activeTools, capability, fallbackModelIds, featureKey, generation, id, maxSteps, modelId, providerOptions, stopWhen, systemPrompt, tools; }`
+- `ChatGenerationOptions`: `{ experimental_transform, frequencyPenalty, headers, maxOutputTokens, maxRetries, onStepEnd, prepareStep, presencePenalty, reasoning, seed, stopSequences, telemetry, temperature, toolChoice, topK, topP; }`
+- `ChatModelsConfig`: `{ options; }`
+- `ChatNumberCheck`: `{ note, onUnknown, vocabularies; }`
+- `ChatServerConfig`: `{ agent, attachments, authenticate, capability, cors, deriveTitle, executions, featureKey, maxBodyBytes, maxMessageLength, maxSteps, messageMetadata, messages, metadata, model, models, normalizeUsage, numberCheck, onRequest, onTurn, persist, prepareMessages, rateLimit, reasoning, resolveAgent, sources, streamTurn, wind… (328 characters, sha256 a2d0481fb1b2)`
+- `ChatTurn`: `{ addUsage, agent, answeredBy, body, conversation, conversationId, executionId, history, request, requestId, state, trigger, updateMetadata, userId, workspaceId, write; }`
+- `ChatTurnContext`: `{ addUsage, answeredBy, body, conversation, conversationId, executionId, request, requestId, state, trigger, updateMetadata, userId, workspaceId, write; }`
+- `ChatTurnEvents`: `{ approval, complete, fail, feedback, refuse, start, step; }`
+- `ChatUsageOptions`: `{ capability, model; }`
+- `MessageLike`: `{ parts, role; }`
+- `NumberCheckStreamOptions`: `{ note, onUnknown, reader, sources; }`
+- `NumberReader`: `{ addJson, addText, spelledAmounts, unknownNumbers; }`
+- `NumberSources`: `{ outputs, text; }`
+- `NumberVocabulary`: `{ after, before, letter, scales, spelled; }`
+- `PreparedTurn`: `{ messages, system; }`
+- `RateLimitDecision`: `{ allowed, limit, remaining, resetAt, retryAfterSeconds; }`
+- `ResolvedAgent`: `{ activeTools, capability, fallbackModelIds, featureKey, generation, id, maxSteps, modelId, providerOptions, stopWhen, systemPrompt, tools; }`
+- `TurnStream`: `{ stream, usage; }`
 
 ## type
 
-- `ArtifactWriter`: `{ readonly id: string; append: (delta: string) => void; finish: (result?: { documentId?: string; version?: number; content?: string; title?: string; }) => void; fail: (error: unknown) => void; readonly content: string; }`
-- `ArtifactWriterOptions`: `{ kind: string; title: string; id?: string; }`
-- `ChatAgentData`: `{ id: string; name: string; status: "started" | "completed" | "failed"; parentId?: string; summary?: string; }`
-- `ChatArtifactData`: `{ id: string; kind: string; title: string; status: "streaming" | "ready" | "error"; documentId?: string; version?: number; content?: string; delta?: string; error?: string; }`
-- `ChatAttachmentHandler`: `{ GET: (request: Request, context: { params: { id: string; } | Promise<{ id: string; }>; }) => Promise<Response>; }`
-- `ChatAttachmentPolicy`: `{ accept: readonly string[]; maxBytes?: number; mode?: "inline" | "stored"; urlFor?: (id: string) => string; extractText?: (file: { id: string; filename: string; mediaType: string; bytes: () => Promise<Uint8Array>; }) => Promise<string | null>; rateLimit?: false | ((actor: { workspaceId: string; userId: string; }) => P… (542 characters, sha256 a00b39936ecd)`
-- `ChatAuthorizationData`: `{ id: string; name: string; status: "required" | "completed"; description?: string; instructions?: string; url?: string; }`
-- `ChatBody`: `{ id: string; messages: UIMessage[]; trigger: "submit-message" | "regenerate-message" | undefined; messageId: string | undefined; replaces: string | undefined; extra: Record<string, unknown>; }`
-- `ChatCompactionData`: `{ status: "requested" | "completed"; }`
-- `ChatDataChunk`: `{ type: "data-chat-title"; id?: string; data: string; transient?: boolean; } | { type: "data-chat-status"; id?: string; data: ChatStatusData; transient?: boolean; } | { type: "data-chat-task"; id?: string; data: ChatTaskData; transient?: boolean; } | { type: "data-chat-agent"; id?: string; data: ChatAgentData; transien… (797 characters, sha256 ee7e39f1623a)`
-- `ChatDataPart`: `{ type: "data-chat-title"; id?: string; data: string; } | { type: "data-chat-status"; id?: string; data: ChatStatusData; } | { type: "data-chat-task"; id?: string; data: ChatTaskData; } | { type: "data-chat-agent"; id?: string; data: ChatAgentData; } | { type: "data-chat-artifact"; id?: string; data: ChatArtifactData; … (608 characters, sha256 7478f7cf0e87)`
+- `ArtifactWriter`: `{ append: (delta: string) => void; fail: (error: unknown) => void; finish: (result?: { content?: string; documentId?: string; title?: string; version?: number; }) => void; readonly content: string; readonly id: string; }`
+- `ArtifactWriterOptions`: `{ id?: string; kind: string; title: string; }`
+- `ChatAgentData`: `{ id: string; name: string; parentId?: string; status: "completed" | "failed" | "started"; summary?: string; }`
+- `ChatArtifactData`: `{ content?: string; delta?: string; documentId?: string; error?: string; id: string; kind: string; status: "error" | "ready" | "streaming"; title: string; version?: number; }`
+- `ChatAttachmentHandler`: `{ GET: (request: Request, context: { params: Promise<{ id: string; }> | { id: string; }; }) => Promise<Response>; }`
+- `ChatAttachmentPolicy`: `{ accept: readonly string[]; admitUpload?: (actor: { userId: string; workspaceId: string; }, file: { filename: string; mediaType: string; size: number; }) => boolean | Promise<boolean>; extractText?: (file: { bytes: () => Promise<Uint8Array>; filename: string; id: string; mediaType: string; }) => Promise<string | null>… (542 characters, sha256 53ea1fa85c53)`
+- `ChatAuthorizationData`: `{ description?: string; id: string; instructions?: string; name: string; status: "completed" | "required"; url?: string; }`
+- `ChatBody`: `{ extra: Record<string, unknown>; id: string; messageId: string | undefined; messages: UIMessage[]; replaces: string | undefined; trigger: "regenerate-message" | "submit-message" | undefined; }`
+- `ChatCompactionData`: `{ status: "completed" | "requested"; }`
+- `ChatDataChunk`: `{ data: ChatAgentData; id?: string; transient?: boolean; type: "data-chat-agent"; } | { data: ChatArtifactData; id?: string; transient?: boolean; type: "data-chat-artifact"; } | { data: ChatAuthorizationData; id?: string; transient?: boolean; type: "data-chat-authorization"; } | { data: ChatCompactionData; id?: string;… (797 characters, sha256 d15abe0bc080)`
+- `ChatDataPart`: `{ data: ChatAgentData; id?: string; type: "data-chat-agent"; } | { data: ChatArtifactData; id?: string; type: "data-chat-artifact"; } | { data: ChatAuthorizationData; id?: string; type: "data-chat-authorization"; } | { data: ChatCompactionData; id?: string; type: "data-chat-compaction"; } | { data: ChatQuestionData; id… (608 characters, sha256 240339e04403)`
 - `ChatDataPartName`: `keyof ChatDataParts`
-- `ChatDataParts`: `{ "chat-title": string; "chat-status": ChatStatusData; "chat-task": ChatTaskData; "chat-agent": ChatAgentData; "chat-artifact": ChatArtifactData; "chat-question": ChatQuestionData; "chat-authorization": ChatAuthorizationData; "chat-compaction": ChatCompactionData; "chat-result": unknown; }`
-- `ChatErrorBody`: `{ error: string; code: ChatErrorCode; reasonCode?: string; retryAfterSeconds?: number; requestId?: string; }`
-- `ChatErrorCode`: `"BAD_REQUEST" | "UNAUTHORIZED" | "QUOTA_EXCEEDED" | "FEATURE_GATED" | "NOT_FOUND" | "RATE_LIMITED" | "INTERNAL" | "BILLING_NOT_CONFIGURED" | "MODEL_UNAVAILABLE" | "SPEND_CAP_REACHED" | "REFUSED"`
-- `ChatFeedback`: `"up" | "down" | null`
-- `ChatHandler`: `{ POST: (request: Request) => Promise<Response>; DELETE: (request: Request) => Promise<Response>; GET: (request: Request) => Promise<Response>; OPTIONS: (request: Request) => Promise<Response>; }`
-- `ChatMessageKey`: `"invalidBody" | "messageTooLong" | "attachmentRejected" | "unauthorized" | "rateLimited" | "featureGated" | "notFound" | "quotaExceeded" | "billingNotConfigured" | "modelUnavailable" | "spendCapReached" | "workspaceBusy" | "internalError" | "streamError"`
-- `ChatMessageMetadata`: `{ modelId?: string; usage?: TokenUsage; finishedAt?: string; stopReason?: "hold_refused" | "aborted"; stopCode?: string; vote?: "up" | "down"; }`
-- `ChatMessageParams`: `{ [x: string]: string | number; }`
+- `ChatDataParts`: `{ "chat-agent": ChatAgentData; "chat-artifact": ChatArtifactData; "chat-authorization": ChatAuthorizationData; "chat-compaction": ChatCompactionData; "chat-question": ChatQuestionData; "chat-result": unknown; "chat-status": ChatStatusData; "chat-task": ChatTaskData; "chat-title": string; }`
+- `ChatErrorBody`: `{ code: ChatErrorCode; error: string; reasonCode?: string; requestId?: string; retryAfterSeconds?: number; }`
+- `ChatErrorCode`: `"BAD_REQUEST" | "BILLING_NOT_CONFIGURED" | "FEATURE_GATED" | "INTERNAL" | "MODEL_UNAVAILABLE" | "NOT_FOUND" | "QUOTA_EXCEEDED" | "RATE_LIMITED" | "REFUSED" | "SPEND_CAP_REACHED" | "UNAUTHORIZED"`
+- `ChatFeedback`: `"down" | "up" | null`
+- `ChatHandler`: `{ DELETE: (request: Request) => Promise<Response>; GET: (request: Request) => Promise<Response>; OPTIONS: (request: Request) => Promise<Response>; POST: (request: Request) => Promise<Response>; }`
+- `ChatMessageKey`: `"attachmentRejected" | "billingNotConfigured" | "featureGated" | "internalError" | "invalidBody" | "messageTooLong" | "modelUnavailable" | "notFound" | "quotaExceeded" | "rateLimited" | "spendCapReached" | "streamError" | "unauthorized" | "workspaceBusy"`
+- `ChatMessageMetadata`: `{ finishedAt?: string; modelId?: string; stopCode?: string; stopReason?: "aborted" | "hold_refused"; usage?: TokenUsage; vote?: "down" | "up"; }`
+- `ChatMessageParams`: `{ [x: string]: number | string; }`
 - `ChatMessages`: `(key: ChatMessageKey, params?: ChatMessageParams) => string`
-- `ChatModelOption`: `{ id: string; label: string; description?: string; featureKey?: string; }`
-- `ChatQuestionData`: `{ id: string; prompt: string; options?: ChatQuestionOption[]; allowFreeform?: boolean; multiple?: boolean; answered?: boolean; answer?: string; }`
-- `ChatQuestionOption`: `{ id: string; label: string; description?: string; }`
-- `ChatQuotaState`: `{ allowed: boolean; reason: string | null; code: string | null; remaining: number; estimated: number; upgradeHref: string; }`
-- `ChatStatusData`: `{ label: string; phase?: "thinking" | "searching" | "tool" | "writing"; done?: boolean; }`
-- `ChatTaskData`: `{ id: string; title: string; status: ChatTaskStatus; items?: ChatTaskItem[]; }`
-- `ChatTaskItem`: `{ id: string; title: string; status: ChatTaskStatus; }`
-- `ChatTaskStatus`: `"failed" | "pending" | "in_progress" | "done"`
+- `ChatModelOption`: `{ description?: string; featureKey?: string; id: string; label: string; }`
+- `ChatQuestionData`: `{ allowFreeform?: boolean; answer?: string; answered?: boolean; id: string; multiple?: boolean; options?: ChatQuestionOption[]; prompt: string; }`
+- `ChatQuestionOption`: `{ description?: string; id: string; label: string; }`
+- `ChatQuotaState`: `{ allowed: boolean; code: null | string; estimated: number; reason: null | string; remaining: number; upgradeHref: string; }`
+- `ChatStatusData`: `{ done?: boolean; label: string; phase?: "searching" | "thinking" | "tool" | "writing"; }`
+- `ChatTaskData`: `{ id: string; items?: ChatTaskItem[]; status: ChatTaskStatus; title: string; }`
+- `ChatTaskItem`: `{ id: string; status: ChatTaskStatus; title: string; }`
+- `ChatTaskStatus`: `"done" | "failed" | "in_progress" | "pending"`
 - `ChatTurnRefusalStatus`: `400 | 403 | 422`
 - `ChatUIMessage`: `UIMessage<ChatMessageMetadata, ChatDataParts, UITools>`
-- `ChatUIMessageChunk`: `{ type: "text-start"; id: string; providerMetadata?: ProviderMetadata; } | { type: "text-delta"; delta: string; id: string; providerMetadata?: ProviderMetadata; } | { type: "text-end"; citations?: Array<Citation>; id: string; providerMetadata?: ProviderMetadata; } | { type: "reasoning-start"; id: string; providerMetada… (3136 characters, sha256 5fe3f39766c9)`
+- `ChatUIMessageChunk`: `DataUIMessageChunk<ChatDataParts> | { approvalDescriptor?: unknown; approvalId: string; inputSchemaInput?: unknown; isAutomatic?: boolean; reason?: string; signature?: string; toolCallId: string; type: "tool-approval-request"; } | { approvalId: string; approved: boolean; providerExecuted?: boolean; providerMetadata?: P… (3142 characters, sha256 ac9021737d5f)`
 - `ChatUploadHandler`: `{ POST: (request: Request) => Promise<Response>; }`
-- `ChatUploadResult`: `{ id: string; url: string; filename: string; mediaType: string; size: number; }`
-- `ConversationWindow`: `{ windowed: UIMessage[]; pruned: UIMessage[]; }`
+- `ChatUploadResult`: `{ filename: string; id: string; mediaType: string; size: number; url: string; }`
+- `ConversationWindow`: `{ pruned: UIMessage[]; windowed: UIMessage[]; }`
 - `ConversationWindowOptions`: `{ maxMessages: number; maxTokens?: number; }`
 - `KnownNumbers`: `Map<string, Set<string | null>>`
 - `NumberUnit`: `string`
-- `ParsedChatBody`: `{ ok: true; body: ChatBody; } | { ok: false; rejection: ChatBodyRejection; }`
+- `ParsedChatBody`: `{ body: ChatBody; ok: true; } | { ok: false; rejection: ChatBodyRejection; }`
 - `ProviderOptions`: `{ [x: string]: JSONObject; }`
-- `RecordChatFeedbackResult`: `{ ok: true; } | { ok: false; code: "not_found" | "database_error"; }`
-- `SharePolicy`: `{ keepToolOutput?: readonly string[]; keepDataParts?: readonly string[]; keepReasoning?: boolean; }`
-- `StreamTurn`: `(turn: ChatTurn, prepared: PreparedTurn, context: { modelId: string; abortSignal: AbortSignal; writer: UIMessageStreamWriter<ChatUIMessage>; reasoning: boolean; sources: boolean; }) => TurnStream | Promise<TurnStream>`
-- `TokenUsage`: `{ inputTokens?: number; outputTokens?: number; totalTokens?: number; cacheReadTokens?: number; cacheWriteTokens?: number; }`
+- `RecordChatFeedbackResult`: `{ code: "database_error" | "not_found"; ok: false; } | { ok: true; }`
+- `SharePolicy`: `{ keepDataParts?: readonly string[]; keepReasoning?: boolean; keepToolOutput?: readonly string[]; }`
+- `StreamTurn`: `(turn: ChatTurn, prepared: PreparedTurn, context: { abortSignal: AbortSignal; modelId: string; reasoning: boolean; sources: boolean; writer: UIMessageStreamWriter<ChatUIMessage>; }) => TurnStream | Promise<TurnStream>`
+- `TokenUsage`: `{ cacheReadTokens?: number; cacheWriteTokens?: number; inputTokens?: number; outputTokens?: number; totalTokens?: number; }`

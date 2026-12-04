@@ -24,7 +24,7 @@
 ## type
 
 - `ChainProblem`: `{ level: "error" | "warn"; message: string; }`
-- `CheckResult`: `{ name: string; status: "ok" | "warn" | "error"; detail: string; }`
-- `DoctorOptions`: `{ root?: string; requires?: RegistryRequires | null; env?: NodeJS.ProcessEnv; }`
-- `MigrateCheckResult`: `{ chain: string[]; applied: string[]; pending: string[]; unknown: string[]; unmanaged: boolean; legacy: string[]; legacyChainLength: number; legacyMissing: string[]; adoptable: boolean; }`
-- `MigrationChain`: `{ dir: string; files: string[]; journalTags: string[]; unregistered: string[]; missing: string[]; }`
+- `CheckResult`: `{ detail: string; name: string; status: "error" | "ok" | "warn"; }`
+- `DoctorOptions`: `{ env?: NodeJS.ProcessEnv; requires?: RegistryRequires | null; root?: string; }`
+- `MigrateCheckResult`: `{ adoptable: boolean; applied: string[]; chain: string[]; legacy: string[]; legacyChainLength: number; legacyMissing: string[]; pending: string[]; unknown: string[]; unmanaged: boolean; }`
+- `MigrationChain`: `{ dir: string; files: string[]; journalTags: string[]; missing: string[]; unregistered: string[]; }`

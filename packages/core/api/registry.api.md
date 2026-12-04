@@ -12,4 +12,4 @@
 
 ## type
 
-- `DescribedRegistry`: `{ key: string; kind: "map" | "ref"; bound: boolean; size: number; }`
+- `DescribedRegistry`: `{ bound: boolean; key: string; kind: "map" | "ref"; size: number; }`

@@ -9,7 +9,7 @@
 - `clearAuditSinks`: `() => void`
 - `countAuditEvents`: `(options?: Omit<QueryAuditEventsOptions, "limit" | "offset">) => Promise<number>`
 - `eraseActorFromAuditEvents`: `(userId: string) => Promise<number>`
-- `queryAuditEvents`: `(options?: QueryAuditEventsOptions) => Promise<{ id: string; workspaceId: string | null; actorId: string | null; actorEmail: string | null; actorKind: string; action: string; resourceKind: string; resourceId: string | null; outcome: string; metadata: Record<string, unknown> | null; createdAt: Date; }[]>`
+- `queryAuditEvents`: `(options?: QueryAuditEventsOptions) => Promise<{ action: string; actorEmail: null | string; actorId: null | string; actorKind: string; createdAt: Date; id: string; metadata: Record<string, unknown> | null; outcome: string; resourceId: null | string; resourceKind: string; workspaceId: null | string; }[]>`
 - `recordAuditEvent`: `(event: AuditEventInput) => Promise<void>`
 - `recordAuditEventOrThrow`: `(event: AuditEventInput) => Promise<void>`
 - `recordSecurityEvent`: `(event: SecurityEventInput) => Promise<void>`
@@ -18,22 +18,22 @@
 
 ## const
 
-- `auditEvents`: `PgTableWithColumns<{ name: "audit_events"; schema: undefined; columns: { id: import("drizzle-orm/pg-core").PgColumn<{ name: "id"; tableName: "audit_events"; dataType: "string"; columnType: "PgText"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: true; isAutoincrement: false; hasRunti… (4391 characters, sha256 ac1bbc66b785)`
+- `auditEvents`: `PgTableWithColumns<{ columns: { action: import("drizzle-orm/pg-core").PgColumn<{ baseColumn: never; columnType: "PgText"; data: string; dataType: "string"; driverParam: string; enumValues: [string, ...string[]]; generated: undefined; hasDefault: false; hasRuntimeDefault: false; identity: undefined; isAutoincrement: fal… (4391 characters, sha256 e5ccfdb455f1)`
 
 ## type
 
-- `AuditActorKind`: `"user" | "system" | "support"`
-- `AuditEvent`: `{ workspaceId: string | null; action: string; resourceKind: string; resourceId: string | null; id: string; actorId: string | null; actorEmail: string | null; actorKind: string; outcome: string; metadata: Record<string, unknown> | null; createdAt: Date; }`
-- `AuditEventInput`: `{ workspaceId?: string | null; actorId?: string | null; actorKind?: AuditActorKind; action: string; resourceKind: string; resourceId?: string | null; outcome?: AuditOutcome; metadata?: Record<string, unknown>; }`
-- `AuditOutcome`: `"ok" | "failed"`
+- `AuditActorKind`: `"support" | "system" | "user"`
+- `AuditEvent`: `{ action: string; actorEmail: null | string; actorId: null | string; actorKind: string; createdAt: Date; id: string; metadata: Record<string, unknown> | null; outcome: string; resourceId: null | string; resourceKind: string; workspaceId: null | string; }`
+- `AuditEventInput`: `{ action: string; actorId?: null | string; actorKind?: AuditActorKind; metadata?: Record<string, unknown>; outcome?: AuditOutcome; resourceId?: null | string; resourceKind: string; workspaceId?: null | string; }`
+- `AuditOutcome`: `"failed" | "ok"`
 - `AuditSink`: `(event: RecordedAuditEvent) => Promise<void> | void`
-- `InsertAuditEvent`: `{ action: string; resourceKind: string; id: string; workspaceId?: string | null | undefined; resourceId?: string | null | undefined; actorId?: string | null | undefined; actorEmail?: string | null | undefined; actorKind?: string | undefined; outcome?: string | undefined; metadata?: Record<string, unknown> | null | unde… (358 characters, sha256 359f00b0d319)`
-- `InsertUserMemoryAudit`: `{ action: "create" | "update" | "delete" | "view" | "export"; id: string; actorKind: "user" | "agent" | "system_job" | "admin"; targetKind: "fact" | "memory" | "snapshot"; targetId: string; workspaceId?: string | null | undefined; actorId?: string | null | undefined; createdAt?: Date | undefined; userId?: string | null… (416 characters, sha256 5bcabb548da6)`
-- `MemoryAuditAction`: `"create" | "update" | "delete" | "view" | "export"`
-- `MemoryAuditActorKind`: `"user" | "agent" | "system_job" | "admin"`
+- `InsertAuditEvent`: `{ action: string; actorEmail?: null | string | undefined; actorId?: null | string | undefined; actorKind?: string | undefined; createdAt?: Date | undefined; id: string; metadata?: Record<string, unknown> | null | undefined; outcome?: string | undefined; resourceId?: null | string | undefined; resourceKind: string; work… (358 characters, sha256 9f340693a856)`
+- `InsertUserMemoryAudit`: `{ action: "create" | "delete" | "export" | "update" | "view"; actorId?: null | string | undefined; actorKind: "admin" | "agent" | "system_job" | "user"; afterValue?: unknown; beforeValue?: unknown; createdAt?: Date | undefined; id: string; reason?: null | string | undefined; targetId: string; targetKind: "fact" | "memo… (416 characters, sha256 0d80d486192b)`
+- `MemoryAuditAction`: `"create" | "delete" | "export" | "update" | "view"`
+- `MemoryAuditActorKind`: `"admin" | "agent" | "system_job" | "user"`
 - `MemoryAuditTargetKind`: `"fact" | "memory" | "snapshot"`
-- `QueryAuditEventsOptions`: `{ workspaceId?: string; action?: string; resourceKind?: string; resourceId?: string; before?: Date; limit?: number; offset?: number; }`
-- `RecordedAuditEvent`: `{ id: string; workspaceId: string | null; actorId: string | null; actorKind: string; action: string; resourceKind: string; resourceId: string | null; outcome: string; metadata: Record<string, unknown> | null; createdAt: Date; }`
-- `RecordMemoryAuditInput`: `{ userId: string; workspaceId: string; targetKind: AuditTargetKind; targetId: string; action: AuditAction; actorKind: AuditActorKind; actorId?: string; beforeValue?: unknown; afterValue?: unknown; reason?: string; }`
-- `SecurityEventInput`: `{ action: string; workspaceId: string; actorId: string; impersonatedBy?: string | null; resource: { kind: string; id?: string; }; metadata?: Record<string, unknown>; }`
-- `UserMemoryAuditRow`: `{ workspaceId: string | null; action: "create" | "update" | "delete" | "view" | "export"; id: string; actorId: string | null; actorKind: "user" | "agent" | "system_job" | "admin"; createdAt: Date; userId: string | null; targetKind: "fact" | "memory" | "snapshot"; targetId: string; beforeValue: unknown; afterValue: unkn… (349 characters, sha256 b7f7d9b8b781)`
+- `QueryAuditEventsOptions`: `{ action?: string; before?: Date; limit?: number; offset?: number; resourceId?: string; resourceKind?: string; workspaceId?: string; }`
+- `RecordMemoryAuditInput`: `{ action: AuditAction; actorId?: string; actorKind: AuditActorKind; afterValue?: unknown; beforeValue?: unknown; reason?: string; targetId: string; targetKind: AuditTargetKind; userId: string; workspaceId: string; }`
+- `RecordedAuditEvent`: `{ action: string; actorId: null | string; actorKind: string; createdAt: Date; id: string; metadata: Record<string, unknown> | null; outcome: string; resourceId: null | string; resourceKind: string; workspaceId: null | string; }`
+- `SecurityEventInput`: `{ action: string; actorId: string; impersonatedBy?: null | string; metadata?: Record<string, unknown>; resource: { id?: string; kind: string; }; workspaceId: string; }`
+- `UserMemoryAuditRow`: `{ action: "create" | "delete" | "export" | "update" | "view"; actorId: null | string; actorKind: "admin" | "agent" | "system_job" | "user"; afterValue: unknown; beforeValue: unknown; createdAt: Date; id: string; reason: null | string; targetId: string; targetKind: "fact" | "memory" | "snapshot"; userId: null | string; … (349 characters, sha256 020337cd95c9)`

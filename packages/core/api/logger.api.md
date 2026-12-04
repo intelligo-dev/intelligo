@@ -22,11 +22,11 @@
 
 ## class
 
-- `Logger`: `{ context, debug, error, info, pino, warn, write }`
+- `Logger`: `{ context, debug, error, info, pino, warn, write; }`
 
 ## type
 
-- `LogContext`: `{ [key: string]: unknown; requestId?: string; workspaceId?: string; executionId?: string; }`
-- `LogLevel`: `"error" | "warn" | "info" | "debug"`
+- `LogContext`: `{ [key: string]: unknown; executionId?: string; requestId?: string; workspaceId?: string; }`
+- `LogLevel`: `"debug" | "error" | "info" | "warn"`
 - `LogRecord`: `{ [key: string]: unknown; level: LogLevel; module: string; msg: string; }`
 - `LogSink`: `(record: LogRecord) => void`

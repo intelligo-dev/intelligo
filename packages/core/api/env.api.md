@@ -8,13 +8,13 @@
 
 - `appUrl`: `(path?: string) => string`
 - `assertEnv`: `(options?: { extra?: readonly EnvVar[]; }) => void`
-- `readOAuthProviders`: `(env?: Record<string, string | undefined>) => { providers: OAuthProviderEnv[]; problems: string[]; }`
-- `validateEnv`: `(options?: { extra?: readonly EnvVar[]; }) => { valid: boolean; errors: string[]; warnings: string[]; missing: string[]; }`
+- `readOAuthProviders`: `(env?: Record<string, string | undefined>) => { problems: string[]; providers: OAuthProviderEnv[]; }`
+- `validateEnv`: `(options?: { extra?: readonly EnvVar[]; }) => { errors: string[]; missing: string[]; valid: boolean; warnings: string[]; }`
 
 ## interface
 
-- `OAuthProviderEnv`: `{ authorizationUrl, clientId, clientSecret, discoveryUrl, id, name, pkce, scopes, subjectField, tokenUrl, userInfoUrl }`
+- `OAuthProviderEnv`: `{ authorizationUrl, clientId, clientSecret, discoveryUrl, id, name, pkce, scopes, subjectField, tokenUrl, userInfoUrl; }`
 
 ## type
 
-- `EnvVar`: `{ name: string; required: boolean; description: string; minLength?: number; }`
+- `EnvVar`: `{ description: string; minLength?: number; name: string; required: boolean; }`

@@ -7,7 +7,7 @@
 ## function
 
 - `applyRate`: `(cost: Money, rate: BillingRate) => Money`
-- `chargeFor`: `(modelId: string, inputTokens: number, outputTokens: number, rate: BillingRate, cache?: CachedInput) => { providerCost: Money; charged: Money; }`
+- `chargeFor`: `(modelId: string, inputTokens: number, outputTokens: number, rate: BillingRate, cache?: CachedInput) => { charged: Money; providerCost: Money; }`
 - `clearModels`: `() => void`
 - `estimateWorstCaseCharge`: `(modelId: string, rate: BillingRate, workload?: Workload) => Money`
 - `estimateWorstCaseCost`: `(modelId: string, workload?: Workload) => Money`
@@ -16,9 +16,9 @@
 - `listModels`: `() => readonly ModelPricing[]`
 - `modelKind`: `(pricing: ModelPricing) => ModelKind`
 - `providerCost`: `(modelId: string, inputTokens: number, outputTokens: number, cache?: CachedInput) => Money`
-- `registeredModelIds`: `() => readonly string[]`
 - `registerModel`: `(pricing: ModelPricing) => void`
 - `registerModels`: `(pricings: readonly ModelPricing[]) => void`
+- `registeredModelIds`: `() => readonly string[]`
 
 ## const
 
@@ -28,14 +28,14 @@
 
 ## class
 
-- `UnknownModelError`: `{ code, message, modelId, name, stack }`
+- `UnknownModelError`: `{ code, message, modelId, name, stack; }`
 
 ## type
 
-- `BillingRate`: `{ currency: CurrencyCode; usdRateMicros: number; marginBp: number; }`
+- `BillingRate`: `{ currency: CurrencyCode; marginBp: number; usdRateMicros: number; }`
 - `CachedInput`: `{ cacheReadTokens?: number; cacheWriteTokens?: number; }`
-- `ModelCapabilities`: `{ thinking: boolean; toolCall: boolean; vision: boolean; webSearch: boolean; codeExec: boolean; }`
+- `ModelCapabilities`: `{ codeExec: boolean; thinking: boolean; toolCall: boolean; vision: boolean; webSearch: boolean; }`
 - `ModelId`: `string`
 - `ModelKind`: `"chat" | "embedding"`
-- `ModelPricing`: `{ id: string; kind?: ModelKind; provider: string; model: string; displayName: string; costPerMInputTokens: number; costPerMOutputTokens: number; costPerMCacheReadInputTokens?: number; costPerMCacheWriteInputTokens?: number; maxOutputTokens: number; capabilities: ModelCapabilities; }`
-- `Workload`: `{ inputTokens?: number; steps?: number; outputTokens?: number; }`
+- `ModelPricing`: `{ capabilities: ModelCapabilities; costPerMCacheReadInputTokens?: number; costPerMCacheWriteInputTokens?: number; costPerMInputTokens: number; costPerMOutputTokens: number; displayName: string; id: string; kind?: ModelKind; maxOutputTokens: number; model: string; provider: string; }`
+- `Workload`: `{ inputTokens?: number; outputTokens?: number; steps?: number; }`

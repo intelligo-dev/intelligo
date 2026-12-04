@@ -8,12 +8,12 @@
 
 - `clearPaymentProviders`: `() => void`
 - `currentPaymentMode`: `() => string`
-- `getMockPayment`: `(invoiceId: string) => { status: PaymentStatus; amount: number; userId: string; planSlug: string; createdAt: Date; } | null`
+- `getMockPayment`: `(invoiceId: string) => { amount: number; createdAt: Date; planSlug: string; status: PaymentStatus; userId: string; } | null`
 - `getPaymentProvider`: `() => PaymentProvider`
 - `getPaymentProviderFor`: `(mode: string) => PaymentProvider`
 - `mockCompletePayment`: `(invoiceId: string) => boolean`
-- `registeredPaymentModes`: `() => string[]`
 - `registerPaymentProvider`: `(mode: string, provider: PaymentProvider) => void`
+- `registeredPaymentModes`: `() => string[]`
 
 ## const
 
@@ -21,10 +21,10 @@
 
 ## interface
 
-- `CreatePaymentResult`: `{ deeplinks, expiresAt, invoiceId, qrCode }`
-- `PaymentCheckResult`: `{ amount, invoiceId, paidAt, status }`
-- `PaymentProvider`: `{ callbackResponse, cancelPayment, checkPayment, createPayment, currency, invoiceIdFromCallback }`
+- `CreatePaymentResult`: `{ deeplinks, expiresAt, invoiceId, qrCode; }`
+- `PaymentCheckResult`: `{ amount, invoiceId, paidAt, status; }`
+- `PaymentProvider`: `{ callbackResponse, cancelPayment, checkPayment, createPayment, currency, invoiceIdFromCallback; }`
 
 ## type
 
-- `PaymentStatus`: `"expired" | "pending" | "paid" | "failed"`
+- `PaymentStatus`: `"expired" | "failed" | "paid" | "pending"`

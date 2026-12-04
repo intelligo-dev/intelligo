@@ -6,9 +6,9 @@
 
 ## const
 
-- `executions`: `PgTableWithColumns<{ name: "executions"; schema: undefined; columns: { id: import("drizzle-orm/pg-core").PgColumn<{ name: "id"; tableName: "executions"; dataType: "string"; columnType: "PgText"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: true; isAutoincrement: false; hasRuntimeDe… (9884 characters, sha256 72dfd7b368f6)`
+- `executions`: `PgTableWithColumns<{ columns: { billTo: import("drizzle-orm/pg-core").PgColumn<{ baseColumn: never; columnType: "PgText"; data: string; dataType: "string"; driverParam: string; enumValues: [string, ...string[]]; generated: undefined; hasDefault: false; hasRuntimeDefault: false; identity: undefined; isAutoincrement: fal… (9884 characters, sha256 308eeb73f798)`
 
 ## type
 
-- `Execution`: `{ id: string; workspaceId: string; userId: string | null; capability: string; requestId: string; status: string; model: string | null; inputTokens: number | null; outputTokens: number | null; totalTokens: number | null; cacheReadTokens: number | null; cacheWriteTokens: number | null; chargedMicros: number | null; reser… (657 characters, sha256 794f3593faf3)`
-- `InsertExecution`: `{ id: string; workspaceId: string; capability: string; requestId: string; userId?: string | null | undefined; status?: string | undefined; model?: string | null | undefined; inputTokens?: number | null | undefined; outputTokens?: number | null | undefined; totalTokens?: number | null | undefined; cacheReadTokens?: numb… (930 characters, sha256 14e26c5541d9)`
+- `Execution`: `{ billTo: null | string; cacheReadTokens: null | number; cacheWriteTokens: null | number; capability: string; chargedMicros: null | number; currency: null | string; durationMs: null | number; errorMessage: null | string; finishedAt: Date | null; id: string; inputTokens: null | number; lastProgressAt: Date | null; metad… (657 characters, sha256 7b2db34ba2fc)`
+- `InsertExecution`: `{ billTo?: null | string | undefined; cacheReadTokens?: null | number | undefined; cacheWriteTokens?: null | number | undefined; capability: string; chargedMicros?: null | number | undefined; currency?: null | string | undefined; durationMs?: null | number | undefined; errorMessage?: null | string | undefined; finished… (930 characters, sha256 2f62cd0d71a3)`

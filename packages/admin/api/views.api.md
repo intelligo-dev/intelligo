@@ -6,15 +6,15 @@
 
 ## function
 
-- `ImpersonationPanel`: `({ action, users, error, }: ImpersonationPanelProps) => import("react").JSX.Element`
-- `IntegrationHealthView`: `({ integrations, }: IntegrationHealthViewProps) => import("react").JSX.Element`
-- `OperationsView`: `({ failedJobs, auditEvents, }: OperationsViewProps) => import("react").JSX.Element`
-- `PlatformOverviewView`: `({ overview, workspaces, unsettled, }: PlatformOverviewViewProps) => import("react").JSX.Element`
+- `ImpersonationPanel`: `({ action, users, error,; }: ImpersonationPanelProps) => import("react").JSX.Element`
+- `IntegrationHealthView`: `({ integrations,; }: IntegrationHealthViewProps) => import("react").JSX.Element`
+- `OperationsView`: `({ failedJobs, auditEvents,; }: OperationsViewProps) => import("react").JSX.Element`
+- `PlatformOverviewView`: `({ overview, workspaces, unsettled,; }: PlatformOverviewViewProps) => import("react").JSX.Element`
 
 ## type
 
-- `ImpersonationPanelProps`: `{ action: (formData: FormData) => void | Promise<void>; users: { id: string; email: string | null; name?: string | null; }[]; error?: string; }`
+- `ImpersonationPanelProps`: `{ action: (formData: FormData) => void | Promise<void>; error?: string; users: { email: null | string; id: string; name?: null | string; }[]; }`
 - `IntegrationHealthViewProps`: `{ integrations: IntegrationHealth[]; }`
-- `OperationsViewProps`: `{ failedJobs: Job[]; auditEvents: AuditEvent[]; }`
-- `PlatformOverviewViewProps`: `{ overview: PlatformOverview; workspaces: WorkspaceRow[]; unsettled: UnsettledExecution[]; }`
-- `UnsettledExecution`: `{ id: string; capability: string; status: string; requestId: string; }`
+- `OperationsViewProps`: `{ auditEvents: AuditEvent[]; failedJobs: Job[]; }`
+- `PlatformOverviewViewProps`: `{ overview: PlatformOverview; unsettled: UnsettledExecution[]; workspaces: WorkspaceRow[]; }`
+- `UnsettledExecution`: `{ capability: string; id: string; requestId: string; status: string; }`

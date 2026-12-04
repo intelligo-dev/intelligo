@@ -6,7 +6,7 @@
 
 ## function
 
-- `checkMaintenance`: `(options?: { name?: string; everyMs?: number; }) => Promise<Omit<IntegrationHealth, "key" | "label">>`
+- `checkMaintenance`: `(options?: { everyMs?: number; name?: string; }) => Promise<Omit<IntegrationHealth, "key" | "label">>`
 - `clearIntegrationProbes`: `() => void`
 - `countAuditEvents`: `(options?: Omit<QueryAuditEventsOptions, "limit" | "offset"> | undefined) => ReturnType<typeof countEvents>`
 - `countUsageRecords`: `(period?: UsagePeriod) => Promise<number>`
@@ -23,24 +23,24 @@
 - `getWorkspace`: `(workspaceId: string) => Promise<WorkspaceDetail | null>`
 - `isPlatformAdmin`: `() => Promise<boolean>`
 - `listFailedJobs`: `(limit?: number | undefined) => ReturnType<typeof readFailedJobs>`
-- `listPayments`: `(input: { workspaceId?: string; status?: string | readonly string[]; limit: number; offset?: number; }) => Promise<Paged<PaymentRow>>`
-- `listUnsettledExecutions`: `(olderThanMs?: number) => Promise<{ id: string; workspaceId: string; userId: string | null; capability: string; requestId: string; status: string; model: string | null; inputTokens: number | null; outputTokens: number | null; totalTokens: number | null; cacheReadTokens: number | null; cacheWriteTokens: number | null; c… (694 characters, sha256 20107ae9cb97)`
+- `listPayments`: `(input: { limit: number; offset?: number; status?: readonly string[] | string; workspaceId?: string; }) => Promise<Paged<PaymentRow>>`
+- `listUnsettledExecutions`: `(olderThanMs?: number) => Promise<{ billTo: null | string; cacheReadTokens: null | number; cacheWriteTokens: null | number; capability: string; chargedMicros: null | number; currency: null | string; durationMs: null | number; errorMessage: null | string; finishedAt: Date | null; id: string; inputTokens: null | number; … (694 characters, sha256 0480c84ffc8a)`
 - `listUsageRecords`: `(limit?: number, offset?: number) => Promise<UsageRecordRow[]>`
+- `listUserSummaries`: `(input: { limit: number; offset?: number; query?: string; }) => Promise<Paged<UserSummary>>`
 - `listUsers`: `(limit?: number) => Promise<UserRow[]>`
-- `listUserSummaries`: `(input: { query?: string; limit: number; offset?: number; }) => Promise<Paged<UserSummary>>`
 - `listWorkspaceExecutions`: `(workspaceId: string, limit?: number, offset?: number) => Promise<Execution[]>`
 - `listWorkspaceMembers`: `(workspaceId: string) => Promise<WorkspaceMember[]>`
 - `listWorkspaces`: `(limit?: number) => Promise<WorkspaceRow[]>`
 - `queryAuditEvents`: `(options?: QueryAuditEventsOptions | undefined) => ReturnType<typeof readAuditEvents>`
 - `recordMaintenanceRun`: `(name: string, run: { ok: boolean; summary?: Record<string, unknown>; }) => Promise<void>`
 - `registerIntegrationProbe`: `(probe: IntegrationProbe) => void`
-- `requireAdmin`: `(action: string, resource?: { kind: string; id?: string; workspaceId?: string; }) => Promise<AdminActor>`
-- `requireAdminOrRefuse`: `(action: string, resource: { kind: string; id?: string; workspaceId?: string; }, metadata?: Record<string, unknown>) => Promise<AdminActor>`
+- `requireAdmin`: `(action: string, resource?: { id?: string; kind: string; workspaceId?: string; }) => Promise<AdminActor>`
+- `requireAdminOrRefuse`: `(action: string, resource: { id?: string; kind: string; workspaceId?: string; }, metadata?: Record<string, unknown>) => Promise<AdminActor>`
 - `resolveDisplayNames`: `(input: { userIds?: readonly string[]; workspaceIds?: readonly string[]; }) => Promise<DisplayNames>`
 - `retryFailedJob`: `(id: string) => Promise<boolean>`
 - `runIntegrationProbes`: `() => Promise<IntegrationHealth[]>`
 - `setMaintenanceCadence`: `(everyMs: number) => void`
-- `startImpersonation`: `(input: { targetUserId: string; reason: string; }) => Promise<{ targetUserId: string; expiresAt: Date; }>`
+- `startImpersonation`: `(input: { reason: string; targetUserId: string; }) => Promise<{ expiresAt: Date; targetUserId: string; }>`
 - `stopImpersonation`: `(input: { targetUserId: string; }) => Promise<void>`
 
 ## const
@@ -49,25 +49,25 @@
 
 ## type
 
-- `AdminActor`: `{ userId: string; email: string; }`
-- `DisplayNames`: `{ users: Record<string, { name: string | null; email: string; }>; workspaces: Record<string, string>; }`
-- `ExecutionDetail`: `{ execution: Execution; workspaceName: string | null; usage: { id: string; recordedAt: Date; type: string; providerCost: Money; charged: Money; billTo: "platform" | null; conversationId: string | null; } | null; }`
-- `HealthStatus`: `"ok" | "degraded" | "down" | "unconfigured"`
-- `ImpersonationResult`: `{ targetUserId: string; expiresAt: Date; }`
-- `IntegrationHealth`: `{ key: string; label: string; status: HealthStatus; detail: string; metrics?: Record<string, number | string>; }`
-- `IntegrationProbe`: `{ key: string; label: string; check: () => Promise<Omit<IntegrationHealth, "key" | "label">>; }`
+- `AdminActor`: `{ email: string; userId: string; }`
+- `DisplayNames`: `{ users: Record<string, { email: string; name: null | string; }>; workspaces: Record<string, string>; }`
+- `ExecutionDetail`: `{ execution: Execution; usage: null | { billTo: "platform" | null; charged: Money; conversationId: null | string; id: string; providerCost: Money; recordedAt: Date; type: string; }; workspaceName: null | string; }`
+- `HealthStatus`: `"degraded" | "down" | "ok" | "unconfigured"`
+- `ImpersonationResult`: `{ expiresAt: Date; targetUserId: string; }`
+- `IntegrationHealth`: `{ detail: string; key: string; label: string; metrics?: Record<string, number | string>; status: HealthStatus; }`
+- `IntegrationProbe`: `{ check: () => Promise<Omit<IntegrationHealth, "key" | "label">>; key: string; label: string; }`
 - `Paged`: `{ rows: T[]; total: number; }`
-- `PaymentRow`: `{ id: string; provider: string; invoiceId: string | null; reference: string; amount: Money; status: string; fulfilledAt: Date | null; expiresAt: Date | null; createdAt: Date; workspaceId: string; workspaceName: string | null; userId: string | null; userEmail: string | null; }`
+- `PaymentRow`: `{ amount: Money; createdAt: Date; expiresAt: Date | null; fulfilledAt: Date | null; id: string; invoiceId: null | string; provider: string; reference: string; status: string; userEmail: null | string; userId: null | string; workspaceId: string; workspaceName: null | string; }`
 - `PlanDistributionRow`: `{ planSlug: string; subscriptions: number; }`
-- `PlatformOverview`: `{ workspaces: number; users: number; executions24h: number; failed24h: number; refused24h: number; charged24h: Money[]; }`
-- `SignupDay`: `{ day: string; count: number; }`
-- `UsageByModelRow`: `{ model: string | null; requests: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; providerCost: Money; }`
-- `UsageByUserRow`: `{ userId: string | null; name: string | null; email: string | null; requests: number; totalTokens: number; providerCost: Money; }`
+- `PlatformOverview`: `{ charged24h: Money[]; executions24h: number; failed24h: number; refused24h: number; users: number; workspaces: number; }`
+- `SignupDay`: `{ count: number; day: string; }`
+- `UsageByModelRow`: `{ cacheReadTokens: number; inputTokens: number; model: null | string; outputTokens: number; providerCost: Money; requests: number; }`
+- `UsageByUserRow`: `{ email: null | string; name: null | string; providerCost: Money; requests: number; totalTokens: number; userId: null | string; }`
 - `UsagePeriod`: `{ since?: Date; }`
-- `UsageRecordRow`: `{ id: string; recordedAt: Date; workspaceName: string | null; userEmail: string | null; model: string | null; agent: string | null; inputTokens: number; outputTokens: number; providerCost: Money; rate: BillingRate | null; charged: Money; expectedCharge: Money | null; type: string; billTo: "platform" | null; }`
-- `UserRow`: `{ id: string; email: string; name: string | null; role: string | null; }`
-- `UserSummary`: `{ id: string; email: string; name: string | null; platformRole: string | null; createdAt: Date; workspaces: UserWorkspace[]; }`
-- `UserWorkspace`: `{ id: string; name: string; slug: string | null; role: string; planSlug: string | null; subscriptionStatus: string | null; }`
-- `WorkspaceDetail`: `{ id: string; name: string; slug: string | null; logo: string | null; createdAt: Date; }`
-- `WorkspaceMember`: `{ userId: string; email: string; name: string | null; role: string; platformRole: string | null; joinedAt: Date; }`
-- `WorkspaceRow`: `{ id: string; name: string; slug: string | null; createdAt: Date; }`
+- `UsageRecordRow`: `{ agent: null | string; billTo: "platform" | null; charged: Money; expectedCharge: Money | null; id: string; inputTokens: number; model: null | string; outputTokens: number; providerCost: Money; rate: BillingRate | null; recordedAt: Date; type: string; userEmail: null | string; workspaceName: null | string; }`
+- `UserRow`: `{ email: string; id: string; name: null | string; role: null | string; }`
+- `UserSummary`: `{ createdAt: Date; email: string; id: string; name: null | string; platformRole: null | string; workspaces: UserWorkspace[]; }`
+- `UserWorkspace`: `{ id: string; name: string; planSlug: null | string; role: string; slug: null | string; subscriptionStatus: null | string; }`
+- `WorkspaceDetail`: `{ createdAt: Date; id: string; logo: null | string; name: string; slug: null | string; }`
+- `WorkspaceMember`: `{ email: string; joinedAt: Date; name: null | string; platformRole: null | string; role: string; userId: string; }`
+- `WorkspaceRow`: `{ createdAt: Date; id: string; name: string; slug: null | string; }`

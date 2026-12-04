@@ -19,4 +19,4 @@
 - `AuthContext`: `{ session: Session; user: User; }`
 - `GuardedHandler`: `(request: Request, guarded: Guarded, context: Context) => Response | Promise<Response>`
 - `RouteHandler`: `(request: Request, context: Context) => Promise<Response>`
-- `WorkspaceContext`: `{ session: Session; user: User; workspace: { id: string; name: string; slug: string; logo?: string | null; }; membership: { id: string; role: WorkspaceRole; }; }`
+- `WorkspaceContext`: `{ membership: { id: string; role: WorkspaceRole; }; session: Session; user: User; workspace: { id: string; logo?: null | string; name: string; slug: string; }; }`

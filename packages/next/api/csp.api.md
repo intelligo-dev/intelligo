@@ -10,4 +10,4 @@
 
 ## type
 
-- `ContentSecurityPolicyOptions`: `{ nonce?: string; script?: readonly string[]; connect?: readonly string[]; img?: readonly string[]; frame?: readonly string[]; formAction?: readonly string[]; reportUri?: string; development?: boolean; }`
+- `ContentSecurityPolicyOptions`: `{ connect?: readonly string[]; development?: boolean; formAction?: readonly string[]; frame?: readonly string[]; img?: readonly string[]; nonce?: string; reportUri?: string; script?: readonly string[]; }`

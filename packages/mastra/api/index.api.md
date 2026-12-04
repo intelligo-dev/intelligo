@@ -7,16 +7,16 @@
 ## function
 
 - `readModel`: `(result: NativeResult | undefined) => string | undefined`
-- `readUsage`: `(result: NativeResult | undefined) => { cacheWriteTokens?: number | undefined; cacheReadTokens?: number | undefined; inputTokens: number; outputTokens: number; totalTokens: number; }`
+- `readUsage`: `(result: NativeResult | undefined) => { cacheReadTokens?: number | undefined; cacheWriteTokens?: number | undefined; inputTokens: number; outputTokens: number; totalTokens: number; }`
 - `runWithExecution`: `<T extends NativeResult>(options: RunWithExecutionOptions, run: () => Promise<T>) => Promise<T>`
-- `streamWithExecution`: `<T extends NativeResult>(options: RunWithExecutionOptions, start: () => Promise<T>) => Promise<{ stream: T; settle: (result?: NativeResult) => Promise<void>; abort: (error?: unknown) => Promise<void>; executionId: string; requestId: string; }>`
+- `streamWithExecution`: `<T extends NativeResult>(options: RunWithExecutionOptions, start: () => Promise<T>) => Promise<{ abort: (error?: unknown) => Promise<void>; executionId: string; requestId: string; settle: (result?: NativeResult) => Promise<void>; stream: T; }>`
 
 ## class
 
-- `ExecutionRefusedError`: `{ code, executionId, message, name, reasonCode, stack }`
+- `ExecutionRefusedError`: `{ code, executionId, message, name, reasonCode, stack; }`
 
 ## type
 
-- `NativeResult`: `{ [key: string]: unknown; usage?: NativeUsage; totalUsage?: NativeUsage; model?: string | { modelId?: string; }; }`
-- `NativeUsage`: `{ inputTokens?: number; outputTokens?: number; totalTokens?: number; promptTokens?: number; completionTokens?: number; cacheReadTokens?: number; cacheWriteTokens?: number; cachedInputTokens?: number; cacheCreationInputTokens?: number; inputTokenDetails?: { cacheReadTokens?: number; cacheWriteTokens?: number; }; }`
-- `RunWithExecutionOptions`: `{ executions: Executions; workspaceId: string; userId?: string | null; capability: string; model?: string; workload?: Workload; billTo?: ExecutionPayer; requestId?: string; metadata?: Record<string, unknown>; }`
+- `NativeResult`: `{ [key: string]: unknown; model?: string | { modelId?: string; }; totalUsage?: NativeUsage; usage?: NativeUsage; }`
+- `NativeUsage`: `{ cacheCreationInputTokens?: number; cacheReadTokens?: number; cacheWriteTokens?: number; cachedInputTokens?: number; completionTokens?: number; inputTokenDetails?: { cacheReadTokens?: number; cacheWriteTokens?: number; }; inputTokens?: number; outputTokens?: number; promptTokens?: number; totalTokens?: number; }`
+- `RunWithExecutionOptions`: `{ billTo?: ExecutionPayer; capability: string; executions: Executions; metadata?: Record<string, unknown>; model?: string; requestId?: string; userId?: null | string; workload?: Workload; workspaceId: string; }`

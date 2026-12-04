@@ -11,18 +11,18 @@
 - `clearWorkspaceCeiling`: `() => void`
 - `clearWorkspaceCreatedHandler`: `() => void`
 - `configureAuth`: `<const Plugins extends BetterAuthPlugin[] = [], Fields extends UserFields = Record<never, never>>(options: AuthExtension<Plugins, Fields>) => ConfiguredAuth<Plugins, Fields>`
-- `createAccountSecurityService`: `() => { listSessions: () => Promise<AccountSession[]>; revokeSession: (sessionId: string) => Promise<void>; revokeOtherSessions: () => Promise<void>; twoFactorEnabled: () => Promise<boolean>; }`
-- `createOnboardingService`: `() => { getState: () => Promise<OnboardingState>; setStep: (step: string) => Promise<OnboardingState>; complete: () => Promise<OnboardingState>; skip: () => Promise<OnboardingState>; }`
-- `createProfileService`: `(ports?: ProfileServicePorts) => { getProfile: () => Promise<ProfileRecord>; updateProfile: (input: UpdateProfileInput) => Promise<void>; setPreferredLanguage: (locale: string) => Promise<void>; deleteAccount: () => Promise<void>; }`
-- `createTeamService`: `(ports?: TeamServicePorts) => { listMembers: () => Promise<OrgMember[]>; listInvitations: () => Promise<OrgInvitation[]>; inviteMember: (input: InviteMemberInput) => Promise<OrgInvitation | null>; cancelInvitation: (invitationId: string) => Promise<void>; removeMember: (memberId: string) => Promise<void>; updateMemberR… (670 characters, sha256 7ed73261cda7)`
-- `createWorkspaceService`: `(ports?: WorkspaceServicePorts) => { listWorkspaces: () => Promise<OrgListItem[]>; createWorkspace: (input: CreateWorkspaceInput) => Promise<WorkspaceRecord>; switchWorkspace: (organizationId: string) => Promise<void>; updateWorkspace: (input: UpdateWorkspaceInput) => Promise<WorkspaceRecord>; deleteWorkspace: () => Pr… (386 characters, sha256 22d4fc8ff6f8)`
+- `createAccountSecurityService`: `() => { listSessions: () => Promise<AccountSession[]>; revokeOtherSessions: () => Promise<void>; revokeSession: (sessionId: string) => Promise<void>; twoFactorEnabled: () => Promise<boolean>; }`
+- `createOnboardingService`: `() => { complete: () => Promise<OnboardingState>; getState: () => Promise<OnboardingState>; setStep: (step: string) => Promise<OnboardingState>; skip: () => Promise<OnboardingState>; }`
+- `createProfileService`: `(ports?: ProfileServicePorts) => { deleteAccount: () => Promise<void>; getProfile: () => Promise<ProfileRecord>; setPreferredLanguage: (locale: string) => Promise<void>; updateProfile: (input: UpdateProfileInput) => Promise<void>; }`
+- `createTeamService`: `(ports?: TeamServicePorts) => { acceptInvitation: (invitationId: string) => Promise<void>; cancelInvitation: (invitationId: string) => Promise<void>; getUserInvitations: () => Promise<OrgInvitation[]>; inviteMember: (input: InviteMemberInput) => Promise<OrgInvitation | null>; leaveWorkspace: () => Promise<void>; listIn… (670 characters, sha256 70253043458a)`
+- `createWorkspaceService`: `(ports?: WorkspaceServicePorts) => { createWorkspace: (input: CreateWorkspaceInput) => Promise<WorkspaceRecord>; deleteWorkspace: () => Promise<void>; getActiveWorkspace: () => Promise<WorkspaceRecord>; listWorkspaces: () => Promise<OrgListItem[]>; switchWorkspace: (organizationId: string) => Promise<void>; updateWorks… (386 characters, sha256 c56ca48e6072)`
 - `emitSecurityEvent`: `(event: SecurityEvent, session?: object) => Promise<void>`
-- `ensureUserWorkspace`: `(user: User, headers: Headers, options?: { onWorkspaceCreated?: WorkspaceCreatedHandler; activeOrganizationId?: string | null; organizations?: readonly { id: string; }[]; }) => Promise<string>`
+- `ensureUserWorkspace`: `(user: User, headers: Headers, options?: { activeOrganizationId?: null | string; onWorkspaceCreated?: WorkspaceCreatedHandler; organizations?: readonly { id: string; }[]; }) => Promise<string>`
 - `getAuthSession`: `() => Promise<{ session: Session; user: User; } | null>`
 - `getPendingDeletion`: `(options?: { graceMs?: number; }) => Promise<PendingDeletion | null>`
 - `getWorkspaceCeiling`: `() => number`
 - `getWorkspaceContext`: `() => Promise<WorkspaceContext | null>`
-- `getWorkspaceContextById`: `(organizationId: string) => Promise<{ session: Session; user: User; workspace: { id: string; name: string; slug: string; logo?: string | null; }; membership: { id: string; role: WorkspaceRole; }; } | null>`
+- `getWorkspaceContextById`: `(organizationId: string) => Promise<{ membership: { id: string; role: WorkspaceRole; }; session: Session; user: User; workspace: { id: string; logo?: null | string; name: string; slug: string; }; } | null>`
 - `impersonateUser`: `(targetUserId: string) => Promise<ImpersonatedSession>`
 - `isAuthGuardError`: `(error: unknown) => error is AuthGuardError`
 - `isImpersonating`: `(session: object) => boolean`
@@ -31,12 +31,12 @@
 - `isTeamServiceError`: `(error: unknown) => error is TeamServiceError`
 - `isWorkspaceServiceError`: `(error: unknown) => error is WorkspaceServiceError`
 - `listOAuthProviders`: `(env?: Record<string, string | undefined>) => { id: string; name: string; }[]`
-- `memberProductFields`: `(actor: { workspaceId: string; userId: string; }) => Promise<Record<string, string> | null>`
+- `memberProductFields`: `(actor: { userId: string; workspaceId: string; }) => Promise<Record<string, string> | null>`
 - `pruneExpiredAuthRows`: `(options?: { expiredForMs?: number; now?: Date; }) => Promise<{ sessions: number; verifications: number; }>`
-- `purgeDeletedAccounts`: `(options?: PurgeDeletedAccountsOptions) => Promise<{ purged: number; failed: string[]; }>`
+- `purgeDeletedAccounts`: `(options?: PurgeDeletedAccountsOptions) => Promise<{ failed: string[]; purged: number; }>`
 - `registerOAuthProfileMapper`: `(providerId: string, mapper: OAuthProfileMapper) => void`
 - `requireAuth`: `() => Promise<{ session: Session; user: User; }>`
-- `requirePlatformAdmin`: `() => Promise<{ session: Session; user: User; promoted: boolean; }>`
+- `requirePlatformAdmin`: `() => Promise<{ promoted: boolean; session: Session; user: User; }>`
 - `requireRole`: `(allowedRoles: WorkspaceRole[]) => Promise<WorkspaceContext>`
 - `requireWorkspace`: `() => Promise<WorkspaceContext>`
 - `restoreAccount`: `(options?: { graceMs?: number; }) => Promise<void>`
@@ -51,85 +51,85 @@
 
 ## const
 
-- `auth`: `Auth<{ secret: string | undefined; database: (options: BetterAuthOptions) => DBAdapter<BetterAuthOptions>; baseURL: string; user: { additionalFields: Record<never, never> & { deletedAt: { type: "date"; required: false; input: false; }; }; }; emailAndPassword: { enabled: true; requireEmailVerification: boolean; revokeSe… (38242 characters, sha256 f8902adea30d)`
-- `createWorkspaceSchema`: `z.ZodObject<{ name: z.ZodString; slug: z.ZodOptional<z.ZodString>; }, z.core.$strip>`
 - `DEFAULT_ACCOUNT_DELETION_GRACE_DAYS`: `30`
 - `DEFAULT_WORKSPACE_CEILING`: `5`
-- `inviteMemberSchema`: `z.ZodObject<{ email: z.ZodString; role: z.ZodEnum<{ admin: "admin"; member: "member"; }>; productFields: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; }, z.core.$strip>`
-- `orgApi`: `OrgApi`
-- `passwordProblem`: `PasswordRule`
 - `PLATFORM_ADMIN_ROLE`: `"platform-admin"`
-- `preferredLanguageSchema`: `z.ZodString`
-- `SECURITY_EVENT`: `{ readonly memberInvited: "member.invited"; readonly invitationCancelled: "invitation.cancelled"; readonly memberJoined: "member.joined"; readonly memberRemoved: "member.removed"; readonly memberRoleChanged: "member.role_changed"; readonly memberLeft: "member.left"; readonly ownershipTransferred: "workspace.ownership_t… (430 characters, sha256 79acae51a6df)`
+- `SECURITY_EVENT`: `{ readonly invitationCancelled: "invitation.cancelled"; readonly memberInvited: "member.invited"; readonly memberJoined: "member.joined"; readonly memberLeft: "member.left"; readonly memberRemoved: "member.removed"; readonly memberRoleChanged: "member.role_changed"; readonly ownershipTransferred: "workspace.ownership_t… (430 characters, sha256 556cbc8efaa9)`
 - `SERVICE_ONLY_ADMIN_PATHS`: `readonly ["/admin/impersonate-user", "/admin/stop-impersonating", "/admin/list-users", "/admin/get-user", "/admin/list-user-sessions", "/admin/create-user", "/admin/update-user", "/admin/set-role", "/admin/set-user-password", "/admin/ban-user", "/admin/unban-user", "/admin/remove-user", "/admin/revoke-user-session", "/… (348 characters, sha256 aa2cc3396bac)`
 - `SERVICE_ONLY_ORGANIZATION_PATHS`: `readonly ["/organization/create", "/organization/update", "/organization/delete", "/organization/invite-member", "/organization/accept-invitation", "/organization/reject-invitation", "/organization/cancel-invitation", "/organization/remove-member", "/organization/update-member-role", "/organization/leave"]`
+- `auth`: `Auth<{ advanced: { ipAddress: { ipAddressHeaders?: string[]; trustedProxies?: string[]; }; }; baseURL: string; database: (options: BetterAuthOptions) => DBAdapter<BetterAuthOptions>; databaseHooks: { session: { create: { before: <S extends { userId: string; }>(session: S) => Promise<{ data: S; }>; }; }; user: { create:… (38246 characters, sha256 33c31c4279d7)`
+- `createWorkspaceSchema`: `z.ZodObject<{ name: z.ZodString; slug: z.ZodOptional<z.ZodString>; }, z.core.$strip>`
+- `inviteMemberSchema`: `z.ZodObject<{ email: z.ZodString; productFields: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; role: z.ZodEnum<{ admin: "admin"; member: "member"; }>; }, z.core.$strip>`
+- `orgApi`: `OrgApi`
+- `passwordProblem`: `PasswordRule`
+- `preferredLanguageSchema`: `z.ZodString`
 - `setStepSchema`: `z.ZodString`
-- `updateProfileSchema`: `z.ZodObject<{ name: z.ZodOptional<z.ZodString>; image: z.ZodNullable<z.ZodOptional<z.ZodString>>; }, z.core.$strip>`
+- `updateProfileSchema`: `z.ZodObject<{ image: z.ZodNullable<z.ZodOptional<z.ZodString>>; name: z.ZodOptional<z.ZodString>; }, z.core.$strip>`
 - `updateRoleSchema`: `z.ZodObject<{ memberId: z.ZodString; role: z.ZodEnum<{ admin: "admin"; member: "member"; }>; }, z.core.$strip>`
-- `updateWorkspaceSchema`: `z.ZodObject<{ name: z.ZodOptional<z.ZodString>; slug: z.ZodOptional<z.ZodString>; logo: z.ZodNullable<z.ZodOptional<z.ZodString>>; }, z.core.$strip>`
+- `updateWorkspaceSchema`: `z.ZodObject<{ logo: z.ZodNullable<z.ZodOptional<z.ZodString>>; name: z.ZodOptional<z.ZodString>; slug: z.ZodOptional<z.ZodString>; }, z.core.$strip>`
 
 ## class
 
-- `AuthGuardError`: `{ code, message, name, stack }`
-- `OnboardingServiceError`: `{ code, message, name, stack }`
-- `ProfileServiceError`: `{ code, message, meta, name, stack }`
-- `TeamServiceError`: `{ code, message, meta, name, stack }`
-- `WorkspaceServiceError`: `{ code, message, meta, name, stack }`
+- `AuthGuardError`: `{ code, message, name, stack; }`
+- `OnboardingServiceError`: `{ code, message, name, stack; }`
+- `ProfileServiceError`: `{ code, message, meta, name, stack; }`
+- `TeamServiceError`: `{ code, message, meta, name, stack; }`
+- `WorkspaceServiceError`: `{ code, message, meta, name, stack; }`
 
 ## interface
 
-- `AccountSession`: `{ createdAt, current, expiresAt, id, ipAddress, lastActiveAt, userAgent }`
-- `AuthExtension`: `{ hooks, passwordRule, plugins, session, tables, user }`
-- `OnboardingState`: `{ completed, currentStep }`
-- `OrgApi`: `{ /organization/accept-invitation, /organization/cancel-invitation, /organization/get-invitation, /organization/invite-member, /organization/leave, /organization/list, /organization/list-user-invitations, /organization/reject-invitation, /organization/remove-member, /organization/set-active, /organization/update-member… (327 characters, sha256 cdc4c4f30bae)`
-- `OrgEndpointOptions`: `{ body, headers, query }`
-- `OrgInvitation`: `{ email, expiresAt, id, inviterEmail, inviterId, inviterName, organizationId, organizationName, productFields, role, status }`
-- `OrgListItem`: `{ id, name, slug }`
-- `OrgMember`: `{ id, role, userId }`
-- `ProfileRecord`: `{ email, emailVerified, id, image, name }`
-- `ProfileServiceErrorMeta`: `{ }`
-- `TeamServiceErrorMeta`: `{ limit }`
-- `WorkspaceRecord`: `{ id, logo, name, slug }`
-- `WorkspaceServiceErrorMeta`: `{ limit }`
+- `AccountSession`: `{ createdAt, current, expiresAt, id, ipAddress, lastActiveAt, userAgent; }`
+- `AuthExtension`: `{ hooks, passwordRule, plugins, session, tables, user; }`
+- `OnboardingState`: `{ completed, currentStep; }`
+- `OrgApi`: `{ /organization/accept-invitation, /organization/cancel-invitation, /organization/get-invitation, /organization/invite-member, /organization/leave, /organization/list, /organization/list-user-invitations, /organization/reject-invitation, /organization/remove-member, /organization/set-active, /organization/update-member… (328 characters, sha256 ad4b1e2c168c)`
+- `OrgEndpointOptions`: `{ body, headers, query; }`
+- `OrgInvitation`: `{ email, expiresAt, id, inviterEmail, inviterId, inviterName, organizationId, organizationName, productFields, role, status; }`
+- `OrgListItem`: `{ id, name, slug; }`
+- `OrgMember`: `{ id, role, userId; }`
+- `ProfileRecord`: `{ email, emailVerified, id, image, name; }`
+- `ProfileServiceErrorMeta`: `{}`
+- `TeamServiceErrorMeta`: `{ limit; }`
+- `WorkspaceRecord`: `{ id, logo, name, slug; }`
+- `WorkspaceServiceErrorMeta`: `{ limit; }`
 
 ## type
 
-- `AccountSecurityService`: `{ listSessions: () => Promise<AccountSession[]>; revokeSession: (sessionId: string) => Promise<void>; revokeOtherSessions: () => Promise<void>; twoFactorEnabled: () => Promise<boolean>; }`
-- `AuthGuardErrorCode`: `"unauthenticated" | "no_workspace" | "forbidden"`
+- `AccountSecurityService`: `{ listSessions: () => Promise<AccountSession[]>; revokeOtherSessions: () => Promise<void>; revokeSession: (sessionId: string) => Promise<void>; twoFactorEnabled: () => Promise<boolean>; }`
+- `AuthGuardErrorCode`: `"forbidden" | "no_workspace" | "unauthenticated"`
 - `BeforeDeleteWorkspace`: `(workspaceId: string) => Promise<void | WorkspaceDeletionSettle | undefined>`
-- `ConfiguredAuth`: `{ handler: (request: Request) => Promise<Response>; fetch: (request: Request) => Promise<Response>; api: InferAPI<UnionToIntersection<[...(DefaultOrganizationPlugin<{ allowUserToCreateOrganization: () => Promise<boolean>; organizationLimit: (user: { id: string; createdAt: Date; updatedAt: Date; email: string; emailVeri… (1116385 characters, sha256 5d9a16966ae8)`
+- `ConfiguredAuth`: `{ $ERROR_CODES: InferPluginErrorCodes<any> & {}; $Infer: InferPluginTypes<any> & InferPluginTypes<any> : {} & InferPluginTypes<any> extends {} ? {}; $context: Promise<any>; api: InferAPI<UnionToIntersection<[...(DefaultOrganizationPlugin<{ allowUserToCreateOrganization: () => Promise<boolean>; creatorRole: string; invi… (1116419 characters, sha256 c51449876895)`
 - `CreateWorkspaceInput`: `{ name: string; slug?: string | undefined; }`
-- `ImpersonatedSession`: `{ targetUserId: string; expiresAt: Date; }`
-- `InviteMemberInput`: `{ email: string; role: "admin" | "member"; productFields?: Record<string, string> | undefined; }`
-- `OAuthMappedUser`: `{ [key: string]: unknown; id?: never; name?: string | undefined; email?: string | null | undefined; image?: string | undefined; emailVerified?: boolean; }`
-- `OAuthProfile`: `Omit<OAuth2UserInfo, "id"> & { [key: string]: unknown; id?: string | number | null | undefined; sub?: string | number | null | undefined; }`
+- `ImpersonatedSession`: `{ expiresAt: Date; targetUserId: string; }`
+- `InviteMemberInput`: `{ email: string; productFields?: Record<string, string> | undefined; role: "admin" | "member"; }`
+- `OAuthMappedUser`: `{ [key: string]: unknown; email?: null | string | undefined; emailVerified?: boolean; id?: never; image?: string | undefined; name?: string | undefined; }`
+- `OAuthProfile`: `Omit<OAuth2UserInfo, "id"> & { [key: string]: unknown; id?: null | number | string | undefined; sub?: null | number | string | undefined; }`
 - `OAuthProfileMapper`: `(profile: OAuthProfile) => OAuthMappedUser | Promise<OAuthMappedUser>`
-- `OnboardingService`: `{ getState: () => Promise<OnboardingState>; setStep: (step: string) => Promise<OnboardingState>; complete: () => Promise<OnboardingState>; skip: () => Promise<OnboardingState>; }`
+- `OnboardingService`: `{ complete: () => Promise<OnboardingState>; getState: () => Promise<OnboardingState>; setStep: (step: string) => Promise<OnboardingState>; skip: () => Promise<OnboardingState>; }`
 - `OnboardingServiceErrorCode`: `"forbidden" | "invalid_input" | "not_found"`
-- `OrgRole`: `"owner" | "admin" | "member"`
+- `OrgRole`: `"admin" | "member" | "owner"`
 - `PasswordRule`: `(password: string) => string | null`
-- `PendingDeletion`: `{ userId: string; email: string; name: string; deletedAt: Date; restorableUntil: Date; restorable: boolean; }`
-- `PersonalWorkspaceNamer`: `(user: { name?: string | null; email: string; }) => string`
-- `ProfileService`: `{ getProfile: () => Promise<ProfileRecord>; updateProfile: (input: UpdateProfileInput) => Promise<void>; setPreferredLanguage: (locale: string) => Promise<void>; deleteAccount: () => Promise<void>; }`
-- `ProfileServiceErrorCode`: `"forbidden" | "sole_owner" | "invalid_input" | "provider_error" | "reauthentication_required" | "session_not_found" | "not_scheduled" | "restore_expired"`
-- `ProfileServicePorts`: `{ onAccountDeleted?: (input: { userId: string; email: string; name: string; restorableUntil: Date; }) => Promise<void>; beforeDeleteWorkspace?: BeforeDeleteWorkspace; graceMs?: number; }`
-- `PurgeDeletedAccountsOptions`: `{ graceMs?: number; limit?: number; beforePurge?: (userId: string) => Promise<void>; }`
-- `SecurityEvent`: `{ action: string; workspaceId: string; actorId: string; impersonatedBy?: string | null; resource: { kind: string; id?: string; }; metadata?: Record<string, unknown>; }`
+- `PendingDeletion`: `{ deletedAt: Date; email: string; name: string; restorable: boolean; restorableUntil: Date; userId: string; }`
+- `PersonalWorkspaceNamer`: `(user: { email: string; name?: null | string; }) => string`
+- `ProfileService`: `{ deleteAccount: () => Promise<void>; getProfile: () => Promise<ProfileRecord>; setPreferredLanguage: (locale: string) => Promise<void>; updateProfile: (input: UpdateProfileInput) => Promise<void>; }`
+- `ProfileServiceErrorCode`: `"forbidden" | "invalid_input" | "not_scheduled" | "provider_error" | "reauthentication_required" | "restore_expired" | "session_not_found" | "sole_owner"`
+- `ProfileServicePorts`: `{ beforeDeleteWorkspace?: BeforeDeleteWorkspace; graceMs?: number; onAccountDeleted?: (input: { email: string; name: string; restorableUntil: Date; userId: string; }) => Promise<void>; }`
+- `PurgeDeletedAccountsOptions`: `{ beforePurge?: (userId: string) => Promise<void>; graceMs?: number; limit?: number; }`
+- `SecurityEvent`: `{ action: string; actorId: string; impersonatedBy?: null | string; metadata?: Record<string, unknown>; resource: { id?: string; kind: string; }; workspaceId: string; }`
 - `SecurityEventHandler`: `(event: SecurityEvent) => Promise<void>`
-- `Session`: `{ [K in keyof ({ id: string; createdAt: Date; updatedAt: Date; userId: string; expiresAt: Date; token: string; ipAddress?: string | null | undefined; userAgent?: string | null | undefined; } & InferDBFieldsFromOptions<DBOptions> & InferDBFieldsFromPlugins<"session", Plugins>)]: ({ id: string; createdAt: Date; updatedAt… (547 characters, sha256 78c3e651282d)`
+- `Session`: `{ [K in keyof ({ id: string; createdAt: Date; updatedAt: Date; userId: string; expiresAt: Date; token: string; ipAddress?: string | null | undefined; userAgent?: string | null | undefined; } & InferDBFieldsFromOptions<DBOptions> & InferDBFieldsFromPlugins<"session", Plugins>)]: ({ createdAt: Date; expiresAt: Date; id: … (547 characters, sha256 7127fdb1e0fa)`
 - `SetStepInput`: `string`
-- `TeamService`: `{ listMembers: () => Promise<OrgMember[]>; listInvitations: () => Promise<OrgInvitation[]>; inviteMember: (input: InviteMemberInput) => Promise<OrgInvitation | null>; cancelInvitation: (invitationId: string) => Promise<void>; removeMember: (memberId: string) => Promise<void>; updateMemberRole: (input: { memberId: strin… (640 characters, sha256 c4708502d2c7)`
-- `TeamServiceErrorCode`: `"forbidden" | "member_limit_reached" | "already_invited" | "already_member" | "last_workspace" | "invitation_not_found" | "sole_owner" | "invalid_input" | "accept_verification_failed" | "email_not_verified" | "rate_limited" | "provider_error"`
-- `TeamServicePorts`: `{ checkMemberLimit?: (workspaceId: string, currentCount: number) => Promise<{ allowed: boolean; limit: number; }>; sendInvitationEmail?: (input: { to: string; inviterName: string; workspaceName: string; invitationId: string; role: string; }) => Promise<void>; checkInvitationRate?: (input: { userId: string; workspaceId:… (522 characters, sha256 bc9920e33bc9)`
-- `UpdateProfileInput`: `{ name?: string | undefined; image?: string | null | undefined; }`
+- `TeamService`: `{ acceptInvitation: (invitationId: string) => Promise<void>; cancelInvitation: (invitationId: string) => Promise<void>; getUserInvitations: () => Promise<OrgInvitation[]>; inviteMember: (input: InviteMemberInput) => Promise<OrgInvitation | null>; leaveWorkspace: () => Promise<void>; listInvitations: () => Promise<OrgIn… (640 characters, sha256 309599234639)`
+- `TeamServiceErrorCode`: `"accept_verification_failed" | "already_invited" | "already_member" | "email_not_verified" | "forbidden" | "invalid_input" | "invitation_not_found" | "last_workspace" | "member_limit_reached" | "provider_error" | "rate_limited" | "sole_owner"`
+- `TeamServicePorts`: `{ checkInvitationRate?: (input: { userId: string; workspaceId: string; }) => Promise<{ allowed: boolean; }>; checkMemberLimit?: (workspaceId: string, currentCount: number) => Promise<{ allowed: boolean; limit: number; }>; notifyMemberJoined?: (input: { memberEmail: string; memberName: string; ownerId: string; workspace… (522 characters, sha256 af350110eef4)`
+- `UpdateProfileInput`: `{ image?: null | string | undefined; name?: string | undefined; }`
 - `UpdateRoleInput`: `{ memberId: string; role: "admin" | "member"; }`
-- `UpdateWorkspaceInput`: `{ name?: string | undefined; slug?: string | undefined; logo?: string | null | undefined; }`
-- `User`: `{ [K in keyof ({ id: string; createdAt: Date; updatedAt: Date; email: string; emailVerified: boolean; name: string; image?: string | null | undefined; } & InferDBFieldsFromOptions<DBOptions> & InferDBFieldsFromPlugins<"user", Plugins>)]: ({ id: string; createdAt: Date; updatedAt: Date; email: string; emailVerified: boo… (465 characters, sha256 7023f398a835)`
-- `WorkspaceCreated`: `{ workspaceId: string; userId: string; email: string; }`
+- `UpdateWorkspaceInput`: `{ logo?: null | string | undefined; name?: string | undefined; slug?: string | undefined; }`
+- `User`: `{ [K in keyof ({ id: string; createdAt: Date; updatedAt: Date; email: string; emailVerified: boolean; name: string; image?: string | null | undefined; } & InferDBFieldsFromOptions<DBOptions> & InferDBFieldsFromPlugins<"user", Plugins>)]: ({ createdAt: Date; email: string; emailVerified: boolean; id: string; image?: nul… (465 characters, sha256 f2a0ca516dda)`
+- `WorkspaceCreated`: `{ email: string; userId: string; workspaceId: string; }`
 - `WorkspaceCreatedDelivery`: `(created: WorkspaceCreated) => Promise<void>`
 - `WorkspaceCreatedHandler`: `(created: WorkspaceCreated) => Promise<void>`
 - `WorkspaceDeletionSettle`: `(deleted: boolean) => Promise<void>`
-- `WorkspaceRole`: `"owner" | "admin" | "member"`
-- `WorkspaceService`: `{ listWorkspaces: () => Promise<OrgListItem[]>; createWorkspace: (input: CreateWorkspaceInput) => Promise<WorkspaceRecord>; switchWorkspace: (organizationId: string) => Promise<void>; updateWorkspace: (input: UpdateWorkspaceInput) => Promise<WorkspaceRecord>; deleteWorkspace: () => Promise<void>; getActiveWorkspace: ()… (351 characters, sha256 91e14f6a483b)`
-- `WorkspaceServiceErrorCode`: `"forbidden" | "last_workspace" | "invalid_input" | "provider_error" | "workspace_limit_reached" | "not_found"`
-- `WorkspaceServicePorts`: `{ checkWorkspaceLimit?: (userId: string, currentCount: number) => Promise<{ allowed: boolean; limit: number; }>; beforeDeleteWorkspace?: BeforeDeleteWorkspace; }`
+- `WorkspaceRole`: `"admin" | "member" | "owner"`
+- `WorkspaceService`: `{ createWorkspace: (input: CreateWorkspaceInput) => Promise<WorkspaceRecord>; deleteWorkspace: () => Promise<void>; getActiveWorkspace: () => Promise<WorkspaceRecord>; listWorkspaces: () => Promise<OrgListItem[]>; switchWorkspace: (organizationId: string) => Promise<void>; updateWorkspace: (input: UpdateWorkspaceInput)… (351 characters, sha256 d325940e276c)`
+- `WorkspaceServiceErrorCode`: `"forbidden" | "invalid_input" | "last_workspace" | "not_found" | "provider_error" | "workspace_limit_reached"`
+- `WorkspaceServicePorts`: `{ beforeDeleteWorkspace?: BeforeDeleteWorkspace; checkWorkspaceLimit?: (userId: string, currentCount: number) => Promise<{ allowed: boolean; limit: number; }>; }`

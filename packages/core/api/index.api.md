@@ -6,7 +6,7 @@
 
 ## function
 
-- `poolOptions`: `(env?: Record<string, string | undefined>) => { max: number; connectionTimeoutMillis: number; idleTimeoutMillis: number; }`
+- `poolOptions`: `(env?: Record<string, string | undefined>) => { connectionTimeoutMillis: number; idleTimeoutMillis: number; max: number; }`
 - `requireDatabaseConnection`: `() => Promise<void>`
 - `selectDriver`: `(url: string, override?: string) => DbDriver`
 - `validateDatabaseConnection`: `() => Promise<DatabaseValidationResult>`
@@ -19,11 +19,11 @@
 
 ## interface
 
-- `DatabaseValidationResult`: `{ error, isConnected, tablesExist }`
+- `DatabaseValidationResult`: `{ error, isConnected, tablesExist; }`
 
 ## type
 
 - `Db`: `(NeonDatabase<Record<string, unknown>> & { $client: Pool; }) | (NodePgDatabase<Record<string, unknown>> & { $client: Pool; })`
-- `DbDriver`: `"pg" | "neon-serverless"`
-- `DbExecutor`: `PgTransaction<NeonQueryResultHKT, Record<string, unknown>, ExtractTablesWithRelations<Record<string, unknown>>> | PgTransaction<NodePgQueryResultHKT, Record<string, unknown>, ExtractTablesWithRelations<Record<string, unknown>>> | Db`
+- `DbDriver`: `"neon-serverless" | "pg"`
+- `DbExecutor`: `Db | PgTransaction<NeonQueryResultHKT, Record<string, unknown>, ExtractTablesWithRelations<Record<string, unknown>>> | PgTransaction<NodePgQueryResultHKT, Record<string, unknown>, ExtractTablesWithRelations<Record<string, unknown>>>`
 - `DbTransaction`: `PgTransaction<NeonQueryResultHKT, Record<string, unknown>, ExtractTablesWithRelations<Record<string, unknown>>> | PgTransaction<NodePgQueryResultHKT, Record<string, unknown>, ExtractTablesWithRelations<Record<string, unknown>>>`

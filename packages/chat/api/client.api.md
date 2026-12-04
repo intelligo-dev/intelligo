@@ -7,9 +7,9 @@
 ## function
 
 - `elideEarlierFiles`: `<M extends UIMessage>(messages: M[]) => M[]`
-- `isChatDataPart`: `<NAME extends ChatDataPartName>(part: unknown, name: NAME) => part is { type: `data-${NAME}`; id?: string; data: ChatDataParts[NAME]; }`
+- `isChatDataPart`: `<NAME extends ChatDataPartName>(part: unknown, name: NAME) => part is { data: ChatDataParts[NAME]; id?: string; type: `data-${ NAME; }`; }`
 - `parseChatError`: `(error: unknown) => ChatErrorBody | null`
-- `sendWithoutEarlierFiles`: `(options: { id: string; messages: UIMessage[]; body: Record<string, unknown> | undefined; trigger: "submit-message" | "regenerate-message"; messageId: string | undefined; }) => { body: object; }`
+- `sendWithoutEarlierFiles`: `(options: { body: Record<string, unknown> | undefined; id: string; messageId: string | undefined; messages: UIMessage[]; trigger: "regenerate-message" | "submit-message"; }) => { body: object; }`
 
 ## const
 
@@ -18,24 +18,24 @@
 
 ## type
 
-- `ChatAgentData`: `{ id: string; name: string; status: "started" | "completed" | "failed"; parentId?: string; summary?: string; }`
-- `ChatArtifactData`: `{ id: string; kind: string; title: string; status: "streaming" | "ready" | "error"; documentId?: string; version?: number; content?: string; delta?: string; error?: string; }`
-- `ChatAuthorizationData`: `{ id: string; name: string; status: "required" | "completed"; description?: string; instructions?: string; url?: string; }`
-- `ChatCompactionData`: `{ status: "requested" | "completed"; }`
-- `ChatDataChunk`: `{ type: "data-chat-title"; id?: string; data: string; transient?: boolean; } | { type: "data-chat-status"; id?: string; data: ChatStatusData; transient?: boolean; } | { type: "data-chat-task"; id?: string; data: ChatTaskData; transient?: boolean; } | { type: "data-chat-agent"; id?: string; data: ChatAgentData; transien… (797 characters, sha256 ee7e39f1623a)`
-- `ChatDataPart`: `{ type: "data-chat-title"; id?: string; data: string; } | { type: "data-chat-status"; id?: string; data: ChatStatusData; } | { type: "data-chat-task"; id?: string; data: ChatTaskData; } | { type: "data-chat-agent"; id?: string; data: ChatAgentData; } | { type: "data-chat-artifact"; id?: string; data: ChatArtifactData; … (608 characters, sha256 7478f7cf0e87)`
+- `ChatAgentData`: `{ id: string; name: string; parentId?: string; status: "completed" | "failed" | "started"; summary?: string; }`
+- `ChatArtifactData`: `{ content?: string; delta?: string; documentId?: string; error?: string; id: string; kind: string; status: "error" | "ready" | "streaming"; title: string; version?: number; }`
+- `ChatAuthorizationData`: `{ description?: string; id: string; instructions?: string; name: string; status: "completed" | "required"; url?: string; }`
+- `ChatCompactionData`: `{ status: "completed" | "requested"; }`
+- `ChatDataChunk`: `{ data: ChatAgentData; id?: string; transient?: boolean; type: "data-chat-agent"; } | { data: ChatArtifactData; id?: string; transient?: boolean; type: "data-chat-artifact"; } | { data: ChatAuthorizationData; id?: string; transient?: boolean; type: "data-chat-authorization"; } | { data: ChatCompactionData; id?: string;… (797 characters, sha256 d15abe0bc080)`
+- `ChatDataPart`: `{ data: ChatAgentData; id?: string; type: "data-chat-agent"; } | { data: ChatArtifactData; id?: string; type: "data-chat-artifact"; } | { data: ChatAuthorizationData; id?: string; type: "data-chat-authorization"; } | { data: ChatCompactionData; id?: string; type: "data-chat-compaction"; } | { data: ChatQuestionData; id… (608 characters, sha256 240339e04403)`
 - `ChatDataPartName`: `keyof ChatDataParts`
-- `ChatDataParts`: `{ "chat-title": string; "chat-status": ChatStatusData; "chat-task": ChatTaskData; "chat-agent": ChatAgentData; "chat-artifact": ChatArtifactData; "chat-question": ChatQuestionData; "chat-authorization": ChatAuthorizationData; "chat-compaction": ChatCompactionData; "chat-result": unknown; }`
-- `ChatErrorBody`: `{ error: string; code: ChatErrorCode; reasonCode?: string; retryAfterSeconds?: number; requestId?: string; }`
-- `ChatErrorCode`: `"BAD_REQUEST" | "UNAUTHORIZED" | "QUOTA_EXCEEDED" | "FEATURE_GATED" | "NOT_FOUND" | "RATE_LIMITED" | "INTERNAL" | "BILLING_NOT_CONFIGURED" | "MODEL_UNAVAILABLE" | "SPEND_CAP_REACHED" | "REFUSED"`
-- `ChatMessageMetadata`: `{ modelId?: string; usage?: TokenUsage; finishedAt?: string; stopReason?: "hold_refused" | "aborted"; stopCode?: string; vote?: "up" | "down"; }`
-- `ChatModelOption`: `{ id: string; label: string; description?: string; featureKey?: string; }`
-- `ChatQuestionData`: `{ id: string; prompt: string; options?: ChatQuestionOption[]; allowFreeform?: boolean; multiple?: boolean; answered?: boolean; answer?: string; }`
-- `ChatQuestionOption`: `{ id: string; label: string; description?: string; }`
-- `ChatQuotaState`: `{ allowed: boolean; reason: string | null; code: string | null; remaining: number; estimated: number; upgradeHref: string; }`
-- `ChatStatusData`: `{ label: string; phase?: "thinking" | "searching" | "tool" | "writing"; done?: boolean; }`
-- `ChatTaskData`: `{ id: string; title: string; status: ChatTaskStatus; items?: ChatTaskItem[]; }`
-- `ChatTaskItem`: `{ id: string; title: string; status: ChatTaskStatus; }`
-- `ChatTaskStatus`: `"failed" | "pending" | "in_progress" | "done"`
+- `ChatDataParts`: `{ "chat-agent": ChatAgentData; "chat-artifact": ChatArtifactData; "chat-authorization": ChatAuthorizationData; "chat-compaction": ChatCompactionData; "chat-question": ChatQuestionData; "chat-result": unknown; "chat-status": ChatStatusData; "chat-task": ChatTaskData; "chat-title": string; }`
+- `ChatErrorBody`: `{ code: ChatErrorCode; error: string; reasonCode?: string; requestId?: string; retryAfterSeconds?: number; }`
+- `ChatErrorCode`: `"BAD_REQUEST" | "BILLING_NOT_CONFIGURED" | "FEATURE_GATED" | "INTERNAL" | "MODEL_UNAVAILABLE" | "NOT_FOUND" | "QUOTA_EXCEEDED" | "RATE_LIMITED" | "REFUSED" | "SPEND_CAP_REACHED" | "UNAUTHORIZED"`
+- `ChatMessageMetadata`: `{ finishedAt?: string; modelId?: string; stopCode?: string; stopReason?: "aborted" | "hold_refused"; usage?: TokenUsage; vote?: "down" | "up"; }`
+- `ChatModelOption`: `{ description?: string; featureKey?: string; id: string; label: string; }`
+- `ChatQuestionData`: `{ allowFreeform?: boolean; answer?: string; answered?: boolean; id: string; multiple?: boolean; options?: ChatQuestionOption[]; prompt: string; }`
+- `ChatQuestionOption`: `{ description?: string; id: string; label: string; }`
+- `ChatQuotaState`: `{ allowed: boolean; code: null | string; estimated: number; reason: null | string; remaining: number; upgradeHref: string; }`
+- `ChatStatusData`: `{ done?: boolean; label: string; phase?: "searching" | "thinking" | "tool" | "writing"; }`
+- `ChatTaskData`: `{ id: string; items?: ChatTaskItem[]; status: ChatTaskStatus; title: string; }`
+- `ChatTaskItem`: `{ id: string; status: ChatTaskStatus; title: string; }`
+- `ChatTaskStatus`: `"done" | "failed" | "in_progress" | "pending"`
 - `ChatUIMessage`: `UIMessage<ChatMessageMetadata, ChatDataParts, UITools>`
-- `ChatUIMessageChunk`: `{ type: "text-start"; id: string; providerMetadata?: ProviderMetadata; } | { type: "text-delta"; delta: string; id: string; providerMetadata?: ProviderMetadata; } | { type: "text-end"; citations?: Array<Citation>; id: string; providerMetadata?: ProviderMetadata; } | { type: "reasoning-start"; id: string; providerMetada… (3136 characters, sha256 5fe3f39766c9)`
+- `ChatUIMessageChunk`: `DataUIMessageChunk<ChatDataParts> | { approvalDescriptor?: unknown; approvalId: string; inputSchemaInput?: unknown; isAutomatic?: boolean; reason?: string; signature?: string; toolCallId: string; type: "tool-approval-request"; } | { approvalId: string; approved: boolean; providerExecuted?: boolean; providerMetadata?: P… (3142 characters, sha256 ac9021737d5f)`

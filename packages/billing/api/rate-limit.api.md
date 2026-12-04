@@ -6,7 +6,7 @@
 
 ## function
 
-- `checkRateLimit`: `{ (workspaceId: string, planSlug: string, endpoint?: string): Promise<RateLimitResult>; (subject: string, options: RateLimitOptions): Promise<RateLimitResult>; }`
+- `checkRateLimit`: `{ (subject: string, options: RateLimitOptions): Promise<RateLimitResult>; (workspaceId: string, planSlug: string, endpoint?: string): Promise<RateLimitResult>; }`
 - `cleanupRateLimitEntries`: `() => Promise<number>`
 
 ## const
@@ -16,5 +16,5 @@
 
 ## type
 
-- `RateLimitOptions`: `{ endpoint?: string; windowMs?: number; limit?: number; planSlug?: string; }`
+- `RateLimitOptions`: `{ endpoint?: string; limit?: number; planSlug?: string; windowMs?: number; }`
 - `RateLimitResult`: `{ allowed: boolean; limit: number; remaining: number; resetAt: Date; retryAfterSeconds?: number; }`

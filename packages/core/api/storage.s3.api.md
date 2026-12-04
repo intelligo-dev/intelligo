@@ -11,4 +11,4 @@
 
 ## type
 
-- `S3StorageOptions`: `{ bucket: string; region: string; accessKeyId: string; secretAccessKey: string; endpoint?: string; pathStyle?: boolean; timeoutMs?: number; }`
+- `S3StorageOptions`: `{ accessKeyId: string; bucket: string; endpoint?: string; pathStyle?: boolean; region: string; secretAccessKey: string; timeoutMs?: number; }`
