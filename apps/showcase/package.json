@@ -80,6 +80,7 @@
     "@types/react-dom": "^19.3.0",
     "dotenv": "^17.4.2",
     "drizzle-kit": "^0.31.10",
+    "just-bash": "^3.1.0",
     "pg": "8.18.0",
     "shadcn": "^4.21.3",
     "tailwindcss": "^4.3.3",
