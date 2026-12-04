@@ -1865,6 +1865,18 @@ await withLogContext({ requestId: requestIdFrom(request.headers) }, () =>
 );
 ```
 
+`currentLogContext()` reads the context of the work a call is part of, or
+undefined outside any: for a client of your own that passes the request id on
+to the service it calls.
+
+`checkRequestOrigin(request, { appOrigin, allowed })` from `/request-context`
+is the check the chat and upload routes make on a write: a `GET`, `HEAD` or
+`OPTIONS` passes, and any other method passes only from the app's own origin,
+from one in `allowed`, or from a caller that sends no `Origin` and is not a
+cross-site browser request. It answers `{ allowed }`, with the refused origin
+when it refuses, for a route of your own that takes a cookie and changes
+something.
+
 The leaves import nothing, so a client bundle, an edge runtime or another
 package can reach them without pulling in the database:
 
@@ -1909,7 +1921,13 @@ can.
 `useTestDatabase()` points the framework at `TEST_DATABASE_URL` (or at
 `DATABASE_URL` under a test runner) and throws in production;
 `testClient()` is one raw `pg` connection to it for fixtures and assertions,
-and `closeTestClient()` ends it.
+and `closeTestClient()` ends it. `testDatabaseUrl()` is the address they
+resolve, for a tool of your own that connects by itself.
+
+`/db/schema` gained two tables in 1.3: `deploymentSpendDaily`, what the
+deployment's providers were paid per UTC day, which the spend cap reads; and
+`maintenanceRuns`, one row per scheduled route with when it last ran, which
+the health page reads.
 
 `describeComposition()` from `/registry` lists every registry of the process
 by key, with whether it holds anything and how many entries, and no values:
@@ -2160,7 +2178,8 @@ The same entry point carries the way back after signing in. The scaffold's
 `proxy.ts` calls `recordRequestedPath(request)`, which writes the path of
 every request into a header it always overwrites; a server layout reads it
 with `requestedPath(headers, locales)` and redirects with
-`withNext("/login", path)`. `safeReturnPath(value)` is the check every
+`withNext("/login", path)`. The header's name is `REQUESTED_PATH_HEADER`, for
+a proxy of your own that sets it without the helper. `safeReturnPath(value)` is the check every
 `?next=` passes before it is followed: a path on this site, or null.
 
 Platform admin is a row (`users.role`), not an environment variable. The
@@ -2175,9 +2194,13 @@ organization plugin; the plugin's own mutating endpoints answer 404 over HTTP
 (`SERVICE_ONLY_ORGANIZATION_PATHS`). Whatever the plan allows, one person
 owns at most five workspaces until the composition root calls
 `setWorkspaceCeiling(n)`; workspaces a person was invited into do not
-count. The workspace made at signup is named "<name>'s Workspace" until
+count. `getWorkspaceCeiling()` reads the ceiling in force, for a page that
+says how many are left, and `DEFAULT_WORKSPACE_CEILING` is the five. The
+workspace made at signup is named "<name>'s Workspace" until
 the composition root calls `setPersonalWorkspaceName((user) => …)`; it
-runs outside any request, so it cannot read the user's locale.
+runs outside any request, so it cannot read the user's locale. A test that
+composes a fresh root puts both back with `clearWorkspaceCeiling()` and
+`clearPersonalWorkspaceName()`.
 `getUserInvitations()` returns each of the caller's pending invitations
 with who sent it (`inviterName`, `inviterEmail`) and its `productFields`.
 An invitation can carry a product's
@@ -2217,6 +2240,78 @@ const theirs = await createTestWorkspace(`theirs-${Date.now()}`);
 const outcome = await asActor(mine.owner, () => listOrders(theirs.workspaceId));
 expect(leaks(outcome, theirs, [theirs.workspaceId])).toEqual([]);
 ```
+
+`headersOf(actor)` gives the request headers of an actor, for a call that
+takes them. `activeWorkspaceOf(actor)` answers the workspace a guard resolves
+for them, and `setActiveWorkspace(actor, workspaceId)` changes it and checks
+that it changed. `testWorkspaceIds(workspace)` lists the ids a test workspace
+was made with, the ones another tenant must never be answered with.
+`settledFingerprint(workspace)` is `fingerprintRows` read until two readings
+agree, for a tenant whose creation started work in the background;
+`VOLATILE_COLUMNS` and `EXCLUDED_TABLES` name what a fingerprint leaves out,
+each with its reason. Every account is signed up with `TEST_PASSWORD`, and
+`totpCode(secretOrUri)` gives the code an authenticator app would show, for a
+test that signs in through the second step.
+
+## Adding to the instance
+
+The Better-Auth instance is the framework's, built on first use. A product
+adds to it from its composition root, before anything is served:
+
+```ts
+import { configureAuth } from "@intelligo-dev/auth";
+
+export const auth = configureAuth({
+  session: { expiresIn: 60 * 60 * 24 * 30 },
+  passwordRule: (password) =>
+    password.length < 14 ? "A password is at least 14 characters." : null,
+});
+```
+
+`plugins` and `tables` add Better-Auth plugins and the tables behind their
+models, `session` is laid over the framework's lifetime, `user.additionalFields`
+adds fields, and `hooks.before` runs after the framework's own rules have passed
+the request. What is returned is the same instance with the plugins in its
+types. The framework's plugins, its database hooks and the `deletedAt` field
+stay; a plugin that takes one of their ids is refused, and so is a call made
+after the instance has served a request in production.
+`createIntelligoAuthClient({ plugins })` from `@intelligo-dev/auth/client` is
+the client half.
+
+## Passwords, sessions and the second step
+
+The instance holds every new password to one rule, on sign-up, reset and
+change, whichever client sends it: `passwordProblem(password)` answers why a
+password is refused, or null. It asks for 8 to 128 characters with an
+upper-case letter, a lower-case one and a number; `passwordRule` above
+replaces it.
+
+`createAccountSecurityService()` is the account's own view of where it is
+signed in. `listSessions()` returns each session without its token, the
+caller's first; `revokeSession(id)` ends one of the caller's other sessions,
+looked up among their own; `revokeOtherSessions()` ends all but the one it is
+called from; `twoFactorEnabled()` says whether sign-in asks for a code.
+
+Two-step sign-in is Better-Auth's `twoFactor` plugin, one of the framework's:
+a person sets an authenticator app up with their password and a first code,
+and sign-in then answers `twoFactorRedirect` until a code or a backup code is
+verified. `authClient.twoFactor` carries the calls. With
+`PLATFORM_ADMIN_REQUIRE_2FA=true`, `requirePlatformAdmin()` refuses an admin
+who has not turned it on.
+
+An admin acting as a user reads and changes nothing of this: the password, the
+email, the account's deletion, its sessions and its second step answer 403 to
+an impersonated session.
+
+## A bootstrap that is retried
+
+`setWorkspaceCreatedHandler(fn)` runs once when a personal workspace is
+created, in the background; a failure is logged. To have it retried,
+`setWorkspaceCreatedDelivery(deliver)` hands the created workspace to a queue
+of the product's own, whose worker calls `runWorkspaceCreated(payload)`, which
+throws when the handler fails so the queue runs it again. The handler must be
+safe to run twice for one workspace. If the queue cannot take the job, the
+handler runs once as it would without a delivery.
 
 ## Entry points
 
@@ -2336,7 +2431,11 @@ keeps the model, tokens and provider cost, so the margin on fixed-price work
 stays visible. The price must be a positive whole number of micros in the
 deployment's billing currency; one that is not throws a `ChargeError`
 (`invalid_amount`, `currency_mismatch`) rather than refusing. `estimateQuota(workspaceId, { amount })` answers the same question
-without holding anything.
+without holding anything. `estimateQuotaForModels(workspaceId, modelIds)`
+answers it for several models at once, keyed by model id, from one read of the
+workspace's balances: what a page asks when its picker offers a list. A model
+with no registered price is refused in its own entry (`unknown_model`) and
+fails no other.
 
 ## Refunds and credits
 
@@ -2430,7 +2529,8 @@ fixed-price run that pays a provider per call names that cost with
 at nothing against the cap and its tokens count when it settles. The price
 is in the deployment's currency and the provider cost in US dollars, a whole
 number of micros, zero or more: anything else is refused before the run is
-held or recorded.
+held or recorded. A test that composes a fresh root turns the cap off again
+with `clearSpendCap()`.
 
 ## A bounded wait for a workspace's lock
 
@@ -2456,7 +2556,14 @@ it.
 
 `checkRateLimit(workspaceId, planSlug, endpoint?)` counts in the `"chat"` bucket
 unless the caller names another; a route that should not spend chat's allowance
-passes its own name. `checkRateLimit(subject, { limit, windowMs, endpoint })`
+passes its own name. `getWorkspacePlanSlug(workspaceId)` is the plan to pass:
+the slug of the plan in force, read from the subscription's own row and
+nothing else, and `"free"` for a workspace with no subscription or one that no
+longer entitles.
+
+A plan's limits are kept in a column an operator can edit. A row whose limits
+are not an object of numbers is reported as a `PlanLimitsError` naming the
+plan to fix (`isPlanLimitsError(error)`), by whichever limit check read it. `checkRateLimit(subject, { limit, windowMs, endpoint })`
 counts any subject — a workspace, or a hashed IP for requests nobody signed in
 to make — against its own limit per window of whole seconds, a day included:
 
@@ -2695,6 +2802,13 @@ was admitted with. A refusal throws `ExecutionRefusedError` with the
 entitlement's `reasonCode`. `streamWithExecution` hands back the stream with
 `settle` and `abort` for a run whose usage is known only at its end.
 
+The two readers are exported for a runtime that settles by itself.
+`readUsage(result)` normalises what a provider reported into input, output and
+total tokens with the cache counts, preferring the whole run's `totalUsage`,
+and answers zeros when nothing was reported: whether an unreported run is free
+or charged a floor is the caller's policy. `readModel(result)` gives the model
+the provider says answered, whether it reports a string or an object.
+
 Work the deployment gives away, such as a welcome message or a nightly
 digest, is begun with `billTo: "platform"`, on `executions.begin` or either
 runner:
@@ -2757,7 +2871,11 @@ registerModel({
 
 `providerCost` is what a run cost the deployment; `chargeFor` applies the
 deployment's currency, rate and margin (`BillingRate`) and returns both
-figures as money in micros.
+figures as money in micros. `estimateWorstCaseCost(modelId, workload)` is the
+most one run on a model could cost the provider, in US dollars: the worst case
+admission holds, before the margin and the deployment's currency, and what a
+deployment-wide spend cap counts against. It throws `UnknownModelError` for an
+id with no registered price.
 
 ## Entry points
 
@@ -2907,7 +3025,10 @@ The transport answers 422 `REFUSED` (or the 400 or 403 the refusal names)
 with that message and `reasonCode`, fires `onTurn.refuse` and not
 `onTurn.fail`, and starts no run; tokens already reported with
 `turn.addUsage` are still charged. The message is shown as it is, so it is
-written in the reader's language. Any other throw is still a 500.
+written in the reader's language. Any other throw is still a 500. Code of
+your own that catches around those seams tells a refusal from a fault with
+`isChatTurnRefusal(error)`, which goes by the error's name and shape and so
+holds when a bundler has loaded the package twice.
 
 Once a turn is admitted, `turn.executionId` and `turn.requestId` name the
 execution it is billed as: what a trace span or a product's own record
@@ -2968,14 +3089,17 @@ the composition root: `"public"` (anyone with the link, the default),
 A product whose customers decide this for themselves binds
 `setConversationSharingResolver((workspaceId) => mode)` beside it, and each
 workspace then follows its own answer; a resolver that throws is read as
-`"off"`. A workspace's owner sees what it has shared, and takes a link back,
+`"off"`. `conversationSharingFor(workspaceId)` reads the mode in force for one
+workspace, which is what the share dialog asks. A workspace's owner sees what
+it has shared, and takes a link back,
 on the workspace settings page (`listSharedConversations` and
 `unshareConversation`, which the caller authorizes).
 `recordChatFeedback` records a vote and tells `onTurn.feedback`, with what
 produced the reply read from the stored message: the conversation's
 `agentId`, the `modelId` the reply ran on and its `executionId`, so a
 thumbs-down can be counted per model and traced to its run. A `reason` the
-page collected is kept with the vote and passed on.
+page collected is kept with the vote and passed on, cut to
+`VOTE_REASON_MAX_LENGTH` characters.
 Stored attachments mount two more handlers, `createChatUploadHandler` and
 `createChatAttachmentHandler`.
 
@@ -3587,8 +3711,7 @@ export default async function SignupsPage() {
 
 The reads:
 
-- `getPlatformOverview()`, `listWorkspaces(limit)`, `listUnsettledExecutions()`,
-  `listWorkspaceExecutions(workspaceId, limit)`, `listFailedJobs(limit)`;
+- `getPlatformOverview()`, `listWorkspaces(limit)`, `listUnsettledExecutions()`;
 - `listUserSummaries({ query, limit, offset })`: users, newest first, each with
   every workspace it belongs to, its role there and the workspace's plan.
   `query` matches the email, the name or a workspace's name literally (`%` and
@@ -3605,7 +3728,17 @@ The reads:
   resource by name;
 - `getRevenue()`, `getProviderCostTotal()`, `getPlanDistribution()`,
   `getUsageByModel(limit)`, `getUsageByUser(limit)`,
-  `listUsageRecords(limit, offset)` and `countUsageRecords()`.
+  `listUsageRecords(limit, offset)` and `countUsageRecords()`;
+- `listWorkspaceExecutions(workspaceId, limit, offset)` and
+  `countWorkspaceExecutions(workspaceId)`: a workspace's runs, newest first,
+  and how many there are for paging;
+- `getExecutionDetail(ref, { workspaceId })`: one run by its execution id or
+  its request id, which is what a chat refusal and a trace quote. With
+  `workspaceId` it answers only for a run of that workspace, and null
+  otherwise;
+- `listFailedJobs(limit)` and `retryFailedJob(id)`: the jobs that ran out of
+  attempts, and putting one back in the queue. `retryFailedJob` answers false
+  when the job is no longer failed or another job holds its dedupe key.
 
 Each checks for itself that a platform admin is asking, so a page that forgot
 the gate refuses rather than listing every tenant.
@@ -3654,6 +3787,18 @@ registerIntegrationProbe({
   check: async () => ({ status: "ok", detail: "Reachable" }),
 });
 ```
+
+`getIntegrationHealth()` asks for a platform admin. `runIntegrationProbes()`
+runs the same checks with no gate of its own, for a caller that brings one: a
+route behind `withCronSecret` that a monitor polls, or a deploy script. Keep it
+off pages and public routes: its rows carry raw error messages and
+platform-wide counts.
+
+`checkMaintenance({ everyMs, name })` says whether the scheduled maintenance
+route is still running: `unconfigured` with no run on record, `down` once
+three expected runs are missed, and `degraded` when the last run finished with
+errors. It is one of the built-in rows, and is exported for a probe of your
+own schedule.
 
 ## Entry points
 
@@ -5340,6 +5485,34 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("orders", () => {
 
 `useTestDatabase()` points the framework at `TEST_DATABASE_URL` and refuses a production process. `leaks` looks for the other workspace's canary and ids in whatever the call answered; put `theirs.canary` in the free-text fields of the rows you seed for it. `fingerprintRows` hashes every row reachable from the workspace in every table that names a workspace, a user or a conversation, your own tables included, so a write that should not have happened shows as a changed hash. It proves what these calls did, not that every query in the app is scoped.
 
+The rest of the entry is for the cases around that one:
+
+| Export                                   | For                                                                                                               |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `headersOf(actor)`                       | The request headers of an actor, for a call that takes them instead of reading the request                        |
+| `activeWorkspaceOf(actor)`               | The workspace every guard resolves for the actor                                                                  |
+| `setActiveWorkspace(actor, workspaceId)` | Switching it, as the workspace switcher does; it checks the switch took                                           |
+| `testWorkspaceIds(workspace)`            | The ids a test workspace was made with: what another tenant must never be answered with                           |
+| `settledFingerprint(workspace)`          | `fingerprintRows` once background work the tenant's creation started has landed: read until two readings agree    |
+| `VOLATILE_COLUMNS`, `EXCLUDED_TABLES`    | What a fingerprint leaves out, each with its reason; a table of your own that names a workspace is in it unlisted |
+| `TEST_PASSWORD`                          | The password every test account is signed up with                                                                 |
+
+## Signing in through the second step
+
+An account with two-step sign-in is not signed in by its password alone, so a script or a test that signs in for one works the code out as the authenticator app would. `totpCode(secretOrUri)` takes the `otpauth://` address setup returns, or its secret, and gives the six digits for now:
+
+```ts
+import { totpCode } from "@intelligo-dev/auth/testing";
+
+// `post` is your own helper: a JSON request with the session cookie and
+// an `Origin` equal to `NEXT_PUBLIC_APP_URL`.
+const setup = await post("/api/auth/two-factor/enable", { password });
+const { totpURI } = await setup.json();
+await post("/api/auth/two-factor/verify-totp", { code: totpCode(totpURI) });
+```
+
+Sign-in then answers `twoFactorRedirect: true`, and the session cookie arrives with the answer to `/api/auth/two-factor/verify-totp`. Better-Auth limits those paths to a few requests in ten seconds; a test that makes several clears the `rate_limits` table of its own database between them.
+
 ## Driving the chat from a script
 
 An eval or a smoke scenario talks to `/api/chat` the way the browser does. Sign in with Better-Auth's `POST /api/auth/sign-in/email`, sending an `Origin` header equal to `NEXT_PUBLIC_APP_URL` (the CSRF check refuses a request without one), and keep the session cookie it sets. Post each turn to `/api/chat` with that cookie and the same `Origin`, in the body the AI SDK's `DefaultChatTransport` sends: `{ id, messages, trigger: "submit-message" }`, where `id` is the conversation and `messages` ends with the new user `UIMessage` (the transport reads the earlier turns from what it stored). The answer is the AI SDK's UI message stream: the SDK's stream reader turns it into the assistant message with its text, tool and `data-*` parts. The turn's token usage is on the message's `metadata.usage`.
@@ -6263,6 +6436,12 @@ export const RATE_LIMITS = plans.values({
 - [ ] `PLATFORM_ADMIN_EMAILS` names only verified addresses of people who need the console.
 - [ ] To revoke an admin, remove the address from `PLATFORM_ADMIN_EMAILS`, then run `pnpm exec intelligo admin revoke <email> --force` against production. The revoke is audited, and an address left in the variable is promoted again on its next visit.
 - [ ] Impersonation reasons are reviewed: every start and stop is in the audit log.
+- [ ] Every platform admin has turned two-step sign-in on, and `PLATFORM_ADMIN_REQUIRE_2FA=true` is set: the console then refuses an admin without it.
+
+## Accounts
+
+- [ ] The `security-settings` block is installed, so a person can change their password, turn two-step sign-in on and end sessions they do not recognise. Without it nobody can turn the second step on.
+- [ ] The password rule the server holds is the one your sign-up and reset forms state. If your forms ask for something else, the same rule is passed to `configureAuth({ passwordRule })`.
 
 ## The maintenance cron
 
@@ -6343,12 +6522,15 @@ Source: https://intelligo.dev/docs/security/threat-model-auth
 
 ## Spoofing
 
-| Threat                                                               | Control                                                                                                                                                                      | Yours                                                                                                     |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Password guessing                                                    | Per-address limits on sign-in, sign-up and credential changes, counted in Postgres across instances, active in production (below)                                            | `AUTH_TRUSTED_PROXIES` behind a proxy chain, or every client shares one bucket; WAF or captcha for volume |
-| Registering someone else's address to inherit an invitation or admin | Verification is required whenever an email provider exists, and production will not start without one unless told to; `PLATFORM_ADMIN_EMAILS` counts only a verified address | Do not run production on `EMAIL_PROVIDER=console`                                                         |
-| Stolen session                                                       | Sessions expire and refresh as below; a password reset revokes every session                                                                                                 | Cookie domain and TLS                                                                                     |
-| Cross-site request with the user's cookie                            | Only `NEXT_PUBLIC_APP_URL` is trusted                                                                                                                                        | Keep it the exact public origin                                                                           |
+| Threat                                                               | Control                                                                                                                                                                                                                                           | Yours                                                                                                     |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Password guessing                                                    | Per-address limits on sign-in, sign-up and credential changes, counted in Postgres across instances, active in production (below)                                                                                                                 | `AUTH_TRUSTED_PROXIES` behind a proxy chain, or every client shares one bucket; WAF or captcha for volume |
+| Registering someone else's address to inherit an invitation or admin | Verification is required whenever an email provider exists, and production will not start without one unless told to; `PLATFORM_ADMIN_EMAILS` counts only a verified address                                                                      | Do not run production on `EMAIL_PROVIDER=console`                                                         |
+| Stolen session                                                       | Sessions expire and refresh as below; a password reset revokes every session                                                                                                                                                                      | Cookie domain and TLS                                                                                     |
+| Cross-site request with the user's cookie                            | Only `NEXT_PUBLIC_APP_URL` is trusted                                                                                                                                                                                                             | Keep it the exact public origin                                                                           |
+| A password that is easy to guess                                     | The instance holds every new password to the password rule on sign-up, reset and change, whichever client sends it                                                                                                                                | Pass `passwordRule` to `configureAuth` if your forms ask for something else                               |
+| A password someone else has learned                                  | Two-step sign-in: with an authenticator set up, the password alone signs nobody in. It is on only after a first code proves the app has the key, each backup code works once, and the key and the codes are stored encrypted with the auth secret | Install `security-settings`, where a person turns it on                                                   |
+| A session left signed in on another device                           | A person sees where their account is signed in and ends any of those sessions; changing the password ends every other one                                                                                                                         | —                                                                                                         |
 
 <!-- snippet: packages/auth/src/request-hardening.ts#AUTH_RATE_LIMIT_RULES -->
 
@@ -6448,12 +6630,14 @@ Reset and verification emails have their own, stricter limit (above). Volumetric
 
 ## Elevation of privilege
 
-| Threat                                 | Control                                                                                                             | Yours                                                                          |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| A workspace owner gains platform reach | Platform admin is `users.role`; workspace roles never grant it                                                      | —                                                                              |
-| A member promotes themselves           | Role changes go through the team service, which requires an owner or admin caller and sets only `admin` or `member` | —                                                                              |
-| A removed admin keeps access           | `intelligo admin revoke <email>` clears the role and records it                                                     | Remove the address from `PLATFORM_ADMIN_EMAILS` first, or it is promoted again |
-| Impersonation outlives its purpose     | A reason is required; the session is capped (below)                                                                 | Review the reasons                                                             |
+| Threat                                              | Control                                                                                                                                                                  | Yours                                                                          |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| A workspace owner gains platform reach              | Platform admin is `users.role`; workspace roles never grant it                                                                                                           | —                                                                              |
+| A member promotes themselves                        | Role changes go through the team service, which requires an owner or admin caller and sets only `admin` or `member`                                                      | —                                                                              |
+| A removed admin keeps access                        | `intelligo admin revoke <email>` clears the role and records it                                                                                                          | Remove the address from `PLATFORM_ADMIN_EMAILS` first, or it is promoted again |
+| Impersonation outlives its purpose                  | A reason is required; the session is capped (below)                                                                                                                      | Review the reasons                                                             |
+| Impersonation becomes the account's owner           | An impersonated session is answered 403 on changing the password or the email, deleting the account, ending its sessions and setting or removing its second step         | —                                                                              |
+| A platform admin's password alone opens the console | With `PLATFORM_ADMIN_REQUIRE_2FA=true`, `requirePlatformAdmin()` refuses an admin without two-step sign-in, and does not promote an allowlisted address until it has one | Set it once every admin has turned two-step sign-in on                         |
 
 <!-- snippet: packages/auth/src/request-hardening.ts#IMPERSONATION_SECONDS -->
 

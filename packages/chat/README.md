@@ -142,7 +142,10 @@ The transport answers 422 `REFUSED` (or the 400 or 403 the refusal names)
 with that message and `reasonCode`, fires `onTurn.refuse` and not
 `onTurn.fail`, and starts no run; tokens already reported with
 `turn.addUsage` are still charged. The message is shown as it is, so it is
-written in the reader's language. Any other throw is still a 500.
+written in the reader's language. Any other throw is still a 500. Code of
+your own that catches around those seams tells a refusal from a fault with
+`isChatTurnRefusal(error)`, which goes by the error's name and shape and so
+holds when a bundler has loaded the package twice.
 
 Once a turn is admitted, `turn.executionId` and `turn.requestId` name the
 execution it is billed as: what a trace span or a product's own record
@@ -203,14 +206,17 @@ the composition root: `"public"` (anyone with the link, the default),
 A product whose customers decide this for themselves binds
 `setConversationSharingResolver((workspaceId) => mode)` beside it, and each
 workspace then follows its own answer; a resolver that throws is read as
-`"off"`. A workspace's owner sees what it has shared, and takes a link back,
+`"off"`. `conversationSharingFor(workspaceId)` reads the mode in force for one
+workspace, which is what the share dialog asks. A workspace's owner sees what
+it has shared, and takes a link back,
 on the workspace settings page (`listSharedConversations` and
 `unshareConversation`, which the caller authorizes).
 `recordChatFeedback` records a vote and tells `onTurn.feedback`, with what
 produced the reply read from the stored message: the conversation's
 `agentId`, the `modelId` the reply ran on and its `executionId`, so a
 thumbs-down can be counted per model and traced to its run. A `reason` the
-page collected is kept with the vote and passed on.
+page collected is kept with the vote and passed on, cut to
+`VOTE_REASON_MAX_LENGTH` characters.
 Stored attachments mount two more handlers, `createChatUploadHandler` and
 `createChatAttachmentHandler`.
 

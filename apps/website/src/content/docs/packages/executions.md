@@ -129,6 +129,13 @@ was admitted with. A refusal throws `ExecutionRefusedError` with the
 entitlement's `reasonCode`. `streamWithExecution` hands back the stream with
 `settle` and `abort` for a run whose usage is known only at its end.
 
+The two readers are exported for a runtime that settles by itself.
+`readUsage(result)` normalises what a provider reported into input, output and
+total tokens with the cache counts, preferring the whole run's `totalUsage`,
+and answers zeros when nothing was reported: whether an unreported run is free
+or charged a floor is the caller's policy. `readModel(result)` gives the model
+the provider says answered, whether it reports a string or an object.
+
 Work the deployment gives away, such as a welcome message or a nightly
 digest, is begun with `billTo: "platform"`, on `executions.begin` or either
 runner:
@@ -191,7 +198,11 @@ registerModel({
 
 `providerCost` is what a run cost the deployment; `chargeFor` applies the
 deployment's currency, rate and margin (`BillingRate`) and returns both
-figures as money in micros.
+figures as money in micros. `estimateWorstCaseCost(modelId, workload)` is the
+most one run on a model could cost the provider, in US dollars: the worst case
+admission holds, before the margin and the deployment's currency, and what a
+deployment-wide spend cap counts against. It throws `UnknownModelError` for an
+id with no registered price.
 
 ## Entry points
 

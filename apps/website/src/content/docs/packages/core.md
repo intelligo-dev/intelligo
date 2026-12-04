@@ -71,6 +71,18 @@ await withLogContext({ requestId: requestIdFrom(request.headers) }, () =>
 );
 ```
 
+`currentLogContext()` reads the context of the work a call is part of, or
+undefined outside any: for a client of your own that passes the request id on
+to the service it calls.
+
+`checkRequestOrigin(request, { appOrigin, allowed })` from `/request-context`
+is the check the chat and upload routes make on a write: a `GET`, `HEAD` or
+`OPTIONS` passes, and any other method passes only from the app's own origin,
+from one in `allowed`, or from a caller that sends no `Origin` and is not a
+cross-site browser request. It answers `{ allowed }`, with the refused origin
+when it refuses, for a route of your own that takes a cookie and changes
+something.
+
 The leaves import nothing, so a client bundle, an edge runtime or another
 package can reach them without pulling in the database:
 
@@ -115,7 +127,13 @@ can.
 `useTestDatabase()` points the framework at `TEST_DATABASE_URL` (or at
 `DATABASE_URL` under a test runner) and throws in production;
 `testClient()` is one raw `pg` connection to it for fixtures and assertions,
-and `closeTestClient()` ends it.
+and `closeTestClient()` ends it. `testDatabaseUrl()` is the address they
+resolve, for a tool of your own that connects by itself.
+
+`/db/schema` gained two tables in 1.3: `deploymentSpendDaily`, what the
+deployment's providers were paid per UTC day, which the spend cap reads; and
+`maintenanceRuns`, one row per scheduled route with when it last ran, which
+the health page reads.
 
 `describeComposition()` from `/registry` lists every registry of the process
 by key, with whether it holds anything and how many entries, and no values:
