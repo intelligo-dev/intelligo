@@ -9,7 +9,15 @@
  * the right roles; the integration suites prove what a guard refuses.
  */
 
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
+
+import {
+  FRAMEWORK_GUARDS,
+  checkActions,
+} from "../../packages/cli/src/commands/doctor-actions";
+import { APPS_DIR } from "./tree";
 
 import {
   calledNames,
@@ -135,6 +143,28 @@ describe("every server action reaches an auth guard", () => {
     expect(
       Object.keys(GUARDED_SERVICES).filter((key) => !used.has(key))
     ).toEqual([]);
+  });
+});
+
+describe("the check an app runs on itself (`intelligo doctor --actions`)", () => {
+  it("knows every guard and guarded service this suite does", () => {
+    const missing = [...GUARDS, ...Object.keys(GUARDED_SERVICES)].filter(
+      (key) => !FRAMEWORK_GUARDS.has(key)
+    );
+    expect(
+      missing,
+      "add them to FRAMEWORK_GUARDS in packages/cli/src/commands/doctor-actions.ts"
+    ).toEqual([]);
+  });
+
+  it("passes the reference app as it is installed: its actions, its routes and the scaffold's", () => {
+    const results = checkActions(path.join(APPS_DIR, "app"));
+    expect(results.map((result) => [result.name, result.status])).toEqual([
+      ["actions", "ok"],
+    ]);
+    // Enough was read for the verdict to mean something.
+    const checked = Number(/^(\d+) /.exec(results[0]!.detail)?.[1]);
+    expect(checked).toBeGreaterThan(40);
   });
 });
 

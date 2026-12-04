@@ -35,6 +35,7 @@ import {
   revokePlatformAdmin,
 } from "./commands/admin.js";
 import { exitCodeFor, formatResults, runChecks } from "./commands/doctor.js";
+import { checkActions } from "./commands/doctor-actions.js";
 import { runDatabaseChecks } from "./commands/doctor-database.js";
 import {
   formatMigrateCheck,
@@ -267,8 +268,10 @@ function scaffoldVariables(appRoot: string): Record<string, string> {
 }
 
 async function runDoctor(rest: readonly string[]): Promise<number> {
-  if (!flagsOk("doctor", rest, ["--json", "--offline"])) return 2;
+  if (!flagsOk("doctor", rest, ["--json", "--offline", "--actions"])) return 2;
   const results = runChecks();
+  // Asked for, not run by default: it reads every source file of the app.
+  if (rest.includes("--actions")) results.push(...checkActions(process.cwd()));
   const url = process.env.DATABASE_URL;
   if (url && !rest.includes("--offline")) {
     results.push(

@@ -16,7 +16,8 @@ intelligo create [dir]      Scaffold an app, then install the registry pages you
                             --usd-rate 3450, --yes, --no-install, --name <name>)
 intelligo doctor            Report configuration and migration-chain problems, and,
                             with DATABASE_URL, the database's (--offline skips it;
-                            --json for CI)
+                            --json for CI; --actions also checks that every server
+                            action and route handler of the app reaches a guard)
 intelligo migrate           Apply the framework's migration chain to DATABASE_URL
                             (--json: one object, `action` apply | noop | refuse)
 intelligo migrate --check   Compare the framework's and the app's migrations to a database

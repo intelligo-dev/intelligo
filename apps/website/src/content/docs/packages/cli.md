@@ -77,6 +77,31 @@ currency matches the code's, and whether the database keeps time in UTC. The
 schema's timestamps carry no zone, so a database on local time stamps rows
 hours away from the times the app compares them with.
 
+`intelligo doctor --actions` also reads the app's source. A browser can call
+every exported async function of a `"use server"` module and every verb a
+`route.ts` exports, so each must reach a guard: `requireAuth`,
+`requireWorkspace` or `requireRole`, directly or through a helper in the same
+module, or a route wrapped in `withAuth`, `withWorkspace`, `withRole` or
+`withCronSecret`. One that reaches none is an error, and the command exits 1.
+The app says what the check cannot see in `intelligo.manifest.json`, by hand:
+
+```json
+{
+  "actions": {
+    "guards": ["@/lib/guards#requireMember"],
+    "public": {
+      "actions/status.ts#getStatus": "the login page's health line: no data of any workspace"
+    }
+  }
+}
+```
+
+`guards` are functions of the app's own that refuse a caller, named by what
+they are imported as; `public` are the ones anyone may call, each with why.
+The check proves that a guard is called, not that the queries after it are
+scoped to the workspace: that is what the isolation helpers in
+`@intelligo-dev/auth/testing` are for. It loads TypeScript from the app.
+
 ### Other locales
 
 The registry ships English (`messages/en/<item>.json`). When the app's
