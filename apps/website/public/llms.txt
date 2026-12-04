@@ -68,6 +68,7 @@ Every docs page below is also served as Markdown: the same URL with `.md` append
 - [Threat model: executions](https://intelligo.dev/docs/security/threat-model-executions): STRIDE threats against the execution boundary: tokens without a record, double settlement, holds that never end, and lost usage.
 - [Threat model: storage and uploads](https://intelligo.dev/docs/security/threat-model-storage): STRIDE threats against chat file uploads, the storage port and the bucket behind it: tenant keys, signed URLs, size caps and cleanup.
 - [Threat model: admin console](https://intelligo.dev/docs/security/threat-model-admin): STRIDE threats against the operator's console and support impersonation: the platform-admin gate, audited reads and actions, and session swaps.
+- [Content security policy](https://intelligo.dev/docs/security/content-security-policy): What a new app's response headers already refuse, the opt-in report-only policy for scripts, images and frames, and the hosts to add before enforcing it.
 
 ## Pages
 

@@ -113,8 +113,29 @@ runs under its request's id — the `x-request-id` it arrived with, or a new
 one — so each line the handler and the code below it log carries
 `requestId`.
 
+`contentSecurityPolicy(options)` from `@intelligo-dev/next/csp` writes a
+policy for scripts, styles, images, frames and form targets as a
+`Content-Security-Policy-Report-Only` header: the browser reports what it
+would block and blocks nothing, until you send the same value under the
+enforcing name. It returns the `{ key, value }` pair `headers()` in
+`next.config.mjs` takes, allows the app itself by default, and takes the
+hosts your pages use (`script`, `connect`, `img`, `frame`, `formAction`), a
+per-request `nonce`, a `reportUri` and `development`. A source that is not
+a scheme or a host throws:
+
+```js
+// next.config.mjs
+import { contentSecurityPolicy } from "@intelligo-dev/next/csp";
+
+const reported = contentSecurityPolicy({
+  development: process.env.NODE_ENV !== "production",
+  img: ["https://lh3.googleusercontent.com"],
+});
+```
+
 The subpaths are separate so that binding the request context does not load
-the configured Better-Auth server instance.
+the configured Better-Auth server instance, and so that `/csp`, which imports
+nothing, loads from a config file.
 
 ## Why a package
 
@@ -127,6 +148,7 @@ it anywhere else — is what makes that true.
 
 - `@intelligo-dev/next`
 - `@intelligo-dev/next/auth`
+- `@intelligo-dev/next/csp`
 - `@intelligo-dev/next/route`
 
 [npm](https://www.npmjs.com/package/@intelligo-dev/next) · [source](https://github.com/intelligo-dev/intelligo/tree/main/packages/next)
