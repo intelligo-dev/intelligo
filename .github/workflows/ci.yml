@@ -244,6 +244,13 @@ jobs:
           DATABASE_URL: ""
         run: pnpm test:mutation
 
+      # The second scope (stryker.wide.config.mjs): pure modules that
+      # are not money leaves, held to a threshold of their own.
+      - name: Mutation testing, the wider scope
+        env:
+          DATABASE_URL: ""
+        run: pnpm test:mutation:wide
+
   database:
     name: Migrations and database integration tests
     runs-on: ubuntu-latest

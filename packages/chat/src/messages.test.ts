@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { toUIMessages } from "./messages";
+import { lastUserMessage, toUIMessages } from "./messages";
 
 const parts = JSON.stringify([{ type: "text", text: "Half an ans" }]);
 
@@ -58,5 +58,42 @@ describe("toUIMessages", () => {
         { id: "m-3", role: "user", parts },
       ]).map((m) => m.id)
     ).toEqual(["m-3"]);
+  });
+
+  it("keeps a row of each role a transcript shows, and no other", () => {
+    expect(
+      toUIMessages([
+        { id: "m-1", role: "system", parts },
+        { id: "m-2", role: "user", parts },
+        { id: "m-3", role: "assistant", parts },
+        { id: "m-4", role: "", parts },
+        { id: "m-5", role: "developer", parts },
+      ]).map((m) => m.role)
+    ).toEqual(["system", "user", "assistant"]);
+  });
+
+  it("drops a row whose parts are not a list", () => {
+    expect(
+      toUIMessages([
+        { id: "m-1", role: "user", parts: JSON.stringify({ type: "text" }) },
+        { id: "m-2", role: "user", parts: JSON.stringify("text") },
+        { id: "m-3", role: "user", parts: "null" },
+      ])
+    ).toEqual([]);
+  });
+});
+
+describe("lastUserMessage", () => {
+  const user = { id: "u", role: "user" as const, parts: [] };
+  const reply = { id: "a", role: "assistant" as const, parts: [] };
+
+  it("is the last message when the reader wrote it", () => {
+    expect(lastUserMessage([reply, user])).toBe(user);
+    expect(lastUserMessage([user])).toBe(user);
+  });
+
+  it("is nothing when the last message is not the reader's, or there is none", () => {
+    expect(lastUserMessage([user, reply])).toBeNull();
+    expect(lastUserMessage([])).toBeNull();
   });
 });

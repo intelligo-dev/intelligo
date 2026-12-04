@@ -137,6 +137,21 @@ describe("contentSecurityPolicy", () => {
     }
   });
 
+  it("names the option a refused source was passed in", () => {
+    for (const option of [
+      "script",
+      "connect",
+      "img",
+      "frame",
+      "formAction",
+    ] as const) {
+      expect(
+        () => contentSecurityPolicy({ [option]: ["not a source"] }),
+        option
+      ).toThrow(new RegExp(`contentSecurityPolicy: ${option} takes`));
+    }
+  });
+
   it("refuses a nonce or a report address that is not shaped like one", () => {
     for (const nonce of ["", "a b", "x'; script-src *", "abc;"]) {
       expect(() => contentSecurityPolicy({ nonce }), nonce).toThrow(/nonce/);

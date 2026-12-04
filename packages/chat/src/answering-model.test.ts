@@ -35,6 +35,15 @@ describe("dearestModel", () => {
     expect(dearestModel(FLASH, [MINI], { inputTokens: 1_000 })).toBe(FLASH);
   });
 
+  it("keeps the turn's own model over one that costs the same", () => {
+    const flash = DEFAULT_MODELS.find((model) => model.id === FLASH)!;
+    registerModels([{ ...flash, id: "test/flash-twin" }]);
+
+    expect(
+      dearestModel(FLASH, ["test/flash-twin"], { inputTokens: 1_000 })
+    ).toBe(FLASH);
+  });
+
   it("passes over a model with no registered price", () => {
     expect(dearestModel(FLASH, ["acme/unpriced", PRO], {})).toBe(PRO);
     expect(dearestModel(FLASH, ["acme/unpriced"], {})).toBe(FLASH);
@@ -46,9 +55,13 @@ describe("dearestModel", () => {
 });
 
 describe("answeringModel", () => {
-  it("is the turn's own model when the runtime named none, or named it", () => {
-    expect(answeringModel(FLASH, undefined, [PRO])).toEqual({ modelId: FLASH });
-    expect(answeringModel(FLASH, FLASH, [PRO])).toEqual({ modelId: FLASH });
+  it("is the turn's own model when the runtime named none, or named it, with nothing ignored", () => {
+    expect(answeringModel(FLASH, undefined, [PRO])).toStrictEqual({
+      modelId: FLASH,
+    });
+    expect(answeringModel(FLASH, FLASH, [PRO])).toStrictEqual({
+      modelId: FLASH,
+    });
   });
 
   it("is a named model the agent declared", () => {

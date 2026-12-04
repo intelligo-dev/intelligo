@@ -21,6 +21,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:mutation": "stryker run",
+    "test:mutation:wide": "stryker run stryker.wide.config.mjs",
     "test:e2e": "playwright test",
     "test:e2e:types": "tsc -p tests/browser",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md,mdx}\"",
