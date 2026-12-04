@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { detectTrigger } from "../base/chat/hooks/use-composer-menu";
+// The menu component the hook orders its options with; `detectTrigger`
+// does not reach it, and its primitives are not resolved here.
+vi.mock("@/components/ui/ai-composer-menu", () => ({
+  visibleComposerOptions: () => [],
+}));
+
+const { detectTrigger } = await import("../base/chat/hooks/use-composer-menu");
 
 describe("detectTrigger", () => {
   it("opens the command list for a slash that starts the message", () => {

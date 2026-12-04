@@ -16,7 +16,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 
-import type { ComposerMenuOption } from "@/components/ui/ai-composer-menu";
+import {
+  visibleComposerOptions,
+  type ComposerMenuElements,
+  type ComposerMenuOption,
+} from "@/components/ui/ai-composer-menu";
 import { chatConfig, type ChatMention } from "@/lib/chat-config";
 
 export type ComposerMenuKind = "command" | "mention";
@@ -189,9 +193,89 @@ export function useComposerMenu({
 
   const clearPicked = useCallback(() => setPicked([]), []);
 
+  const open =
+    trigger !== null && (options.length > 0 || trigger.kind === "mention");
+
+  // The highlight is the composer's to move: focus stays in the
+  // textarea, so the menu never sees a key. It is the option last moved
+  // to while that option is still shown, and the first one otherwise.
+  const visible = useMemo(
+    () => visibleComposerOptions(options, trigger?.query ?? ""),
+    [options, trigger?.query]
+  );
+  const [moved, setMoved] = useState<string | null>(null);
+  const triggerKey = trigger ? `${trigger.kind}:${trigger.start}` : null;
+  useEffect(() => {
+    setMoved(null);
+  }, [triggerKey]);
+  const activeValue = !open
+    ? null
+    : visible.some((option) => option.value === moved)
+      ? moved
+      : (visible[0]?.value ?? null);
+
+  const [elements, setElements] = useState<ComposerMenuElements>({
+    listId: null,
+    activeId: null,
+  });
+  const onElements = useCallback((next: ComposerMenuElements) => {
+    setElements((previous) =>
+      previous.listId === next.listId && previous.activeId === next.activeId
+        ? previous
+        : next
+    );
+  }, []);
+
+  /**
+   * The textarea's keys while the menu is open: the arrows move the
+   * highlight round the list, Enter and Tab take it, Escape closes the
+   * menu. True when the key was the menu's, so the composer does
+   * nothing more with it. Keys of an input method that is still
+   * composing are left alone.
+   */
+  const onKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLTextAreaElement>): boolean => {
+      if (!open || event.nativeEvent.isComposing || event.keyCode === 229) {
+        return false;
+      }
+      const index = visible.findIndex((option) => option.value === activeValue);
+      switch (event.key) {
+        case "ArrowDown":
+        case "ArrowUp": {
+          if (visible.length === 0) return false;
+          event.preventDefault();
+          const step = event.key === "ArrowDown" ? 1 : -1;
+          const next = (index + step + visible.length) % visible.length;
+          setMoved(visible[next]!.value);
+          return true;
+        }
+        case "Enter":
+        case "Tab": {
+          if (event.key === "Enter" && event.shiftKey) return false;
+          const option = visible[index];
+          if (!option) {
+            if (event.key !== "Tab") return false;
+            event.preventDefault();
+            close();
+            return true;
+          }
+          event.preventDefault();
+          select(option);
+          return true;
+        }
+        case "Escape":
+          event.preventDefault();
+          close();
+          return true;
+        default:
+          return false;
+      }
+    },
+    [open, visible, activeValue, select, close]
+  );
+
   return {
-    open:
-      trigger !== null && (options.length > 0 || trigger.kind === "mention"),
+    open,
     kind: trigger?.kind ?? null,
     query: trigger?.query ?? "",
     options,
@@ -200,5 +284,18 @@ export function useComposerMenu({
     refresh,
     mentions: activeMentions,
     clearPicked,
+    activeValue,
+    setActiveValue: setMoved,
+    onElements,
+    onKeyDown,
+    /** What tells a screen reader the textarea drives the list, and which option is highlighted. */
+    textareaProps: {
+      "aria-autocomplete": "list" as const,
+      "aria-expanded": open,
+      ...(open && elements.listId ? { "aria-controls": elements.listId } : {}),
+      ...(open && elements.activeId
+        ? { "aria-activedescendant": elements.activeId }
+        : {}),
+    },
   };
 }
