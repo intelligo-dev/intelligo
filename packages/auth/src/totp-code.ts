@@ -11,7 +11,9 @@ const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
 function base32Bytes(text: string): Buffer {
   let bits = "";
-  for (const char of text.replace(/=+$/, "").toUpperCase()) {
+  for (const char of text.toUpperCase()) {
+    // Padding carries no bits.
+    if (char === "=") continue;
     const value = BASE32.indexOf(char);
     if (value === -1) throw new Error(`Not base32: "${char}"`);
     bits += value.toString(2).padStart(5, "0");

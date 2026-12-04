@@ -194,6 +194,16 @@ function report(packageName, subpath, checker, sourceFile) {
 const fileNameOf = (subpath) =>
   `${subpath === "." ? "index" : subpath.slice(2).replace(/\//g, ".")}.api.md`;
 
+/** A file's text, or null when it is not there. */
+function readOrNull(file) {
+  try {
+    return readFileSync(file, "utf8");
+  } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
 const stale = [];
 const missingBuild = [];
 let written = 0;
@@ -221,8 +231,7 @@ for (const pkg of publishedPackages()) {
     const content = report(pkg.name, entry.subpath, checker, sourceFile);
     const target = path.join(apiDir, fileNameOf(entry.subpath));
     expected.add(path.basename(target));
-    const current = existsSync(target) ? readFileSync(target, "utf8") : null;
-    if (current === content) continue;
+    if (readOrNull(target) === content) continue;
     if (CHECK) {
       stale.push(path.relative(ROOT, target));
     } else {
