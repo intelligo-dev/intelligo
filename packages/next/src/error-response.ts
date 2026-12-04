@@ -42,6 +42,7 @@ const STATUS: Readonly<Record<string, number>> = {
   forbidden: 403,
   sharing_off: 403,
   accept_verification_failed: 403,
+  email_not_verified: 403,
   // A plan's ceiling, not a malformed request.
   workspace_limit_reached: 403,
   member_limit_reached: 403,

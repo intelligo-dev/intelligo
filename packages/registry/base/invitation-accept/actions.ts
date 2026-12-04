@@ -35,6 +35,7 @@ function friendlyMessages(
   return {
     invitation_not_found: t("errors.invitationNotFound"),
     accept_verification_failed: t("errors.acceptVerificationFailed"),
+    email_not_verified: t("unverified.description"),
     forbidden: t("errors.forbidden"),
     invalid_input: t("errors.invalidInput"),
     provider_error: t("errors.providerError"),

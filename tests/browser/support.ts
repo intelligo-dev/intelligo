@@ -1,0 +1,91 @@
+import { expect, type Page } from "@playwright/test";
+import { Client } from "pg";
+
+/**
+ * What the browser specs share: an account of the spec's own, the
+ * composer, and the database for the two things a browser cannot do,
+ * read an email and make an admin.
+ *
+ * Every spec signs up its own account, so the specs run in any order
+ * and a failure in one says nothing about another.
+ */
+
+/** Passes the sign-up schema: 8+ characters, an upper, a lower and a digit. */
+export const PASSWORD = "Browser-Journey-0";
+
+/** An address no other spec or run uses. */
+export function uniqueEmail(spec: string): string {
+  return `e2e+${spec}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`;
+}
+
+/** Fills and sends the sign-up form; the page ends on what follows it. */
+export async function fillSignUp(
+  page: Page,
+  account: { name: string; email: string }
+): Promise<void> {
+  await page.getByLabel("Name").fill(account.name);
+  await page.getByLabel("Email").fill(account.email);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByLabel("Confirm password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText(/Password must contain/)).toHaveCount(0);
+}
+
+/** Signs up and skips onboarding: the page ends on the dashboard. */
+export async function signUp(
+  page: Page,
+  account: { name: string; email: string }
+): Promise<void> {
+  await page.goto("/signup");
+  await fillSignUp(page, account);
+  await expect(page).toHaveURL(/\/onboarding/);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(page).toHaveURL(/\/dashboard/);
+}
+
+/**
+ * Types into the composer and sends. Text typed before the page has
+ * hydrated is dropped, so it types again until the send button enables.
+ */
+export async function send(page: Page, text: string): Promise<void> {
+  const input = page.getByPlaceholder("Send a message…");
+  const button = page.getByRole("button", { name: "Send message" });
+  await expect(async () => {
+    await input.fill(text);
+    await expect(button).toBeEnabled({ timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+  await button.click();
+}
+
+/** Runs `fn` with a connection to the app's database, then closes it. */
+export async function withDatabase<T>(
+  fn: (client: Client) => Promise<T>
+): Promise<T> {
+  const client = new Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    return await fn(client);
+  } finally {
+    await client.end();
+  }
+}
+
+/** One value read from the database, awaited until a row is there. */
+export async function awaitRow<Row extends Record<string, unknown>>(
+  text: string,
+  params: unknown[]
+): Promise<Row> {
+  let found: Row | undefined;
+  await expect
+    .poll(
+      async () => {
+        found = await withDatabase(
+          async (client) => (await client.query(text, params)).rows[0] as Row
+        );
+        return found !== undefined;
+      },
+      { timeout: 15_000, intervals: [250, 500, 1_000] }
+    )
+    .toBe(true);
+  return found!;
+}

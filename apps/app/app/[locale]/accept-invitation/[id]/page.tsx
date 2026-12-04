@@ -1,6 +1,6 @@
 import { getFormatter, getTranslations } from "next-intl/server";
 
-import { requireAuth } from "@intelligo-dev/auth";
+import { isTeamServiceError, requireAuth } from "@intelligo-dev/auth";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -47,7 +47,23 @@ export default async function AcceptInvitationPage({ params }: Props) {
   await requireAuth();
   const { id } = await params;
 
-  const invitations = await team.getUserInvitations();
+  // An invitation is shown only to the verified owner of the address it
+  // was sent to. Someone who signed up and has not followed their
+  // verification link yet is told that, not shown an error page.
+  const invitations = await team.getUserInvitations().catch((error) => {
+    if (isTeamServiceError(error) && error.code === "email_not_verified") {
+      return null;
+    }
+    throw error;
+  });
+  if (invitations === null) {
+    return (
+      <StatusCard
+        title={t("unverified.title")}
+        description={t("unverified.description")}
+      />
+    );
+  }
   const invitation = invitations.find((inv) => inv.id === id);
 
   if (!invitation) {

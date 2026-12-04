@@ -232,6 +232,21 @@ describe("inviteMember", () => {
     expect(sendInvitationEmail).not.toHaveBeenCalled();
   });
 
+  it("answers an unverified address asking for its invitations as email_not_verified, not as a provider failure", async () => {
+    mocks.orgApi["/organization/list-user-invitations"].mockRejectedValue(
+      Object.assign(new Error("Email verification required"), {
+        status: "FORBIDDEN",
+        body: { code: "EMAIL_VERIFICATION_REQUIRED_FOR_INVITATION" },
+      })
+    );
+    const service = createTeamService({ sendInvitationEmail: vi.fn() });
+
+    const err = await service.getUserInvitations().catch((e) => e);
+
+    expect(isTeamServiceError(err)).toBe(true);
+    expect(err.code).toBe("email_not_verified");
+  });
+
   it("still answers any other invite failure as a provider failure", async () => {
     mocks.orgApi["/organization/invite-member"].mockRejectedValue(
       Object.assign(new Error("upstream"), {

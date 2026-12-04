@@ -16,6 +16,9 @@
  * - `accept_verification_failed` — Better-Auth's accept-invitation call
  *   returned without the caller actually becoming a member (defence in
  *   depth against a stolen invitation id — see `acceptInvitation`).
+ * - `email_not_verified` — the caller's address is not verified, and an
+ *   invitation is shown and answered only by the verified owner of the
+ *   address it was sent to.
  * - `rate_limited` — the caller has sent as many invitations as the
  *   `checkInvitationRate` port allows for now.
  * - `provider_error` — the underlying Better-Auth org-plugin call
@@ -36,6 +39,7 @@ export type TeamServiceErrorCode =
   | "forbidden"
   | "invalid_input"
   | "accept_verification_failed"
+  | "email_not_verified"
   | "rate_limited"
   | "provider_error";
 
@@ -72,6 +76,13 @@ export function isTeamServiceError(error: unknown): error is TeamServiceError {
   return error instanceof TeamServiceError;
 }
 
+/**
+ * Better-Auth's code for someone asking for, or answering, an
+ * invitation before their address is verified: an invitation is sent to
+ * an address, and only its owner may see it.
+ */
+const UNVERIFIED_FOR_INVITATION = "EMAIL_VERIFICATION_REQUIRED_FOR_INVITATION";
+
 /** Better-Auth's codes for an invitation that is refused as a duplicate. */
 const DUPLICATE_INVITE: Record<string, TeamServiceErrorCode> = {
   USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION: "already_invited",
@@ -86,6 +97,13 @@ const DUPLICATE_INVITE: Record<string, TeamServiceErrorCode> = {
  */
 export function orgApiError(context: string, error: unknown): TeamServiceError {
   const code = (error as { body?: { code?: unknown } } | undefined)?.body?.code;
+  if (code === UNVERIFIED_FOR_INVITATION) {
+    return new TeamServiceError(
+      "email_not_verified",
+      "The address has to be verified before its invitations can be seen or answered.",
+      { cause: error }
+    );
+  }
   const duplicate =
     typeof code === "string" ? DUPLICATE_INVITE[code] : undefined;
   if (duplicate) {
