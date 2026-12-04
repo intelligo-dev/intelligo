@@ -1,18 +1,14 @@
 "use client";
 
 /**
- * Workspace switcher — lists the caller's workspaces (server-fetched by
- * the layout, passed down as props) and activates one via Better-Auth's
- * organization plugin.
- *
- * No create-workspace dialog: creating a workspace needs a name/slug
- * form, a pending state, and error handling of its own — enough surface
- * that it deserves its own component once a product wants self-serve
- * multi-workspace creation, not something to bundle in sight-unseen.
- * Wire one up against `authClient.organization.create` when you need it.
+ * Lists the caller's workspaces (fetched by the layout) and activates one
+ * through Better-Auth's organization plugin. It has no create-workspace
+ * action; build one as a server action over the workspace service's
+ * `createWorkspace`, which applies the plan's workspace limit.
  */
 
 import * as React from "react";
+import { toast } from "sonner";
 import { useTranslations } from "use-intl";
 import { Check, ChevronsUpDown } from "lucide-react";
 
@@ -27,8 +23,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@ui/components/ui/dropdown-menu";
-import { SidebarMenuButton, useSidebar } from "@ui/components/ui/sidebar";
+import { useAISidebar, useAISidebarPanel } from "@ui/components/ui/ai-sidebar";
+import { cn } from "@ui/lib/utils";
 import { useRouter } from "@ui/i18n/navigation";
+
+const TRIGGER =
+  "flex w-full min-w-0 items-center gap-2 rounded-xl p-1.5 text-left text-sidebar-foreground outline-none transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring disabled:opacity-50 data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground";
 
 export interface Workspace {
   id: string;
@@ -46,7 +46,8 @@ export function WorkspaceSwitcher({
   currentWorkspace,
   workspaces,
 }: WorkspaceSwitcherProps) {
-  const { isMobile } = useSidebar();
+  const { isMobile } = useAISidebar();
+  const { collapsed } = useAISidebarPanel();
   const router = useRouter();
   const [isSwitching, setIsSwitching] = React.useState(false);
   const t = useTranslations("app-shell");
@@ -57,10 +58,17 @@ export function WorkspaceSwitcher({
     if (!currentWorkspace || workspaceId === currentWorkspace.id) return;
     setIsSwitching(true);
     try {
-      await authClient.organization.setActive({ organizationId: workspaceId });
+      // Better-Auth answers a refusal as `{ error }` rather than throwing.
+      const { error } = await authClient.organization.setActive({
+        organizationId: workspaceId,
+      });
+      if (error) {
+        toast.error(t("workspaceSwitcher.switchFailed"));
+        return;
+      }
       router.refresh();
-    } catch (error) {
-      console.error("Failed to switch workspace:", error);
+    } catch {
+      toast.error(t("workspaceSwitcher.switchFailed"));
     } finally {
       setIsSwitching(false);
     }
@@ -70,26 +78,30 @@ export function WorkspaceSwitcher({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <SidebarMenuButton
-            size="lg"
+          <button
+            type="button"
             disabled={isSwitching}
-            className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
+            className={cn(TRIGGER, collapsed && "justify-center")}
           />
         }
       >
         <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">
           {currentWorkspace.name[0]?.toUpperCase()}
         </div>
-        <div className="grid flex-1 text-left leading-tight">
-          <span className="truncate text-sm font-medium">
-            {currentWorkspace.name}
-          </span>
-          <span className="truncate text-xs text-muted-foreground">
-            {currentWorkspace.slug}
-          </span>
-        </div>
-        {workspaces.length > 1 && (
-          <ChevronsUpDown className="ml-auto size-4 opacity-50" />
+        {collapsed ? null : (
+          <>
+            <div className="grid min-w-0 flex-1 text-left leading-tight">
+              <span className="truncate text-sm font-medium">
+                {currentWorkspace.name}
+              </span>
+              <span className="truncate text-xs text-muted-foreground">
+                {currentWorkspace.slug}
+              </span>
+            </div>
+            {workspaces.length > 1 && (
+              <ChevronsUpDown className="ml-auto size-4 opacity-50" />
+            )}
+          </>
         )}
       </DropdownMenuTrigger>
       {workspaces.length > 1 && (

@@ -145,6 +145,18 @@ const FILES = [
     "packages/registry/base/chat/components/data-parts.tsx",
     "components/chat/data-parts.tsx",
   ],
+  [
+    "packages/registry/base/chat/components/credit-status-banner.tsx",
+    "components/chat/credit-status-banner.tsx",
+  ],
+  [
+    "packages/registry/base/chat/components/chat-empty.tsx",
+    "components/chat/chat-empty.tsx",
+  ],
+  [
+    "packages/registry/base/ui/ai-suggestion/ai-suggestion.tsx",
+    "components/ui/ai-suggestion.tsx",
+  ],
   ["packages/registry/base/chat/actions.ts", "actions/chat.ts"],
   [
     "packages/registry/base/chat/hooks/use-composer-menu.ts",
@@ -166,6 +178,16 @@ const FILES = [
   ["packages/registry/base/chat/lib/chat-models.ts", "lib/chat-models.ts"],
   ["packages/registry/base/chat/lib/message-parts.ts", "lib/message-parts.ts"],
   ["packages/registry/base/chat/messages/en.json", "messages/en/chat.json"],
+  // ---- the Mongolian copy every item ships, for the localized product ----
+  ["packages/registry/base/chat/messages/mn.json", "messages/mn/chat.json"],
+  [
+    "packages/registry/base/app-shell/messages/mn.json",
+    "messages/mn/app-shell.json",
+  ],
+  [
+    "packages/registry/base/dashboard/messages/mn.json",
+    "messages/mn/dashboard.json",
+  ],
 
   // ---- usage: the page and its records table are server components,
   // so the film composes the same primitives with the page's own copy ----
@@ -257,6 +279,31 @@ const FILES = [
   // files `shadcn add` would install for a consumer ----
   ["apps/app/components/ui/attachment.tsx", "components/ui/attachment.tsx"],
   ["apps/app/components/ui/avatar.tsx", "components/ui/avatar.tsx"],
+  ["apps/app/components/ui/alert.tsx", "components/ui/alert.tsx"],
+  ["apps/app/components/ui/badge.tsx", "components/ui/badge.tsx"],
+  [
+    "apps/app/components/ui/ai-agent-progress.tsx",
+    "components/ui/ai-agent-progress.tsx",
+  ],
+  ["apps/app/components/ui/ai-markdown.tsx", "components/ui/ai-markdown.tsx"],
+  [
+    "apps/app/components/ui/ai-streaming-response.tsx",
+    "components/ui/ai-streaming-response.tsx",
+  ],
+  ["apps/app/components/ui/ai-sidebar.tsx", "components/ui/ai-sidebar.tsx"],
+  ["apps/app/components/ui/popover.tsx", "components/ui/popover.tsx"],
+  ["apps/app/components/ui/scroll-area.tsx", "components/ui/scroll-area.tsx"],
+  ["apps/app/components/ui/progress.tsx", "components/ui/progress.tsx"],
+  ["apps/app/components/ui/tabs.tsx", "components/ui/tabs.tsx"],
+  ["apps/app/components/ui/ai-file-diff.tsx", "components/ui/ai-file-diff.tsx"],
+  [
+    "apps/app/components/ui/ai-image-generation.tsx",
+    "components/ui/ai-image-generation.tsx",
+  ],
+  [
+    "apps/app/components/ui/ai-reasoning-text.tsx",
+    "components/ui/ai-reasoning-text.tsx",
+  ],
   ["apps/app/components/ui/button.tsx", "components/ui/button.tsx"],
   ["apps/app/components/ui/card.tsx", "components/ui/card.tsx"],
   ["apps/app/components/ui/checkbox.tsx", "components/ui/checkbox.tsx"],
@@ -291,6 +338,11 @@ const FILES = [
 ];
 
 function rewrite(source) {
+  // The app compiles with the automatic JSX runtime and no unused-locals
+  // check; this project has the check, so a namespace import nothing
+  // reads is dropped.
+  if (!/\bReact\./.test(source))
+    source = source.replace(/^import \* as React from "react";?\n/m, "");
   return (
     source
       .replace(/from "@\//g, 'from "@ui/')
@@ -303,6 +355,27 @@ function rewrite(source) {
       // AppSidebar hardcodes the icon-collapse variant; a fixed canvas with
       // no viewport to collapse against wants the non-collapsing one.
       .replace(/<Sidebar collapsible="icon">/, '<Sidebar collapsible="none">')
+  );
+}
+
+/**
+ * The film's product binds its own tools in the renderer seam, exactly
+ * as the trial app did in its `lib/chat-renderers.tsx`: three document
+ * tools draw as cards that open the canvas, and each call is named.
+ */
+function bindFilmTools(source) {
+  const anchor = "  generateImage: ImageGenerationCard,\n";
+  if (!source.includes(anchor))
+    throw new Error("sync-ui: chat-renderers.tsx lost its generateImage entry");
+  return source.replace(
+    anchor,
+    `${anchor}  makePlan: { label: "film.tools.makePlan" },
+  markStep: { label: "film.tools.markStep" },
+  searchMarket: { label: "film.tools.searchMarket" },
+  writeIdeaCard: { component: ArtifactLinkCard, label: "film.tools.writeIdeaCard", canvas: { kind: "text" } },
+  buildLandingPage: { component: ArtifactLinkCard, label: "film.tools.buildLandingPage", canvas: { kind: "code" } },
+  unitEconomics: { component: ArtifactLinkCard, label: "film.tools.unitEconomics", canvas: { kind: "sheet" } },
+`,
   );
 }
 
@@ -332,7 +405,9 @@ for (const [rel, target] of FILES) {
   }
   const dest = join(UI_ROOT, target);
   mkdirSync(dirname(dest), { recursive: true });
-  writeFileSync(dest, /\.(ts|tsx)$/.test(target) ? rewrite(raw) : raw);
+  let text = /\.(ts|tsx)$/.test(target) ? rewrite(raw) : raw;
+  if (target === "lib/chat-renderers.tsx") text = bindFilmTools(text);
+  writeFileSync(dest, text);
   copied++;
 }
 

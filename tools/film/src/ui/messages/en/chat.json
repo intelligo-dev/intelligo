@@ -8,12 +8,9 @@
     "renameSave": "Save title",
     "renameCancel": "Cancel rename",
     "renameEdit": "Rename conversation",
-    "historyTrigger": "History",
     "historyEmpty": "No past conversations",
     "historyUntitled": "Untitled conversation",
-    "newChat": "New",
     "delete": "Delete conversation",
-    "openHistory": "Open conversations",
     "share": "Share"
   },
   "agent": {
@@ -24,6 +21,7 @@
     "stop": "Stop generating",
     "send": "Send message",
     "blockedPlaceholder": "Add credits to keep chatting",
+    "unavailablePlaceholder": "Chat is temporarily unavailable",
     "hint": "Enter to send, Shift+Enter for a new line"
   },
   "emptyState": {
@@ -36,14 +34,15 @@
     "navigation": "Jump to a message",
     "navigationItem": "Go to {sender} message {index} of {total}",
     "emptyPreview": "Message",
-    "scrollToEnd": "Scroll to the latest message"
+    "scrollToEnd": "Scroll to the latest message",
+    "showEarlier": "Show earlier messages",
+    "earlierFailed": "Could not load earlier messages."
   },
   "message": {
     "reasoning": "Reasoning",
     "thinking": "Thinking…",
     "thoughtBriefly": "Thought for a few seconds",
     "thoughtFor": "{seconds, plural, one {Thought for # second} other {Thought for # seconds}}",
-    "you": "You",
     "attachment": "Attachment",
     "imageAlt": "Image attached to the message"
   },
@@ -115,8 +114,7 @@
     "running": "Running",
     "done": "Done",
     "failed": "Failed",
-    "pending": "Pending",
-    "suspended": "Waiting"
+    "pending": "Pending"
   },
   "task": {
     "title": "Plan",
@@ -133,6 +131,8 @@
     "conversationNotFound": "That conversation no longer exists.",
     "conversationForbidden": "You don't have permission to view this conversation.",
     "invalidTitle": "That title isn't valid.",
+    "invalidArtifact": "This can't be saved as an artifact: it is too long or not one of yours.",
+    "sharingOff": "Sharing conversations is turned off here.",
     "databaseError": "Something went wrong. Please try again.",
     "genericError": "Something went wrong.",
     "copy": "Copy",
@@ -149,11 +149,14 @@
     "feedbackFailed": "Couldn't save your feedback.",
     "save": "Save",
     "savedToArtifacts": "Saved to artifacts.",
-    "emptyArtifact": "There's nothing in this reply to save."
+    "emptyArtifact": "There's nothing in this reply to save.",
+    "unstoredArtifact": "This reply isn't stored in the conversation, so it can't be saved as an artifact."
   },
   "branch": {
     "previous": "Previous version",
-    "next": "Next version"
+    "next": "Next version",
+    "olderNotice": "You're viewing an earlier version. The conversation continues from the latest one.",
+    "showLatest": "Show latest"
   },
   "route": {
     "invalidBody": "Invalid request body.",
@@ -166,7 +169,8 @@
     "streamError": "Something went wrong while generating a response.",
     "attachmentRejected": "That attachment type isn't accepted.",
     "notFound": "That conversation no longer exists.",
-    "billingNotConfigured": "Billing is not configured for this deployment."
+    "billingNotConfigured": "Billing is not configured for this deployment.",
+    "modelUnavailable": "Chat is temporarily unavailable. Please try again later."
   },
   "deleteDialog": {
     "title": "Delete this conversation?",
@@ -175,7 +179,6 @@
     "confirm": "Delete"
   },
   "artifactCard": {
-    "saved": "Saved to your artifacts",
     "open": "Open",
     "streaming": "Writing…",
     "failed": "Couldn't create the document",
@@ -184,7 +187,6 @@
   "attachments": {
     "add": "Add photos or files",
     "remove": "Remove attachment",
-    "dropHere": "Drop files to attach them",
     "tooMany": "You can attach {max, plural, one {# file} other {# files}} at most.",
     "tooLarge": "That file is too large.",
     "unsupported": "That file type isn't accepted.",
@@ -198,8 +200,7 @@
     "mentions": "Mentions",
     "noResults": "No matches",
     "voiceStart": "Start voice input",
-    "voiceStop": "Stop voice input",
-    "voiceListening": "Listening…"
+    "voiceStop": "Stop voice input"
   },
   "sidebar": {
     "label": "Conversations",
@@ -227,7 +228,6 @@
     "title": "Canvas",
     "close": "Close canvas",
     "version": "Version",
-    "latest": "Latest",
     "openInArtifacts": "Open in Artifacts",
     "copy": "Copy content",
     "download": "Download",
@@ -254,19 +254,34 @@
   "share": {
     "title": "Share this conversation",
     "description": "Anyone with the link can read it. Reasoning, tool details and attachments stay private.",
+    "descriptionWorkspace": "Members of this workspace with the link can read it. Reasoning, tool details and attachments stay private.",
+    "loading": "Loading the share link…",
     "enable": "Create link",
     "disable": "Stop sharing",
     "copyLink": "Copy link",
     "linkCopied": "Link copied",
     "readOnly": "You are viewing a shared, read-only conversation.",
-    "openApp": "Start your own",
-    "unavailable": "This conversation isn't shared."
+    "openApp": "Start your own"
   },
   "creditBanner": {
     "outOfCredits": "You're out of credits",
     "upgradeRequired": "This needs a plan upgrade",
     "upgrade": "Upgrade",
+    "unavailable": "Chat is temporarily unavailable",
+    "unavailableDescription": "Something on our side needs fixing. Please try again later.",
     "runningLow": "{count, plural, one {{amount} credit left} other {{amount} credits left}}",
     "topUp": "Top up"
+  },
+  "fileDiff": {
+    "applying": "Applying changes",
+    "applied": "Changes applied",
+    "changes": "Changes"
+  },
+  "imageGeneration": {
+    "queued": "Waiting to generate",
+    "generating": "Generating image",
+    "refining": "Refining details",
+    "complete": "Image ready",
+    "error": "Generation failed"
   }
 }

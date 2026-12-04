@@ -35,8 +35,8 @@ import {
   ApprovalCard,
   type ApprovalCardAnswers,
 } from "@ui/components/ui/ai-approval-card";
-import { Spinner } from "@ui/components/ui/spinner";
 import { StatusBadge } from "@ui/components/ui/status-badge";
+import { AgentProgress } from "@ui/components/ui/ai-agent-progress";
 import { TodoList, type TodoItemStatus } from "@ui/components/ui/ai-todo-list";
 import {
   ArtifactCard,
@@ -97,7 +97,7 @@ export function ChatAgentCard({ data }: DataRendererProps) {
   return (
     <Item variant="outline" size="sm" className="max-w-xl">
       <ItemMedia variant="icon">
-        {agent.status === "started" ? <Spinner /> : <BotIcon />}
+        <BotIcon />
       </ItemMedia>
       <ItemContent>
         <ItemTitle>{agent.name}</ItemTitle>
@@ -106,15 +106,24 @@ export function ChatAgentCard({ data }: DataRendererProps) {
         ) : null}
       </ItemContent>
       <ItemActions>
-        <StatusBadge status={status} dot>
-          {t(
-            agent.status === "completed"
-              ? "activity.done"
-              : agent.status === "failed"
-                ? "activity.failed"
-                : "activity.running",
-          )}
-        </StatusBadge>
+        {agent.status === "started" ? (
+          // A working subagent shows its pulse and how long it has run.
+          <AgentProgress
+            label={t("activity.running")}
+            running
+            className="text-xs"
+          />
+        ) : (
+          <StatusBadge status={status} dot>
+            {t(
+              agent.status === "completed"
+                ? "activity.done"
+                : agent.status === "failed"
+                  ? "activity.failed"
+                  : "activity.running",
+            )}
+          </StatusBadge>
+        )}
       </ItemActions>
     </Item>
   );
@@ -165,17 +174,20 @@ export function ChatArtifactCard({
 /**
  * A question the run paused on — eve's `ask_question`, or a product's
  * own. The answer goes back as the next user turn, so the runtime sees
- * it the way it sees any reply. shadcn's Questionnaire gives the
+ * it the way it sees any reply. The Questionnaire gives the
  * choices their keyboard shortcuts and the single/multiple semantics.
+ * A question on an earlier message was answered by the turn after it,
+ * so it shows as answered, after a reload too.
  */
-export function ChatQuestionCard({
-  data,
-  isReadonly,
-  actions,
-}: DataRendererProps) {
+export function ChatQuestionCard(props: DataRendererProps) {
+  const { data, isReadonly, actions } = props;
+  // Read with `in`: an app's renderer props may predate the field.
+  const isLastMessage =
+    "isLastMessage" in props ? props.isLastMessage !== false : true;
   const t = useTranslations("chat");
   const question = data as ChatQuestionData;
-  const [answered, setAnswered] = useState(question.answered ?? false);
+  const [submitted, setSubmitted] = useState(false);
+  const answered = submitted || (question.answered ?? !isLastMessage);
   const canAnswer = !answered && !isReadonly && Boolean(actions);
 
   function submit(answers: ApprovalCardAnswers) {
@@ -190,7 +202,7 @@ export function ChatQuestionCard({
       .join(", ")
       .trim();
     if (!answer) return;
-    setAnswered(true);
+    setSubmitted(true);
     actions?.sendMessage(answer);
   }
 

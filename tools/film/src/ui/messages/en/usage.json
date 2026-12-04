@@ -6,6 +6,9 @@
     "title": "Usage",
     "description": "Track this workspace's AI usage, charges, and plan quota."
   },
+  "scope": {
+    "own": "You're seeing the requests you made in this workspace. Owners and admins see the workspace's totals, spend and plan quota."
+  },
   "emptyState": {
     "defaultTitle": "No usage yet",
     "defaultDescription": "Usage will show up here once this workspace starts making AI requests.",
@@ -51,7 +54,9 @@
     "quotaAllowanceCredit": "{percentage}% of the {planName} plan's monthly allowance (credit balance)",
     "trialCredits": "Trial credits",
     "trialRemaining": "{count} remaining",
-    "trialOf": "of {count}"
+    "trialOf": "of {count}",
+    "periodFailed": "Couldn't load that period. Showing the previous one.",
+    "noPlan": "No plan"
   },
   "unavailable": {
     "title": "Usage unavailable"

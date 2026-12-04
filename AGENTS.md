@@ -74,7 +74,7 @@ Every workspace under `packages/` is published except `packages/registry` (`priv
 
 ### Tools
 
-- **`tools/film`** — the one-minute project film, a Remotion composition over a snapshot of the registry's own components (`pnpm --filter film sync-ui`). Not deployed, not published, rendered by a maintainer; what ships is the copy under `apps/website/public/film/`, which the homepage plays in the reader's theme and the README links its teaser from. Its README holds the script and the refresh commands. The rules that bind an app bind a tool: private manifest, published imports only, registered model ids.
+- **`tools/film`** — the project film, a Remotion composition over a snapshot of the registry's own components (`pnpm --filter film sync-ui`) replaying a recorded session of a real app (`src/data/trial.json`). Not deployed, not published, rendered by a maintainer; what ships is the copy under `apps/website/public/film/`, which the homepage plays in the reader's theme and the README links its teaser from. Its README holds the script and the refresh commands. The rules that bind an app bind a tool: private manifest, published imports only, registered model ids.
 
 ## API Layer
 

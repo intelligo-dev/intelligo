@@ -17,10 +17,9 @@ export async function voteMessage(
 }
 
 export async function saveMessageAsArtifact(_params: {
+  conversationId: string;
   messageId: string;
-  content: string;
   title?: string;
-  conversationId?: string;
 }): Promise<ChatActionResult<{ id: string; title: string }>> {
   return { success: true, data: { id: "art_preview", title: "Preview" } };
 }
