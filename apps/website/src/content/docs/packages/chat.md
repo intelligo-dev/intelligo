@@ -198,6 +198,12 @@ for a public page; who a share link opens for is
 the composition root: `"public"` (anyone with the link, the default),
 `"workspace"` (signed-in members of the conversation's workspace) or `"off"`
 (no link opens, publishing is refused and the share button is not shown).
+A product whose customers decide this for themselves binds
+`setConversationSharingResolver((workspaceId) => mode)` beside it, and each
+workspace then follows its own answer; a resolver that throws is read as
+`"off"`. A workspace's owner sees what it has shared, and takes a link back,
+on the workspace settings page (`listSharedConversations` and
+`unshareConversation`, which the caller authorizes).
 `recordChatFeedback` records a vote and tells `onTurn.feedback`, with what
 produced the reply read from the stored message: the conversation's
 `agentId`, the `modelId` the reply ran on and its `executionId`, so a

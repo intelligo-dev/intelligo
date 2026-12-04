@@ -548,6 +548,17 @@ const CASES: Record<string, Case> = {
     args: () => [{ name: `Renamed ${Date.now()}` }],
     noSweep: "the name given becomes the caller's workspace's own",
   },
+  "workspace#revokeSharedConversation": {
+    kind: "swap",
+    // The conversation is looked for among the caller's workspace's own
+    // shared ones; a member is refused before that.
+    calls: (v) => [
+      {
+        args: [v.conversationId],
+        refusal: /shared\.errors\.notFound|forbidden/,
+      },
+    ],
+  },
   "workspace#deleteWorkspace": {
     kind: "self",
     why: "deletes the caller's active workspace",

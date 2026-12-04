@@ -1728,6 +1728,11 @@
           "target": "components/workspace/workspace-settings-form.tsx"
         },
         {
+          "path": "base/workspace-settings/components/shared-conversations.tsx",
+          "type": "registry:component",
+          "target": "components/workspace/shared-conversations.tsx"
+        },
+        {
           "path": "base/workspace-settings/actions.ts",
           "type": "registry:file",
           "target": "actions/workspace.ts"

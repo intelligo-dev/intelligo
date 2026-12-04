@@ -31,7 +31,7 @@ import {
   saveDocument,
 } from "@intelligo-dev/core/documents";
 import {
-  conversationSharing,
+  conversationSharingFor,
   type ConversationSharing,
   deleteConversation as deleteConversationRow,
   getConversation,
@@ -321,7 +321,8 @@ export async function voteMessage(
 /**
  * Whether the conversation is published, the path segment of its
  * public link (`/share/<ref>`), and who such a link opens for
- * (`conversationSharing()`, bound from the composition root): `off`
+ * in the caller's workspace (`conversationSharingFor`, the deployment's
+ * mode or the product's resolver, bound from the composition root): `off`
  * means the dialog offers nothing.
  */
 export async function getShareState(id: string): Promise<
@@ -332,8 +333,9 @@ export async function getShareState(id: string): Promise<
   }>
 > {
   try {
-    const row = await getConversation(await actor(), id);
-    const sharing = conversationSharing();
+    const caller = await actor();
+    const row = await getConversation(caller, id);
+    const sharing = await conversationSharingFor(caller.workspaceId);
     const shared = row.visibility === "public" && sharing !== "off";
     return {
       success: true,

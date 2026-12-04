@@ -49,7 +49,7 @@ vi.mock("@intelligo-dev/core/documents", () => ({
   saveDocument: mocks.saveDocument,
 }));
 vi.mock("@intelligo-dev/core/conversations", () => ({
-  conversationSharing: () => "workspace",
+  conversationSharingFor: async () => "workspace",
   deleteConversation: vi.fn(),
   getConversation: mocks.getConversation,
   getMessage: mocks.getMessage,

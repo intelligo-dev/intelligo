@@ -1,7 +1,16 @@
 import { getTranslations } from "next-intl/server";
 
 import { requireWorkspace } from "@intelligo-dev/auth";
+import { listSharedConversations } from "@intelligo-dev/core/conversations";
 
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { SharedConversations } from "@/components/workspace/shared-conversations";
 import { WorkspaceSettingsForm } from "@/components/workspace/workspace-settings-form";
 import {
   PageHeader,
@@ -16,6 +25,9 @@ export default async function WorkspaceSettingsPage() {
 
   const canEdit = membership.role === "owner" || membership.role === "admin";
   const isOwner = membership.role === "owner";
+  // What the workspace has shared, for the one who answers for it. A
+  // workspace that has shared nothing shows no card.
+  const shared = isOwner ? await listSharedConversations(workspace.id) : [];
 
   return (
     <div className="space-y-6">
@@ -31,6 +43,26 @@ export default async function WorkspaceSettingsPage() {
         canEdit={canEdit}
         isOwner={isOwner}
       />
+
+      {shared.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("shared.title")}</CardTitle>
+            <CardDescription>{t("shared.description")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <SharedConversations
+              conversations={shared.map((conversation) => ({
+                id: conversation.id,
+                title: conversation.title,
+                updatedAt: conversation.updatedAt.toISOString(),
+                sharedBy:
+                  conversation.sharedBy.name || conversation.sharedBy.email,
+              }))}
+            />
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

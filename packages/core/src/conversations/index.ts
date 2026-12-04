@@ -24,11 +24,20 @@ export {
   setConversationVisibility,
   setConversationSharing,
   conversationSharing,
+  setConversationSharingResolver,
+  conversationSharingFor,
+  listSharedConversations,
+  unshareConversation,
   getPublicConversation,
   getPublicMessages,
   shareRef,
 } from "./sharing";
-export type { ConversationSharing, ConversationVisibility } from "./sharing";
+export type {
+  ConversationSharing,
+  ConversationSharingResolver,
+  ConversationVisibility,
+  SharedConversation,
+} from "./sharing";
 export { getMessage, getMessagesByIds, getRecentMessages } from "./history";
 
 export {

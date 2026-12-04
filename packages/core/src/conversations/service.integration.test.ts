@@ -286,6 +286,131 @@ d("conversations service — real DB integration", () => {
     }
   });
 
+  it("follows a workspace's own sharing mode where the product resolves one", async () => {
+    const notFound = (err: unknown) =>
+      isConversationServiceError(err) && err.code === "not_found";
+    const conv = await service.createConversation(actor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+    });
+    const ref = service.shareRef(
+      await service.setConversationVisibility(actor, conv.id, "public")
+    );
+    const asked: string[] = [];
+    try {
+      // The deployment shares publicly; this workspace keeps to itself.
+      service.setConversationSharingResolver((id) => {
+        asked.push(id);
+        return id === workspaceId ? "workspace" : "public";
+      });
+      expect(await service.conversationSharingFor(workspaceId)).toBe(
+        "workspace"
+      );
+      expect(await service.conversationSharingFor("another")).toBe("public");
+      await expect(service.getPublicConversation(ref)).rejects.toSatisfy(
+        notFound
+      );
+      expect(
+        (
+          await service.getPublicConversation(ref, {
+            readerUserId: otherUserId,
+          })
+        ).id
+      ).toBe(conv.id);
+      expect(asked).toContain(workspaceId);
+
+      // Off for this workspace: no link answers and nothing new is shared.
+      service.setConversationSharingResolver(async () => "off" as const);
+      await expect(
+        service.getPublicConversation(ref, { readerUserId: userId })
+      ).rejects.toSatisfy(notFound);
+      const other = await service.createConversation(actor, {
+        agentId: "assistant",
+        modelId: "google/gemini-2.5-flash",
+      });
+      await expect(
+        service.setConversationVisibility(actor, other.id, "public")
+      ).rejects.toSatisfy(
+        (err: unknown) =>
+          isConversationServiceError(err) && err.code === "sharing_off"
+      );
+
+      // A resolver that fails closes the link, it does not open it.
+      service.setConversationSharingResolver(() => {
+        throw new Error("settings unavailable");
+      });
+      expect(await service.conversationSharingFor(workspaceId)).toBe("off");
+      await expect(
+        service.getPublicConversation(ref, { readerUserId: userId })
+      ).rejects.toSatisfy(notFound);
+    } finally {
+      service.setConversationSharingResolver(null);
+      await service.setConversationVisibility(actor, conv.id, "private");
+    }
+    // Without a resolver the deployment's mode is the answer again.
+    expect(await service.conversationSharingFor(workspaceId)).toBe("public");
+  });
+
+  it("lists a workspace's shared conversations with who shared them, and unshares one of its own only", async () => {
+    const mine = await service.createConversation(actor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+      title: "Shared by me",
+    });
+    const theirs = await service.createConversation(otherActor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+      title: "Shared by a colleague",
+    });
+    await service.createConversation(actor, {
+      agentId: "assistant",
+      modelId: "google/gemini-2.5-flash",
+      title: "Kept private",
+    });
+    await service.setConversationVisibility(actor, mine.id, "public");
+    const ref = service.shareRef(
+      await service.setConversationVisibility(otherActor, theirs.id, "public")
+    );
+
+    // Among the titles this test made: earlier ones left their own shared.
+    const titles = ["Shared by me", "Shared by a colleague", "Kept private"];
+    const listed = (await service.listSharedConversations(workspaceId)).filter(
+      (row) => titles.includes(row.title ?? "")
+    );
+    expect(listed.map((row) => row.title).sort()).toEqual([
+      "Shared by a colleague",
+      "Shared by me",
+    ]);
+    expect(listed.find((row) => row.id === theirs.id)).toMatchObject({
+      sharedBy: { id: otherUserId, name: "Conv IT" },
+    });
+    // The link itself is not in the list: whoever reads it manages, not opens.
+    expect(JSON.stringify(listed)).not.toContain(ref);
+    expect(await service.listSharedConversations("another-workspace")).toEqual(
+      []
+    );
+
+    // Another workspace's id unshares nothing.
+    expect(
+      await service.unshareConversation("another-workspace", theirs.id)
+    ).toBe(false);
+    expect((await service.getPublicConversation(ref)).id).toBe(theirs.id);
+
+    expect(await service.unshareConversation(workspaceId, theirs.id)).toBe(
+      true
+    );
+    await expect(service.getPublicConversation(ref)).rejects.toSatisfy(
+      (err: unknown) =>
+        isConversationServiceError(err) && err.code === "not_found"
+    );
+    const left = (await service.listSharedConversations(workspaceId)).map(
+      (row) => row.id
+    );
+    expect(left).toContain(mine.id);
+    expect(left).not.toContain(theirs.id);
+    await service.setConversationVisibility(actor, mine.id, "private");
+  });
+
   it("a share link stops answering once its author leaves the workspace or deletes their account", async () => {
     const notFound = (err: unknown) =>
       isConversationServiceError(err) && err.code === "not_found";

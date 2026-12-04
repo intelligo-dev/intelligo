@@ -6,10 +6,13 @@
 import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { db } from "../db";
 import { conversations, member, messages, users } from "../db/schema";
+import { createLogger } from "../logger";
 import { createRegistryRef } from "../registry";
 import { ConversationServiceError } from "./errors";
 import { getConversation } from "./service";
 import type { Conversation, ConversationActor, Message } from "./types";
+
+const log = createLogger("conversations");
 
 export type ConversationVisibility = "private" | "public";
 
@@ -40,6 +43,50 @@ export function conversationSharing(): ConversationSharing {
   return sharing.get();
 }
 
+/** Who share links open for in one workspace. */
+export type ConversationSharingResolver = (
+  workspaceId: string
+) => ConversationSharing | Promise<ConversationSharing>;
+
+const resolver = createRegistryRef<ConversationSharingResolver | null>(
+  "core/conversation-sharing-resolver",
+  null
+);
+
+/**
+ * Lets each workspace have its own answer: a product whose customers
+ * decide whether their conversations may leave the workspace binds a
+ * resolver that reads their setting. Without one, or with `null`, every
+ * workspace follows `setConversationSharing`.
+ */
+export function setConversationSharingResolver(
+  resolve: ConversationSharingResolver | null
+): void {
+  resolver.set(resolve);
+}
+
+/**
+ * Who share links open for in this workspace: the resolver's answer
+ * when one is bound, the deployment's otherwise. A resolver that throws
+ * is answered as `off`: a setting that cannot be read closes a link, it
+ * does not open one.
+ */
+export async function conversationSharingFor(
+  workspaceId: string
+): Promise<ConversationSharing> {
+  const resolve = resolver.get();
+  if (!resolve) return sharing.get();
+  try {
+    return await resolve(workspaceId);
+  } catch (error) {
+    log.error("The conversation sharing resolver failed; sharing is off", {
+      workspaceId,
+      error,
+    });
+    return "off";
+  }
+}
+
 /**
  * Publish or unpublish a conversation. Public means readable by whoever
  * `conversationSharing()` lets hold its share link (`shareRef`). With
@@ -52,7 +99,10 @@ export async function setConversationVisibility(
   visibility: ConversationVisibility
 ): Promise<Conversation> {
   await getConversation(actor, id);
-  if (visibility === "public" && sharing.get() === "off") {
+  if (
+    visibility === "public" &&
+    (await conversationSharingFor(actor.workspaceId)) === "off"
+  ) {
     throw new ConversationServiceError(
       "sharing_off",
       "Conversation sharing is turned off"
@@ -127,7 +177,9 @@ export async function getPublicConversation(
   createdAt: Date;
   updatedAt: Date;
 }> {
-  if (sharing.get() === "off") {
+  // Off for the whole deployment, with no workspace to say otherwise:
+  // nothing to look up.
+  if (!resolver.get() && sharing.get() === "off") {
     throw new ConversationServiceError("not_found", "Conversation not found");
   }
   const [row] = await db
@@ -165,7 +217,11 @@ export async function getPublicConversation(
   if (!row) {
     throw new ConversationServiceError("not_found", "Conversation not found");
   }
-  if (sharing.get() === "workspace") {
+  const mode = await conversationSharingFor(row.workspaceId);
+  if (mode === "off") {
+    throw new ConversationServiceError("not_found", "Conversation not found");
+  }
+  if (mode === "workspace") {
     const reader = options.readerUserId;
     const [isMember] = reader
       ? await db
@@ -185,6 +241,74 @@ export async function getPublicConversation(
   }
   const { workspaceId: _workspaceId, ...shown } = row;
   return shown;
+}
+
+/** A conversation a workspace has shared, for whoever manages its links. */
+export interface SharedConversation {
+  id: string;
+  title: string | null;
+  updatedAt: Date;
+  sharedBy: { id: string; name: string | null; email: string | null };
+}
+
+/**
+ * Every conversation of a workspace that is shared, newest first, with
+ * its author. For a workspace's owner, who answers for what leaves it;
+ * the caller authorizes. The share link is not returned: this is for
+ * taking links back, not for opening them.
+ */
+export async function listSharedConversations(
+  workspaceId: string,
+  options: { limit?: number } = {}
+): Promise<SharedConversation[]> {
+  const rows = await db
+    .select({
+      id: conversations.id,
+      title: conversations.title,
+      updatedAt: conversations.updatedAt,
+      userId: conversations.userId,
+      name: users.name,
+      email: users.email,
+    })
+    .from(conversations)
+    .leftJoin(users, eq(users.id, conversations.userId))
+    .where(
+      and(
+        eq(conversations.workspaceId, workspaceId),
+        eq(conversations.visibility, "public")
+      )
+    )
+    .orderBy(desc(conversations.updatedAt))
+    .limit(Math.min(Math.max(1, Math.floor(options.limit ?? 200)), 500));
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    updatedAt: row.updatedAt,
+    sharedBy: { id: row.userId, name: row.name, email: row.email },
+  }));
+}
+
+/**
+ * Takes a workspace's share link back, whoever in it shared the
+ * conversation. False when the id is not a shared conversation of this
+ * workspace; the caller authorizes.
+ */
+export async function unshareConversation(
+  workspaceId: string,
+  id: string
+): Promise<boolean> {
+  const updated = await db
+    .update(conversations)
+    .set({ visibility: "private", shareToken: null, updatedAt: new Date() })
+    .where(
+      and(
+        eq(conversations.id, id),
+        eq(conversations.workspaceId, workspaceId),
+        eq(conversations.visibility, "public")
+      )
+    )
+    .returning({ id: conversations.id });
+  return updated.length > 0;
 }
 
 /**

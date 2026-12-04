@@ -13,9 +13,12 @@ import { getTranslations } from "next-intl/server";
 
 import { createLogger } from "@intelligo-dev/core/logger";
 
+import { unshareConversation } from "@intelligo-dev/core/conversations";
+
 import {
   isAuthGuardError,
   isWorkspaceServiceError,
+  requireRole,
   updateWorkspaceSchema,
   type UpdateWorkspaceInput,
 } from "@intelligo-dev/auth";
@@ -73,6 +76,34 @@ export async function updateWorkspace(
     revalidatePath("/settings/workspace");
     return { success: true, data: undefined };
   } catch (error) {
+    return { success: false, error: friendlyError(error, t) };
+  }
+}
+
+/**
+ * Takes back the share link of one of the workspace's conversations,
+ * whoever in it shared it. The owner's: they answer for what leaves the
+ * workspace. An id that is not a shared conversation of this workspace
+ * is answered as not found.
+ */
+export async function revokeSharedConversation(
+  conversationId: string
+): Promise<WorkspaceActionResult> {
+  const t = await getTranslations("workspace-settings");
+  try {
+    const { workspace: active } = await requireRole(["owner"]);
+    if (typeof conversationId !== "string" || conversationId.length > 200) {
+      return { success: false, error: t("shared.errors.notFound") };
+    }
+    if (!(await unshareConversation(active.id, conversationId))) {
+      return { success: false, error: t("shared.errors.notFound") };
+    }
+    revalidatePath("/settings/workspace");
+    return { success: true, data: undefined };
+  } catch (error) {
+    if (isAuthGuardError(error)) {
+      return { success: false, error: t("errors.forbidden") };
+    }
     return { success: false, error: friendlyError(error, t) };
   }
 }
