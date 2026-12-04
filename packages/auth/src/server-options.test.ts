@@ -21,6 +21,10 @@ async function load() {
   );
   vi.stubEnv("BETTER_AUTH_SECRET", "a".repeat(32));
   vi.resetModules();
+  // The instance outlives a module reset: it is kept where a second copy
+  // of the module would find it.
+  const { createRegistryRef } = await import("@intelligo-dev/core/registry");
+  createRegistryRef<unknown>("auth/instance", null).set(null);
   const { auth } = await import("./server");
   const limits = await import("./request-hardening");
   return { options: auth.options, limits };

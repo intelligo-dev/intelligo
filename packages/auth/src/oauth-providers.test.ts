@@ -28,6 +28,9 @@ async function load(env: Record<string, string>) {
   vi.stubEnv("BETTER_AUTH_SECRET", "a".repeat(32));
   for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
   vi.resetModules();
+  // The instance outlives a module reset; this one is built from this env.
+  const { createRegistryRef } = await import("@intelligo-dev/core/registry");
+  createRegistryRef<unknown>("auth/instance", null).set(null);
   const { auth } = await import("./server");
   const providers = await import("./oauth-providers");
   return { options: auth.options, ...providers };

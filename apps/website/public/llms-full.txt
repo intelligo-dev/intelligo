@@ -4878,6 +4878,41 @@ The mapper is read on every sign-in, so registering it after the auth module loa
 
 In client components, import from `@intelligo-dev/auth/client`: `authClient`, plus `useSession`, `signIn`, `signUp` and `signOut` taken from it. Server code never imports this subpath.
 
+### Your own Better-Auth plugins
+
+The instance is the framework's, and a product adds to it: a plugin, a session setting, a field on the user, a request hook. `configureAuth` takes them and returns the same instance with your plugin in its types. Call it from a file the composition root imports, so it has run before anything is served:
+
+```ts title="lib/auth.ts"
+import { passkey } from "@better-auth/passkey";
+import { configureAuth } from "@intelligo-dev/auth";
+
+import { passkeys } from "@/lib/db/schema";
+
+export const auth = configureAuth({
+  plugins: [passkey()],
+  // The table behind the plugin's model: yours, in your schema and migrations.
+  tables: { passkey: passkeys },
+  session: { expiresIn: 60 * 60 * 24 * 30 },
+});
+```
+
+```ts title="lib/intelligo.ts"
+import "@/lib/auth";
+```
+
+Your code calls the plugin's endpoints on what `lib/auth.ts` exports; the guards and services keep using the framework's `auth`, which is that instance. What the framework relies on stays: its own plugins (`organization`, `admin` and the declared OAuth providers), its database hooks and the `deletedAt` user field. A plugin that takes one of those ids is refused, and so is a call made after the instance has served a request in production, because the requests before it ran without your plugin.
+
+The instance is built on first use, not at import. The client half of a plugin goes into a client of your own, which your components use beside the framework's `authClient`:
+
+```ts title="lib/auth-client.ts"
+import { passkeyClient } from "@better-auth/passkey/client";
+import { createIntelligoAuthClient } from "@intelligo-dev/auth/client";
+
+export const authClient = createIntelligoAuthClient({
+  plugins: [passkeyClient()],
+});
+```
+
 ## Invitations and the team service
 
 `createTeamService(ports)` owns membership: `inviteMember`, `cancelInvitation`, `removeMember`, `updateMemberRole`, `acceptInvitation`, `rejectInvitation` and the lists. Each method authorizes itself. What the auth package must not know arrives as a port, bound in a file you own:

@@ -2,7 +2,8 @@
  * Server-side auth. Client components use `@intelligo-dev/auth/client`.
  */
 
-export { auth } from "./server";
+export { auth, configureAuth } from "./server";
+export type { AuthExtension, ConfiguredAuth } from "./server";
 export {
   getAuthSession,
   requireAuth,
