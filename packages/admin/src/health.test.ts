@@ -110,11 +110,36 @@ describe("getIntegrationHealth", () => {
     // Payment, mail and model providers are the product's, registered by
     // its composition root; admin may not import billing.
     expect(rows.map((r) => r.key).sort()).toEqual([
+      "composition",
       "database",
       "jobs",
       "maintenance",
       "settlement",
     ]);
+  });
+
+  it("says what the composition root bound, by key and count and nothing else", async () => {
+    const { createRegistry, createRegistryRef } =
+      await import("@intelligo-dev/core/registry");
+    const run = crypto.randomUUID();
+    createRegistry<string>(`test/${run}-plans`).set("pro", "plan-secret-name");
+    createRegistryRef<unknown>(`test/${run}-sink`, null);
+
+    const row = (await runIntegrationProbes()).find(
+      (r) => r.key === "composition"
+    )!;
+
+    expect(row.status).toBe("ok");
+    expect(row.detail).toContain(`test/${run}-plans (1)`);
+    // What nothing was bound to is named too, so a seam left empty shows.
+    expect(row.detail).toContain(`test/${run}-sink`);
+    expect(row.detail).not.toContain("plan-secret-name");
+    expect(row.metrics).toMatchObject({
+      bound: expect.any(Number),
+      empty: expect.any(Number),
+    });
+    expect(Number(row.metrics!.bound)).toBeGreaterThan(0);
+    expect(Number(row.metrics!.empty)).toBeGreaterThan(0);
   });
 
   it("does not raise an alarm over a maintenance route that has never recorded a run", async () => {
@@ -175,6 +200,7 @@ describe("getIntegrationHealth", () => {
 
     expect(mocks.assertPlatformAdmin).not.toHaveBeenCalled();
     expect(rows.map((row) => row.key).sort()).toEqual([
+      "composition",
       "database",
       "jobs",
       "maintenance",

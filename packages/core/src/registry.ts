@@ -20,6 +20,11 @@ type Slot<T> = {
 
 const seen = new Set<string>();
 
+/** What every registry's global symbol begins with. */
+const PREFIX = "@intelligo-dev/registry/";
+/** What a single value's key begins with, under that. */
+const REF = "ref/";
+
 /**
  * A `Map` shared by every copy of the module that asks for the same key.
  * Use it wherever a registry is written by the composition root and read by
@@ -31,7 +36,7 @@ const seen = new Set<string>();
  * value type is not checked across copies.
  */
 export function createRegistry<T>(key: string): Map<string, T> {
-  const symbol = Symbol.for(`@intelligo-dev/registry/${key}`);
+  const symbol = Symbol.for(`${PREFIX}${key}`);
   const globals = globalThis as unknown as Record<symbol, Slot<T> | undefined>;
 
   const existing = globals[symbol];
@@ -64,7 +69,7 @@ export function createRegistryRef<T>(
   key: string,
   initial: T
 ): { get(): T; set(value: T): void } {
-  const box = createRegistry<T>(`ref/${key}`);
+  const box = createRegistry<T>(`${REF}${key}`);
   if (!box.has("value")) box.set("value", initial);
   return {
     get: () => box.get("value") as T,
@@ -72,4 +77,55 @@ export function createRegistryRef<T>(
       box.set("value", value);
     },
   };
+}
+
+/** One registry as `describeComposition` reports it. */
+export type DescribedRegistry = {
+  /** The key it was created with: `billing/plans`, `core/email-provider`. */
+  key: string;
+  /** A map of entries, or a single shared value. */
+  kind: "map" | "ref";
+  /** Whether it holds anything. */
+  bound: boolean;
+  /** How many entries it holds: a single value counts one, a collection its own. */
+  size: number;
+};
+
+/** How much a single value holds: a collection's entries, else one if set. */
+function heldBy(value: unknown): number {
+  if (value === null || value === undefined) return 0;
+  if (value instanceof Map || value instanceof Set) return value.size;
+  if (Array.isArray(value)) return value.length;
+  return 1;
+}
+
+/**
+ * What the composition root has bound in this process: every registry
+ * by key, whether it holds anything, and how many entries. No values,
+ * so the answer can be shown to an operator: a plan's name or a
+ * provider's key never leaves the registry.
+ *
+ * A registry appears once the module that owns it has loaded. One that
+ * reads empty where the app expected its plans or its models is a
+ * composition root that did not run in this process, or a package
+ * loaded from a second copy.
+ */
+export function describeComposition(): DescribedRegistry[] {
+  const globals = globalThis as unknown as Record<symbol, unknown>;
+  const described: DescribedRegistry[] = [];
+  for (const symbol of Object.getOwnPropertySymbols(globals)) {
+    const name = Symbol.keyFor(symbol);
+    if (!name?.startsWith(PREFIX)) continue;
+    const slot = globals[symbol] as Slot<unknown>;
+    const key = name.slice(PREFIX.length);
+    const ref = key.startsWith(REF);
+    const size = ref ? heldBy(slot.map.get("value")) : slot.map.size;
+    described.push({
+      key: ref ? key.slice(REF.length) : key,
+      kind: ref ? "ref" : "map",
+      bound: size > 0,
+      size,
+    });
+  }
+  return described.sort((a, b) => a.key.localeCompare(b.key));
 }

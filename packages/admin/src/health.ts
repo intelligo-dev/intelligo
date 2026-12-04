@@ -8,7 +8,10 @@ import "server-only";
  */
 
 import { db } from "@intelligo-dev/core/db";
-import { createRegistry } from "@intelligo-dev/core/registry";
+import {
+  createRegistry,
+  describeComposition,
+} from "@intelligo-dev/core/registry";
 import { executions as executionsTable } from "@intelligo-dev/executions";
 import { jobs } from "@intelligo-dev/jobs";
 import { and, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
@@ -184,7 +187,43 @@ async function checkSettlement(): Promise<
   };
 }
 
+/**
+ * What the composition root bound in this process: each registry that
+ * holds something with its count, and each that holds nothing. A seam
+ * the app expected to fill and reads here as empty is a composition
+ * root that did not run in this process. Keys and counts only.
+ */
+async function checkComposition(): Promise<
+  Omit<IntegrationHealth, "key" | "label">
+> {
+  // The probe list is this page's own, not something an app composes.
+  const registries = describeComposition().filter(
+    (registry) => registry.key !== "admin/health-probes"
+  );
+  const bound = registries.filter((registry) => registry.bound);
+  const empty = registries.filter((registry) => !registry.bound);
+  const metrics = { bound: bound.length, empty: empty.length };
+  if (bound.length === 0) {
+    return {
+      status: "unconfigured",
+      detail:
+        "Nothing is bound in this process: the composition root has not run here.",
+      metrics,
+    };
+  }
+  return {
+    status: "ok",
+    detail:
+      `Bound: ${bound.map((r) => `${r.key} (${r.size})`).join(", ")}.` +
+      (empty.length > 0
+        ? ` Nothing bound to: ${empty.map((r) => r.key).join(", ")}.`
+        : ""),
+    metrics,
+  };
+}
+
 const BUILT_IN: IntegrationProbe[] = [
+  { key: "composition", label: "Composition", check: checkComposition },
   { key: "database", label: "Database", check: checkDatabase },
   { key: "jobs", label: "Job queue", check: checkJobs },
   { key: "settlement", label: "Execution settlement", check: checkSettlement },

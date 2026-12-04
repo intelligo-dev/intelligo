@@ -119,6 +119,11 @@ can.
 `testClient()` is one raw `pg` connection to it for fixtures and assertions,
 and `closeTestClient()` ends it.
 
+`describeComposition()` from `/registry` lists every registry of the process
+by key, with whether it holds anything and how many entries, and no values:
+what the composition root bound here, safe to show an operator. The admin
+console's health page shows it.
+
 ## Storage
 
 `/storage` is the port; `/storage/s3` is an adapter for any S3-compatible
