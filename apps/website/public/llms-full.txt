@@ -2730,11 +2730,15 @@ error tells Stripe the event was handled and silently drops it.
 
 Stripe does not deliver events in order. `customer.subscription.updated` reads
 the subscription back from Stripe and writes what it holds now, so a retried
-older update cannot undo a newer one. `charge.refunded` and
+older update cannot undo a newer one; `invoice.paid` does the same, and a
+`checkout.session.completed` for a subscription that has since ended is not
+written over a newer one. `charge.refunded` and
 `charge.dispute.created` take the refunded or disputed share of a credit
 purchase's grant back out of the balance, never below zero, recorded as a
 `credit` usage row and a `billing.credit_reversed` audit event; a purchase
 refunded or disputed before it was granted is never granted.
+`charge.dispute.closed` with the dispute `won` gives back what its opening
+took (`billing.credit_restored`) and the purchase is `completed` again.
 
 ## Entry points
 
@@ -5068,7 +5072,7 @@ The handler verifies the `stripe-signature` header against `STRIPE_WEBHOOK_SECRE
 | Event                                      | What changes                                                                                                                                                                                                                                           |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `checkout.session.completed`               | Subscription: upserts the workspace's `subscriptions` row, marks a trial converted, clears the feature cache, emails the owner. Payment: when `payment_status` is `paid`, adds the grant to `credit_balances` and completes the `credit_purchases` row |
-| `invoice.paid`                             | Status `active`, the new period dates, and a fresh monthly usage row                                                                                                                                                                                   |
+| `invoice.paid`                             | The status and period Stripe holds for the subscription now, read back so a late delivery cannot undo a newer change, and a fresh monthly usage row                                                                                                    |
 | `invoice.payment_failed`                   | Status `past_due`, and an email to the owner                                                                                                                                                                                                           |
 | `customer.subscription.updated`            | Status, period, cancel-at-period-end, and the plan whose Stripe price the subscription now carries, read back from Stripe so a late delivery cannot undo a newer change                                                                                |
 | `customer.subscription.deleted`            | Status `canceled`, which resolves the workspace to the free plan                                                                                                                                                                                       |
@@ -5076,8 +5080,9 @@ The handler verifies the `stripe-signature` header against `STRIPE_WEBHOOK_SECRE
 | `checkout.session.async_payment_failed`    | Marks the pending credit purchase failed                                                                                                                                                                                                               |
 | `charge.refunded`                          | Takes the refunded share of a credit purchase's grant back out of `credit_balances`, never below zero; a full refund marks the purchase `refunded`                                                                                                     |
 | `charge.dispute.created`                   | Takes the disputed share of a credit purchase's grant back out of `credit_balances` and marks the purchase `disputed`                                                                                                                                  |
+| `charge.dispute.closed`                    | When the dispute is `won`, or an inquiry is closed, gives back the credit its opening took and marks the purchase `completed` again. A lost dispute changes nothing                                                                                    |
 
-Enable exactly these nine on the dashboard endpoint. Other types are recorded and acknowledged.
+Enable exactly these ten on the dashboard endpoint. Other types are recorded and acknowledged.
 
 Entitlement follows the subscription's status: `active`, `trialing` and `past_due` keep the plan — Stripe is still retrying the payment — and any other status resolves the workspace to the free plan. Pass `onEvent` to `createStripeWebhookHandler` for anything of your own; it runs after the built-in handler for every event, and throwing makes Stripe retry.
 
@@ -7067,7 +7072,7 @@ const STALE_AFTER_MS = 10 * 60_000;
 
 ## Stripe
 
-- [ ] The webhook endpoint is `NEXT_PUBLIC_APP_URL` + `/api/webhooks/stripe` and sends the events [Billing with Stripe](/docs/guides/billing-stripe) lists, including `charge.refunded` and `charge.dispute.created`.
+- [ ] The webhook endpoint is `NEXT_PUBLIC_APP_URL` + `/api/webhooks/stripe` and sends the events [Billing with Stripe](/docs/guides/billing-stripe) lists, including `charge.refunded`, `charge.dispute.created` and `charge.dispute.closed`.
 - [ ] Stripe's dashboard shows no failing deliveries. A 500 means a handler threw and Stripe will retry; a 409 means a concurrent delivery holds the event.
 - [ ] Your edge caps the request body on `/api/webhooks/stripe`; the handler reads it whole.
 - [ ] `PAYMENT_MODE` names a registered provider if you sell outside Stripe; production refuses the mock.

@@ -372,11 +372,15 @@ error tells Stripe the event was handled and silently drops it.
 
 Stripe does not deliver events in order. `customer.subscription.updated` reads
 the subscription back from Stripe and writes what it holds now, so a retried
-older update cannot undo a newer one. `charge.refunded` and
+older update cannot undo a newer one; `invoice.paid` does the same, and a
+`checkout.session.completed` for a subscription that has since ended is not
+written over a newer one. `charge.refunded` and
 `charge.dispute.created` take the refunded or disputed share of a credit
 purchase's grant back out of the balance, never below zero, recorded as a
 `credit` usage row and a `billing.credit_reversed` audit event; a purchase
 refunded or disputed before it was granted is never granted.
+`charge.dispute.closed` with the dispute `won` gives back what its opening
+took (`billing.credit_restored`) and the purchase is `completed` again.
 
 ## Licence
 
