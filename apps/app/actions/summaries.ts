@@ -25,6 +25,7 @@ import type { ActionResult as BaseActionResult } from "@intelligo-dev/next";
 import type { MoneyLike } from "@/lib/format-money";
 import { composeIntelligo } from "@/lib/intelligo";
 import {
+  SOURCE_MISSING,
   SUMMARY_KIND,
   summaryHandlers,
   type SummaryPayload,
@@ -39,12 +40,15 @@ export type ActionResult<T> = BaseActionResult<T>;
 
 /**
  * A summary as the page shows it. `refused` is a job that ended without
- * writing anything because the workspace could not pay for it.
+ * writing anything, and `refusal` is why: the workspace could not pay,
+ * the service could not take the work on, or the text was deleted
+ * before the job reached it.
  */
 export type SummaryItem = {
   id: string;
   title: string;
   status: "pending" | "running" | "succeeded" | "failed" | "refused";
+  refusal: "credit" | "unavailable" | "source_missing" | null;
   /** Where a running job is; null before it starts and once it ends. */
   stage: SummaryStage | null;
   /** The summary's document, once it is written. */
@@ -59,6 +63,21 @@ const log = createLogger("summaries");
 
 /** How many summaries the page lists. */
 const LIST_LIMIT = 30;
+
+/** How long the background run after a start keeps claiming due summaries. */
+const FIRST_ATTEMPT_CLAIM_MS = 10_000;
+
+/** The refusals that mean the workspace has too little credit. */
+const CREDIT_REFUSALS = new Set(["insufficient_credits", "allowance_depleted"]);
+
+function refusalOf(job: Job): SummaryItem["refusal"] {
+  const code = job.status === "succeeded" ? job.result?.refused : undefined;
+  if (!code) return null;
+  if (code === SOURCE_MISSING) return "source_missing";
+  return typeof code === "string" && CREDIT_REFUSALS.has(code)
+    ? "credit"
+    : "unavailable";
+}
 
 const startSummarySchema = z.object({
   title: z.string().trim().min(1).max(SUMMARY_TITLE_MAX_CHARS),
@@ -93,6 +112,7 @@ function toItem(job: Job): SummaryItem {
     id: job.id,
     title: typeof job.payload?.title === "string" ? job.payload.title : "",
     status: statusOf(job),
+    refusal: refusalOf(job),
     stage: stageOf(job),
     documentId:
       typeof result?.documentId === "string" ? result.documentId : null,
@@ -147,13 +167,18 @@ export async function startSummary(input: {
     });
 
     // The first attempt now, after the response, not at the next
-    // scheduled drain. One that fails waits for the drain route.
+    // scheduled drain. The queue hands out the oldest due job first,
+    // so this drains until none is due: an older summary waiting for
+    // its second attempt does not take this one's place. One that
+    // fails waits for the drain route.
     runInBackground(
-      drain(summaryHandlers, { kinds: [SUMMARY_KIND], limit: 1 }).catch(
-        (error: unknown) => {
-          log.error("Running a queued summary failed", { error });
-        }
-      )
+      drain(summaryHandlers, {
+        kinds: [SUMMARY_KIND],
+        untilEmpty: true,
+        deadlineMs: FIRST_ATTEMPT_CLAIM_MS,
+      }).catch((error: unknown) => {
+        log.error("Running a queued summary failed", { error });
+      })
     );
 
     return { success: true, data: { id } };

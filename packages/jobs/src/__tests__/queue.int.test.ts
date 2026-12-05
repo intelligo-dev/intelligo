@@ -663,11 +663,124 @@ d("job queue (integration)", () => {
         workspaceId: workspaceA,
         kinds: [name],
         limit: 2,
-        before: page[1]!.createdAt,
+        before: page[1],
       });
 
       expect(page.map((job) => job.id)).toEqual([ids[2], ids[1]]);
       expect(rest.map((job) => job.id)).toEqual([ids[0]]);
+    });
+
+    it("pages through jobs created at the same moment without losing one", async () => {
+      // Jobs enqueued in one transaction share the database's clock to
+      // the microsecond, which a Date cannot carry.
+      const name = `${kind}.list-tie`;
+      const ids: string[] = [];
+      for (let n = 0; n < 5; n++) {
+        ids.push(await enqueue({ kind: name, workspaceId: workspaceA }));
+      }
+      await client.query(
+        `UPDATE jobs SET created_at = '2026-12-01 10:00:00.123456' WHERE kind = $1`,
+        [name]
+      );
+
+      const seen: string[] = [];
+      let before: Job | undefined;
+      for (;;) {
+        const page = await listJobs({
+          workspaceId: workspaceA,
+          kinds: [name],
+          limit: 2,
+          before,
+        });
+        if (page.length === 0) break;
+        seen.push(...page.map((job) => job.id));
+        before = page[page.length - 1];
+      }
+
+      expect(seen).toHaveLength(5);
+      expect([...seen].sort()).toEqual([...ids].sort());
+    });
+
+    it("ends a job whose result cannot be stored, and does not run it again", async () => {
+      const name = `${kind}.unstorable`;
+      const id = await enqueue({ kind: name, workspaceId: workspaceA });
+      let runs = 0;
+      const handlers = {
+        [name]: async () => {
+          runs += 1;
+          // Postgres takes no NUL byte in jsonb.
+          return { text: "a\u0000b" };
+        },
+      };
+
+      await drain(handlers, { kinds: [name] });
+      await client.query(
+        `UPDATE jobs SET started_at = now() - interval '2 hours' WHERE id = $1 AND status = 'running'`,
+        [id]
+      );
+      await drain(handlers, { kinds: [name] });
+
+      expect(runs).toBe(1);
+      const job = await getJob(id, { workspaceId: workspaceA });
+      expect(job).toMatchObject({ status: "succeeded", result: null });
+    });
+
+    it("records a failure whose message cannot be stored", async () => {
+      const name = `${kind}.unstorable-error`;
+      const id = await enqueue({
+        kind: name,
+        workspaceId: workspaceA,
+        maxAttempts: 1,
+      });
+
+      await drain(
+        {
+          [name]: async () => {
+            throw new Error("bad\u0000byte");
+          },
+        },
+        { kinds: [name] }
+      );
+
+      const job = await getJob(id, { workspaceId: workspaceA });
+      expect(job).toMatchObject({ status: "failed", lastError: "badbyte" });
+    });
+
+    it("answers false, not an error, when a retry loses its dedupe key to a job queued at the same time", async () => {
+      const name = `${kind}.retry-race`;
+      const id = await enqueue({
+        kind: name,
+        workspaceId: workspaceA,
+        dedupeKey: "one",
+        maxAttempts: 1,
+      });
+      await drain(
+        {
+          [name]: async () => {
+            throw new Error("no");
+          },
+        },
+        { kinds: [name] }
+      );
+
+      // Another session holds the key in a transaction it has not
+      // committed: the retry cannot see it and waits on the index.
+      const other = new Client({ connectionString: PG_URL });
+      await other.connect();
+      try {
+        await other.query("BEGIN");
+        await other.query(
+          `INSERT INTO jobs (id, kind, workspace_id, dedupe_key) VALUES ($3, $1, $2, 'one')`,
+          [name, workspaceA, `${id}-rival`]
+        );
+        const retried = retryJob(id);
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await other.query("COMMIT");
+
+        expect(await retried).toBe(false);
+      } finally {
+        await other.end();
+      }
     });
 
     it("reads a job only within its workspace, and only as its asker when one is named", async () => {

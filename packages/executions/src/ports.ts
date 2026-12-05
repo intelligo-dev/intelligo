@@ -131,6 +131,19 @@ export type ExecutionPorts = {
   extendHold?: (request: HoldExtensionRequest) => Promise<EntitlementDecision>;
 
   /**
+   * Keep the hold admission took for `requestId` from lapsing: called
+   * each time a run says it is alive (`progress()`). A hold that lapses
+   * while its run still works stops counting against the balance, and a
+   * second run is admitted on money the first will spend. Changes
+   * nothing for a hold already settled or released. Optional; without
+   * it a hold lasts as long as the port that took it decided.
+   */
+  keepHold?: (input: {
+    workspaceId: string;
+    requestId: string;
+  }) => Promise<void>;
+
+  /**
    * Record real usage and release the hold. Must be idempotent per
    * `requestId`: the lifecycle's compare-and-swap lets one complete()
    * through, but `reconcile()` re-runs settlement for a row stuck in

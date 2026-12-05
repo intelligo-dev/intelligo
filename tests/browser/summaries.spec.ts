@@ -53,9 +53,9 @@ test("a summary is written in the background, and is there, charged by the page,
   await expect(row.getByText("1 page · $0.02")).toBeVisible();
 
   await row.getByRole("link", { name: "Open" }).click();
-  await expect(page).toHaveURL(/\/artifacts\?document=summary-/);
+  await expect(page).toHaveURL(/\/summaries\/[^/]+$/);
   await expect(
-    page.getByRole("dialog").getByText("Summary: Field notes")
+    page.getByRole("heading", { name: "Summary: Field notes" })
   ).toBeVisible();
 });
 

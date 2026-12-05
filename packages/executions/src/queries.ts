@@ -259,10 +259,16 @@ export async function findStaleExecutions(olderThan: Date, limit = 100) {
           )
         )
       )
-      // Oldest first: the row that has waited longest is settled first,
-      // and a backlog larger than `limit` drains from its far end rather
-      // than leaving the same old rows behind the newest hundred.
-      .orderBy(asc(executions.startedAt))
+      // Longest silent first: the row that has waited longest is
+      // settled first, and a backlog larger than `limit` drains from
+      // its far end. `reconcile()` marks a `settling` row it could not
+      // finish as heard from, so a row that fails every time goes to
+      // the back and cannot keep the rows behind it out of the batch.
+      .orderBy(
+        asc(
+          sql`coalesce(${executions.lastProgressAt}, ${executions.startedAt})`
+        )
+      )
       .limit(limit)
   );
 }

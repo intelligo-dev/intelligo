@@ -12,6 +12,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
+import { withLf } from "./manifest.js";
+
 export type RegistryFile = {
   path: string;
   type: string;
@@ -70,10 +72,14 @@ export function installedPath(
 
 /**
  * A file as `shadcn add` writes it: the CLI drops the comment block that
- * opens a file, so that header is not part of any comparison.
+ * opens a file, so that header is not part of any comparison. Neither
+ * are line endings: a CRLF checkout holds the same file.
  */
 export function asInstalled(source: string): string {
-  return source.replace(/^(?:\s*(?:\/\*[\s\S]*?\*\/|\/\/[^\n]*))*\s*/, "");
+  return withLf(source).replace(
+    /^(?:\s*(?:\/\*[\s\S]*?\*\/|\/\/[^\n]*))*\s*/,
+    ""
+  );
 }
 
 /**

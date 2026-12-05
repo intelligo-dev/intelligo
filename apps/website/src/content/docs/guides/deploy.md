@@ -111,7 +111,7 @@ In Stripe, add an endpoint at `NEXT_PUBLIC_APP_URL` + `/api/webhooks/stripe` and
 pnpm exec intelligo add maintenance
 ```
 
-This writes `app/api/cron/maintenance/route.ts`, which is yours to extend. One `GET` does nine things:
+This writes `app/api/cron/maintenance/route.ts`, which is yours to extend. One `GET` does eleven things:
 
 | Step                                                 | Effect                                                                                                      |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -123,13 +123,15 @@ This writes `app/api/cron/maintenance/route.ts`, which is yours to extend. One `
 | `pruneJobs`                                          | Deletes finished jobs older than a week                                                                     |
 | `pruneNotifications`                                 | Deletes read notifications older than 90 days                                                               |
 | `purgeDeletedAccounts`                               | Removes accounts whose deletion grace period has ended, after `eraseActorFromAuditEvents` forgets the actor |
+| `pruneExpiredAuthRows`                               | Deletes sessions and verification tokens that expired more than a week ago                                  |
 | `sweepAttachments`                                   | With a storage adapter bound, deletes unclaimed uploads and the objects of deleted attachments              |
+| `recordMaintenanceRun`                               | Records that the run happened, which the `maintenance` health check reads                                   |
 
 It does not drain the job queue: draining needs your handlers.
 
 The route requires `Authorization: Bearer $CRON_SECRET`. It answers 403 while `CRON_SECRET` is unset or shorter than 32 characters, 401 on a wrong token, and otherwise a JSON summary — 200, or 207 when a step failed.
 
-On Vercel, `intelligo add maintenance` writes the `crons` entry to `vercel.json` when the app has none, and prints it for you to add when one exists; Vercel sends the header itself. The entry runs every five minutes (`0-59/5 * * * *`). Vercel's Hobby plan only allows daily crons, which leaves a failed turn's credit hold in place for up to a day rather than ten minutes — the reference app runs daily for that reason. From any other scheduler:
+On Vercel, `intelligo add maintenance` writes the `crons` entry to `vercel.json` when the app has none, and prints it for you to add when one exists; Vercel sends the header itself. The entry runs every five minutes (`0-59/5 * * * *`). Vercel's Hobby plan only allows daily crons, which leaves a failed turn's credit hold in place for up to a day rather than ten minutes — the reference app runs daily for that reason. A deployment that runs the route at any cadence other than five minutes says so in its composition root, with `setMaintenanceCadence(24 * 60 * 60_000)` from `@intelligo-dev/admin` for a daily run. The `maintenance` health check allows three missed runs at the stated cadence; left at the default it reads a daily schedule as stopped after fifteen minutes, and `/api/health/detail` answers 503. From any other scheduler:
 
 ```bash
 curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://app.example.com/api/cron/maintenance

@@ -156,6 +156,83 @@ d("credit purchase reversal (integration)", () => {
     expect(Number(rows[0]!.total)).toBe(GRANTED);
   });
 
+  describe("a dispute that is closed", () => {
+    const dispute = (status: string, amount = 3500) =>
+      ({
+        id: `dp_${WORKSPACE}`,
+        amount,
+        status,
+        charge: `ch_${WORKSPACE}`,
+        payment_intent: INTENT,
+      }) as unknown as Stripe.Dispute;
+
+    beforeEach(() => {
+      stripe.chargesRetrieve.mockResolvedValue(charge(0));
+    });
+
+    it("gives the credit back when the dispute is won, once", async () => {
+      await handlers.handleChargeDisputeCreated(dispute("needs_response"));
+      expect(await balance()).toEqual({ balance: "0", purchased: "0" });
+
+      await handlers.handleChargeDisputeClosed(dispute("won"));
+      await handlers.handleChargeDisputeClosed(dispute("won"));
+
+      expect(await balance()).toEqual({
+        balance: String(GRANTED),
+        purchased: String(GRANTED),
+      });
+      expect(await purchaseStatus()).toBe("completed");
+    });
+
+    it("gives back what was taken, not what had already been spent", async () => {
+      await client.query(
+        `UPDATE credit_balances SET balance_micros = 10000000 WHERE workspace_id = $1`,
+        [WORKSPACE]
+      );
+      await handlers.handleChargeDisputeCreated(dispute("needs_response"));
+      await handlers.handleChargeDisputeClosed(dispute("won"));
+
+      expect(await balance()).toEqual({
+        balance: "10000000",
+        purchased: String(GRANTED),
+      });
+    });
+
+    it("keeps the credit when the dispute is lost", async () => {
+      await handlers.handleChargeDisputeCreated(dispute("needs_response"));
+      await handlers.handleChargeDisputeClosed(dispute("lost"));
+
+      expect(await balance()).toEqual({ balance: "0", purchased: "0" });
+      expect(await purchaseStatus()).toBe("disputed");
+    });
+
+    it("leaves a refund taken back when the dispute over the rest is won", async () => {
+      await handlers.handleChargeRefunded(charge(1750));
+      await handlers.handleChargeDisputeCreated(dispute("needs_response"));
+      await handlers.handleChargeDisputeClosed(dispute("won"));
+
+      expect(await balance()).toMatchObject({ balance: String(GRANTED / 2) });
+      expect(await purchaseStatus()).toBe("completed");
+    });
+
+    it("takes nothing when the opening arrives after the dispute was won", async () => {
+      await handlers.handleChargeDisputeClosed(dispute("won"));
+      await handlers.handleChargeDisputeCreated(dispute("needs_response"));
+
+      expect(await balance()).toMatchObject({ balance: String(GRANTED) });
+      expect(await purchaseStatus()).toBe("completed");
+    });
+
+    it("takes nothing more when the opening is delivered again after the win", async () => {
+      await handlers.handleChargeDisputeCreated(dispute("needs_response"));
+      await handlers.handleChargeDisputeClosed(dispute("won"));
+      await handlers.handleChargeDisputeCreated(dispute("needs_response"));
+
+      expect(await balance()).toMatchObject({ balance: String(GRANTED) });
+      expect(await purchaseStatus()).toBe("completed");
+    });
+  });
+
   it("finds a purchase recorded without its payment intent through its checkout session", async () => {
     await client.query(
       `UPDATE credit_purchases SET stripe_payment_intent_id = NULL WHERE id = $1`,

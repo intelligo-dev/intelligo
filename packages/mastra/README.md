@@ -26,10 +26,22 @@ import { runWithExecution } from "@intelligo-dev/mastra";
 import { executions } from "@/lib/intelligo";
 
 const result = await runWithExecution(
-  { executions, workspaceId, userId, capability: "support.reply" },
+  {
+    executions,
+    workspaceId,
+    userId,
+    capability: "support.reply",
+    // The registered model the agent is built on: the hold is sized for
+    // it and the run is priced against it.
+    model: "anthropic/claude-haiku-5-5",
+  },
   () => supportAgent.generate(messages) // native Mastra, untouched
 );
 ```
+
+Name the `model`. Without it the run is settled against the id the provider
+reports, which is not a registered one, and a billing port that prices by
+model cannot settle it: the agent has run and the execution stays unsettled.
 
 `runWithExecution` opens an execution, runs the agent and settles what it
 cost, reading usage and the model from whatever shape the provider reported.
@@ -55,7 +67,13 @@ the native stream at once, with the two ways a stream finishes:
 import { streamWithExecution } from "@intelligo-dev/mastra";
 
 const { stream, settle, abort } = await streamWithExecution(
-  { executions, workspaceId, userId, capability: "support.reply" },
+  {
+    executions,
+    workspaceId,
+    userId,
+    capability: "support.reply",
+    model: "anthropic/claude-haiku-5-5",
+  },
   () => supportAgent.stream(messages)
 );
 ```

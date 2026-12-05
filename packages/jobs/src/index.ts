@@ -12,7 +12,7 @@
 
 import { db, type DbExecutor } from "@intelligo-dev/core/db";
 import { createLogger } from "@intelligo-dev/core/logger";
-import { and, desc, eq, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
 
 import { jobs } from "./db/schema";
 import type { Job } from "./db/schema";
@@ -280,11 +280,51 @@ async function writeOutcome(
           status: String(fields.status),
           error,
         });
+        await writeBareOutcome(job, startedAt, fields);
         return;
       }
       await new Promise((resolve) => setTimeout(resolve, attempt * 100));
     }
   }
+}
+
+/**
+ * The outcome without what the handler produced. A write that fails
+ * every time may be failing on the value itself (a result the database
+ * cannot store as JSON), and a job that finished must not be run again
+ * for what it returned. With the database unreachable this fails too,
+ * and the row is left for another worker as before.
+ */
+async function writeBareOutcome(
+  job: Job,
+  startedAt: Date,
+  fields: Partial<typeof jobs.$inferInsert>
+): Promise<void> {
+  try {
+    await db
+      .update(jobs)
+      .set({
+        ...fields,
+        result: null,
+        lastError:
+          fields.status === "succeeded"
+            ? null
+            : "The job's error could not be recorded.",
+      })
+      .where(held(job.id, startedAt));
+    log.warn("Job outcome recorded without its result", {
+      jobId: job.id,
+      kind: job.kind,
+      status: String(fields.status),
+    });
+  } catch {
+    // Already logged above; the row stays `running` until abandoned.
+  }
+}
+
+/** Postgres stores no NUL byte in text. */
+function storableText(value: string): string {
+  return value.split("\u0000").join("");
 }
 
 /**
@@ -421,7 +461,7 @@ async function runClaimed(
     // Back off linearly; a failing dependency shouldn't be
     // hammered every drain.
     runAt: exhausted ? job.runAt : new Date(Date.now() + job.attempts * 60_000),
-    lastError: failure.slice(0, 1000),
+    lastError: storableText(failure).slice(0, 1000),
   });
 }
 
@@ -443,79 +483,6 @@ export async function reportProgress(
     .set({ progress })
     .where(held(job.id, job.startedAt));
   return (rowCount ?? 0) > 0;
-}
-
-/** Jobs that exhausted their attempts, newest first — surfaced in the admin console. */
-export async function listFailedJobs(limit = 50) {
-  return db
-    .select()
-    .from(jobs)
-    .where(eq(jobs.status, "failed"))
-    .orderBy(desc(jobs.finishedAt))
-    .limit(limit);
-}
-
-/**
- * Puts a failed job back in the queue, due now and with its attempts
- * returned. False when the job is not `failed`, or when another job
- * already waits or runs under its dedupe key.
- */
-export async function retryJob(id: string): Promise<boolean> {
-  const { rowCount } = await db
-    .update(jobs)
-    .set({
-      status: "pending",
-      attempts: 0,
-      runAt: new Date(),
-      startedAt: null,
-      finishedAt: null,
-      progress: null,
-      result: null,
-    })
-    .where(
-      and(
-        eq(jobs.id, id),
-        eq(jobs.status, "failed"),
-        sql`not exists (
-          select 1 from jobs as holder
-          where holder.kind = ${jobs.kind}
-            and holder.dedupe_key = ${jobs.dedupeKey}
-            and holder.status in ('pending', 'running')
-        )`
-      )
-    );
-  return (rowCount ?? 0) > 0;
-}
-
-const RETRY_BATCH = 500;
-
-/**
- * Retries failed jobs, of one kind or of every kind, oldest failure
- * first and at most `limit` (default 500) a call. Returns how many
- * went back in the queue.
- */
-export async function retryFailedJobs(
-  options: { kind?: string; limit?: number } = {}
-): Promise<number> {
-  const failed = await db
-    .select({ id: jobs.id })
-    .from(jobs)
-    .where(
-      and(
-        eq(jobs.status, "failed"),
-        options.kind === undefined ? undefined : eq(jobs.kind, options.kind)
-      )
-    )
-    .orderBy(jobs.finishedAt)
-    .limit(options.limit ?? RETRY_BATCH);
-
-  // One at a time: two failed jobs can share a dedupe key, and only the
-  // first of them may take it.
-  let retried = 0;
-  for (const { id } of failed) {
-    if (await retryJob(id)) retried += 1;
-  }
-  return retried;
 }
 
 const PRUNE_BATCH = 1_000;
@@ -552,6 +519,7 @@ export async function pruneJobs(
 /** The default Postgres-backed queue. */
 export const postgresJobQueue: JobQueue = { enqueue, drain };
 
+export { listFailedJobs, retryFailedJobs, retryJob } from "./failed";
 export { getJob, listJobs } from "./read";
 export type { ListJobsOptions } from "./read";
 export { jobs } from "./db/schema";

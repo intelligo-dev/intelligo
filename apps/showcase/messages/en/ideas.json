@@ -18,6 +18,7 @@
     "notFound": "That idea no longer exists.",
     "forbidden": "Only an owner or admin can do that.",
     "invalid": "That request wasn't valid.",
+    "rateLimited": "Too many reports just now. Please try again in an hour.",
     "generic": "Something went wrong. Please try again."
   },
   "board": {

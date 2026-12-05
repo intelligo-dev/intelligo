@@ -85,6 +85,44 @@ const trialAvailable = (p: Pools, held: number) =>
   p.trialRemaining.amount - Math.max(0, held - nonTrial(p));
 
 describe("admission's decision", () => {
+  it("says what one request can draw on, never an amount that covers the price", () => {
+    fc.assert(
+      fc.property(pools, price, reserved, (p, { amount }, held) => {
+        const decision = decideQuota(p, { amount }, held);
+        fc.pre(!decision.allowed && decision.code === "insufficient_credits");
+        const usable = Math.max(
+          0,
+          nonTrial(p) - held,
+          p.trialActive ? trialAvailable(p, held) : 0
+        );
+        expect(usable).toBeLessThan(amount.amount);
+        expect(decision.reason).toContain(
+          `${formatMoney(mnt(usable), "en-US")} available for one request`
+        );
+      })
+    );
+  });
+
+  it("does not add up two pools that cannot pay for one request together", () => {
+    const decision = decideQuota(
+      {
+        planSlug: "free",
+        trialActive: true,
+        allowance: mnt(500e6),
+        used: mnt(0),
+        planRemaining: mnt(500e6),
+        topupBalance: mnt(0),
+        trialRemaining: mnt(800e6),
+        rate: { currency: currency(CODE), usdRateMicros: 1, marginBp: 0 },
+      },
+      { amount: mnt(1_000e6) },
+      0
+    );
+    expect(decision.allowed).toBe(false);
+    expect(decision.reason).toContain(formatMoney(mnt(800e6), "en-US"));
+    expect(decision.reason).not.toContain(formatMoney(mnt(1_300e6), "en-US"));
+  });
+
   it("admits without the trial only what plan and top-up cover after reservations", () => {
     fc.assert(
       fc.property(pools, price, reserved, (p, { amount }, held) => {
@@ -224,11 +262,10 @@ describe("admission's decision", () => {
           remaining.amount > 0 ? "insufficient_credits" : "allowance_depleted"
         );
         expect(decision.usingTrialCredits).toBe(false);
-        // The reason names what was needed and what there is, each in
-        // its own currency.
+        // The reason names what was needed, in its own currency; what
+        // one request can draw on is the case above.
         if (decision.code === "insufficient_credits") {
           expect(decision.reason).toContain(formatMoney(amount, "en-US"));
-          expect(decision.reason).toContain(formatMoney(remaining, "en-US"));
         } else {
           expect(decision.reason).toMatch(/allowance depleted/);
         }

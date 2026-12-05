@@ -14,6 +14,7 @@ import { readCatalogue, substitute } from "./add.js";
 import {
   hashContents,
   readManifest,
+  recordedPath,
   writeManifest,
   type Manifest,
 } from "../manifest.js";
@@ -251,8 +252,9 @@ export function lineDiff(ours: string, theirs: string): string[] {
  */
 export function upgradeDiff(
   options: UpgradeCheckOptions,
-  target: string
+  typed: string
 ): string | null {
+  const target = recordedPath(options.appRoot, typed);
   const rendered = renderedTemplate(options, target);
   if (!rendered) return null;
   const abs = path.join(options.appRoot, target);
@@ -282,8 +284,9 @@ export function upgradeDiff(
  */
 export function upgradeAccept(
   options: UpgradeCheckOptions,
-  target: string
+  typed: string
 ): "accepted" | "not_found" {
+  const target = recordedPath(options.appRoot, typed);
   const rendered = renderedTemplate(options, target);
   const manifest = readManifest(options.appRoot);
   if (!rendered || !manifest) return "not_found";
