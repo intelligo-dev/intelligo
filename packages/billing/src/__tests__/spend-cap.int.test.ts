@@ -358,6 +358,36 @@ d("deployment spend cap (integration)", () => {
     expect(after.today.amount).toBe(before.today.amount);
   });
 
+  it("keeps counting the hold of a run that says it is still alive", async () => {
+    cap.registerSpendCap({ dailyUsd: 1_000 });
+    const before = await cap.getSpendSummary();
+    const held = await reserve();
+    if (!held.allowed) throw new Error("expected admission");
+    // Nine minutes in: a minute from lapsing.
+    await client.query(
+      `UPDATE credit_reservations SET expires_at = now() + interval '1 minute'
+        WHERE request_id = $1`,
+      [held.reservedRequestId]
+    );
+
+    await quota.renewReservation(held.reservedRequestId!, workspaces[0]!);
+
+    const { rows } = await client.query(
+      `SELECT expires_at > now() + interval '9 minutes' AS renewed
+         FROM credit_reservations WHERE request_id = $1`,
+      [held.reservedRequestId]
+    );
+    expect(rows[0].renewed).toBe(true);
+    expect((await cap.getSpendSummary()).held.amount).toBe(
+      before.held.amount + HOLD
+    );
+
+    // A hold already given back is not brought back.
+    await quota.releaseReservation(held.reservedRequestId!, workspaces[0]!);
+    await quota.renewReservation(held.reservedRequestId!, workspaces[0]!);
+    expect((await cap.getSpendSummary()).held.amount).toBe(before.held.amount);
+  });
+
   it("keeps settled spend under the cap while runs are admitted and settled in every workspace at once", async () => {
     const RUNS = 4;
     const { today } = await baseline();

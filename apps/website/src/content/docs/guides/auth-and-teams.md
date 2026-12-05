@@ -66,7 +66,7 @@ Workspace roles are `owner`, `admin` and `member`; whoever creates a workspace i
 | Transfer ownership, delete the workspace        | yes   | no    | no     |
 | Leave the workspace                             | yes\* | yes   | yes    |
 
-\* The only owner cannot leave: `leaveWorkspace` throws `sole_owner` until `transferOwnership` has promoted another member. An invitation grants `admin` or `member`, never `owner`. The installed team page wires invite, cancel, remove, role change, leaving the workspace and transferring ownership. A transfer promotes the other member; you stay an owner until you leave.
+\* The only owner cannot leave: `leaveWorkspace` throws `sole_owner` until `transferOwnership` has promoted another member; an owner whose account is scheduled for deletion does not count as another. An invitation grants `admin` or `member`, never `owner`. The installed team page wires invite, cancel, remove, role change, leaving the workspace and transferring ownership. A transfer promotes the other member; you stay an owner until you leave.
 
 ## The proxy routes, the server checks
 
@@ -221,6 +221,8 @@ Every failure is a `TeamServiceError` with a `code`: `member_limit_reached` (wit
 The installed switcher calls `authClient.organization.setActive({ organizationId })`; on the server, `switchWorkspace(organizationId)` on the workspace service does the same. The choice persists in `sessions.activeOrganizationId`, and `requireWorkspace()` falls back to the user's first workspace when it is empty or no longer valid. When you call Better-Auth's organization API yourself, pass the `organizationId` from the guard rather than relying on the active one.
 
 The first time a user gets a workspace, `ensureUserWorkspace` calls `onWorkspaceCreated` from `lib/workspace-bootstrap.ts` — the place for trial credits or a welcome notification. See [Config seams](/docs/registry/config-seams).
+
+The hook runs for each workspace that is created, not once per person: someone left with no workspace (an account restored after its deletion was scheduled, a member removed from the only workspace they had) gets a new personal one on their next page, and the hook with it. `provisionTrialCredits` allows for that, since it counts trials by email address and grants three at most, and its record outlives the workspace. A grant of your own in the hook should be keyed to the person in the same way.
 
 ## Platform admins
 

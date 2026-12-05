@@ -77,6 +77,7 @@ export async function refundCharge(
     .select({
       chargedMicros: usageRecords.chargedMicros,
       currency: usageRecords.currency,
+      metadata: usageRecords.metadata,
     })
     .from(usageRecords)
     .where(
@@ -87,21 +88,30 @@ export async function refundCharge(
       )
     )
     .limit(1);
-  const charged =
+  const recorded =
     charge?.currency && Number(charge.chargedMicros) > 0
-      ? money(Number(charge.chargedMicros), charge.currency)
+      ? Number(charge.chargedMicros)
       : null;
-  if (!charged) {
+  if (recorded === null || !charge?.currency) {
     throw new ChargeError(
       "charge_not_found",
       `No charge for request ${requestId} in this workspace.`
     );
   }
-  const amount = options.amount ?? charged;
-  if (amount.currency !== charged.currency || compare(amount, charged) > 0) {
+  // A charge no pool could cover in full took less than it recorded.
+  const taken = money(
+    Math.max(0, recorded - shortfallOf(charge.metadata)),
+    charge.currency
+  );
+  const amount = options.amount ?? taken;
+  if (
+    amount.currency !== taken.currency ||
+    compare(amount, taken) > 0 ||
+    taken.amount === 0
+  ) {
     throw new ChargeError(
       "refund_exceeds_charge",
-      "A refund cannot exceed the charge it refunds."
+      "A refund cannot exceed what the charge it refunds took."
     );
   }
   return applyCredit(
@@ -114,6 +124,19 @@ export async function refundCharge(
     },
     requestId
   );
+}
+
+/** How much of a charge no pool held, as settlement noted it on the row. */
+function shortfallOf(metadata: string | null): number {
+  if (!metadata) return 0;
+  try {
+    const noted = Number(
+      (JSON.parse(metadata) as { shortfallMicros?: unknown }).shortfallMicros
+    );
+    return Number.isFinite(noted) && noted > 0 ? noted : 0;
+  } catch {
+    return 0;
+  }
 }
 
 async function applyCredit(

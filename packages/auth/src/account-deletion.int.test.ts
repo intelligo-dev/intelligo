@@ -85,12 +85,28 @@ d("deleted accounts (integration)", () => {
       await import("./workspace/ownership");
     expect(await countOwnedWorkspaces(ownerId)).toBe(2);
     const owned = await ownedWorkspaces(ownerId);
+    // The other owner's account is scheduled for deletion: still a
+    // member until it is purged, no longer an owner to rely on.
     expect(owned.sort((a, b) => a.id.localeCompare(b.id))).toEqual(
       [
         { id: soloId, name: "Purge IT Solo", members: 1, owners: 1 },
-        { id: workspaceId, name: "Purge IT WS", members: 2, owners: 2 },
+        { id: workspaceId, name: "Purge IT WS", members: 2, owners: 1 },
       ].sort((a, b) => a.id.localeCompare(b.id))
     );
+  });
+
+  it("counts as a workspace's owners only accounts that are staying", async () => {
+    const { countStayingOwners } = await import("./workspace/ownership");
+    expect(await countStayingOwners(workspaceId)).toBe(1);
+
+    await query(sql`UPDATE users SET deleted_at = NULL WHERE id = ${dueId}`);
+    try {
+      expect(await countStayingOwners(workspaceId)).toBe(2);
+    } finally {
+      await query(
+        sql`UPDATE users SET deleted_at = ${new Date(Date.now() - 31 * day)} WHERE id = ${dueId}`
+      );
+    }
   });
 
   it("purges the account past its grace period and keeps the one inside it", async () => {
