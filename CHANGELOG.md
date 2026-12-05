@@ -35,6 +35,7 @@ previous tag of its series.
 
 ### Fixed
 
+- **The QR payment dialog tells its caller the payment was confirmed.** `LocalPaymentModal` set the timer for `onPaid` inside the effect that polls, and reaching "paid" ended that effect and cleared the timer, so `onPaid` never ran: the dialog stayed on "All set" until it was closed by hand. It now runs once, 1.2 seconds after the payment is confirmed, and not at all if the dialog was closed first. `intelligo sync payment-poll` brings it.
 - **The route `intelligo add jobs` writes type-checks.** It compared the drain's list of unhandled kinds with a number, which `tsc` rejects, so an app failed its type-check until the line was edited by hand, and the warning for jobs left unfinished never fired for an unhandled kind. An app that has the route keeps its own: change `result.unhandled > 0` to `result.unhandled.length > 0` in `app/api/cron/jobs/route.ts`.
 
 ### Changed
