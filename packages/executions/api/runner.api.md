@@ -8,7 +8,7 @@
 
 - `readModel`: `(result: NativeResult | undefined) => string | undefined`
 - `readUsage`: `(result: NativeResult | undefined) => { cacheReadTokens?: number | undefined; cacheWriteTokens?: number | undefined; inputTokens: number; outputTokens: number; totalTokens: number; }`
-- `runWithExecution`: `<T extends NativeResult>(options: RunWithExecutionOptions, run: () => Promise<T>) => Promise<T>`
+- `runWithExecution`: `<T extends NativeResult>(options: RunWithExecutionOptions<T>, run: () => Promise<T>) => Promise<T>`
 - `streamWithExecution`: `<T extends NativeResult>(options: RunWithExecutionOptions, start: () => Promise<T>) => Promise<{ abort: (error?: unknown) => Promise<void>; executionId: string; requestId: string; settle: (result?: NativeResult) => Promise<void>; stream: T; }>`
 
 ## class
@@ -19,4 +19,4 @@
 
 - `NativeResult`: `{ [key: string]: unknown; model?: string | { modelId?: string; }; totalUsage?: NativeUsage; usage?: NativeUsage; }`
 - `NativeUsage`: `{ cacheCreationInputTokens?: number; cacheReadTokens?: number; cacheWriteTokens?: number; cachedInputTokens?: number; completionTokens?: number; inputTokenDetails?: { cacheReadTokens?: number; cacheWriteTokens?: number; }; inputTokens?: number; outputTokens?: number; promptTokens?: number; totalTokens?: number; }`
-- `RunWithExecutionOptions`: `{ billTo?: ExecutionPayer; capability: string; executions: Executions; metadata?: Record<string, unknown>; model?: string; requestId?: string; userId?: null | string; workload?: Workload; workspaceId: string; }`
+- `RunWithExecutionOptions`: `{ billTo?: ExecutionPayer; capability: string; executions: Executions; measure?: (result: T) => { charge?: Money; providerCost?: Money; }; metadata?: Record<string, unknown>; model?: string; price?: Money; providerCost?: Money; requestId?: string; userId?: null | string; workload?: Workload; workspaceId: string; }`

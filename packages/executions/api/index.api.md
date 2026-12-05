@@ -44,7 +44,7 @@
 - `BeginExecutionInput`: `{ alreadySpent?: boolean; billTo?: ExecutionPayer; capability: string; metadata?: Record<string, unknown>; model?: string; price?: Money; providerCost?: Money; requestId?: string; stepwise?: boolean; userId?: null | string; workload?: Workload; workspaceId: string; }`
 - `BillingRate`: `{ currency: CurrencyCode; marginBp: number; usdRateMicros: number; }`
 - `CachedInput`: `{ cacheReadTokens?: number; cacheWriteTokens?: number; }`
-- `CompleteExecutionInput`: `{ metadata?: Record<string, unknown>; model?: string; usage?: { cacheReadTokens?: number; cacheWriteTokens?: number; inputTokens?: number; outputTokens?: number; totalTokens?: number; }; }`
+- `CompleteExecutionInput`: `{ charge?: Money; metadata?: Record<string, unknown>; model?: string; providerCost?: Money; usage?: { cacheReadTokens?: number; cacheWriteTokens?: number; inputTokens?: number; outputTokens?: number; totalTokens?: number; }; }`
 - `EntitlementDecision`: `{ allowed: boolean; code?: string; estimated?: Money; reason?: string; retryAt?: Date; usingTrialCredits?: boolean; }`
 - `EntitlementRequest`: `{ billTo?: ExecutionPayer; capability: string; model?: string; price?: Money; providerCost?: Money; requestId: string; userId?: null | string; workload?: Workload; workspaceId: string; }`
 - `Execution`: `{ billTo: null | string; cacheReadTokens: null | number; cacheWriteTokens: null | number; capability: string; chargedMicros: null | number; currency: null | string; durationMs: null | number; errorMessage: null | string; finishedAt: Date | null; id: string; inputTokens: null | number; lastProgressAt: Date | null; metad… (657 characters, sha256 7b2db34ba2fc)`

@@ -71,8 +71,10 @@ export const executions = pgTable(
     reservedMicros: bigint("reserved_micros", { mode: "number" }),
     /**
      * A fixed price the caller set at `begin`, in micros of `currency`:
-     * what settlement charges instead of the tokens. Null for a run
-     * priced by its model.
+     * what settlement charges instead of the tokens. A run that measured
+     * its charge at completion carries that here from then on, and
+     * `reservedMicros` keeps what was held. Null for a run priced by its
+     * model.
      */
     priceMicros: bigint("price_micros", { mode: "number" }),
     /**

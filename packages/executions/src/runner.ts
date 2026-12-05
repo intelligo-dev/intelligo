@@ -11,9 +11,12 @@
  * will be reconciled, not that this one may charge under it.
  */
 
+import type { Money } from "@intelligo-dev/core/money";
+
 import type { Executions } from "./lifecycle";
 import type { ExecutionPayer } from "./ports";
 import type { Workload } from "./pricing";
+import type { BeginExecutionInput } from "./run";
 
 /**
  * The slice of a Mastra result the boundary reads. Deliberately
@@ -109,7 +112,7 @@ export function readModel(
  * reported one is all there is.
  */
 function settlement(
-  options: RunWithExecutionOptions,
+  options: Pick<RunWithExecutionOptions, "model" | "metadata">,
   result: NativeResult | undefined
 ): { model?: string; metadata?: Record<string, unknown> } {
   const reported = readModel(result);
@@ -125,7 +128,7 @@ function settlement(
   };
 }
 
-export type RunWithExecutionOptions = {
+export type RunWithExecutionOptions<T extends NativeResult = NativeResult> = {
   executions: Executions;
   workspaceId: string;
   userId?: string | null;
@@ -148,9 +151,43 @@ export type RunWithExecutionOptions = {
    * still counts against a spend cap. The workspace pays by default.
    */
   billTo?: ExecutionPayer;
+  /**
+   * A fixed price for the work instead of its tokens' price: held at
+   * admission and charged at completion. With `measure`, the most the
+   * work can cost.
+   */
+  price?: Money;
+  /** What the priced work costs the provider, in USD, when that is not its tokens. Only with `price`. */
+  providerCost?: Money;
+  /**
+   * Reads what the finished work comes to off its result — minutes
+   * transcribed, pages read — for work begun with `price`: `charge` is
+   * settled instead of the price, and the rest of the hold is released.
+   * Neither may exceed what the run began with. Not called when the
+   * work fails.
+   */
+  measure?: (result: T) => { charge?: Money; providerCost?: Money };
   requestId?: string;
   metadata?: Record<string, unknown>;
 };
+
+/** What the runners begin a run with: the options, less what only completion reads. */
+function beginning<T extends NativeResult>(
+  options: RunWithExecutionOptions<T>
+): BeginExecutionInput {
+  return {
+    workspaceId: options.workspaceId,
+    userId: options.userId,
+    capability: options.capability,
+    requestId: options.requestId,
+    model: options.model,
+    ...(options.workload ? { workload: options.workload } : {}),
+    ...(options.price ? { price: options.price } : {}),
+    ...(options.providerCost ? { providerCost: options.providerCost } : {}),
+    billTo: options.billTo,
+    metadata: options.metadata,
+  };
+}
 
 export class ExecutionRefusedError extends Error {
   readonly code = "EXECUTION_REFUSED";
@@ -181,19 +218,10 @@ export class ExecutionRefusedError extends Error {
  * caller still sees Mastra's own error.
  */
 export async function runWithExecution<T extends NativeResult>(
-  options: RunWithExecutionOptions,
+  options: RunWithExecutionOptions<T>,
   run: () => Promise<T>
 ): Promise<T> {
-  const execution = await options.executions.begin({
-    workspaceId: options.workspaceId,
-    userId: options.userId,
-    capability: options.capability,
-    requestId: options.requestId,
-    model: options.model,
-    ...(options.workload ? { workload: options.workload } : {}),
-    billTo: options.billTo,
-    metadata: options.metadata,
-  });
+  const execution = await options.executions.begin(beginning(options));
 
   if (!execution.allowed) {
     throw new ExecutionRefusedError(
@@ -214,6 +242,7 @@ export async function runWithExecution<T extends NativeResult>(
   await execution.complete({
     usage: readUsage(result),
     ...settlement(options, result),
+    ...options.measure?.(result),
   });
 
   return result;
@@ -229,6 +258,7 @@ export async function runWithExecution<T extends NativeResult>(
  * wire all of onFinish/onError/onAbort without racing itself.
  */
 export async function streamWithExecution<T extends NativeResult>(
+  // `measure` reads what `settle` was given, which need not be the stream.
   options: RunWithExecutionOptions,
   start: () => Promise<T>
 ): Promise<{
@@ -238,16 +268,7 @@ export async function streamWithExecution<T extends NativeResult>(
   executionId: string;
   requestId: string;
 }> {
-  const execution = await options.executions.begin({
-    workspaceId: options.workspaceId,
-    userId: options.userId,
-    capability: options.capability,
-    requestId: options.requestId,
-    model: options.model,
-    ...(options.workload ? { workload: options.workload } : {}),
-    billTo: options.billTo,
-    metadata: options.metadata,
-  });
+  const execution = await options.executions.begin(beginning(options));
 
   if (!execution.allowed) {
     throw new ExecutionRefusedError(
@@ -273,6 +294,7 @@ export async function streamWithExecution<T extends NativeResult>(
       execution.complete({
         usage: readUsage(result ?? stream),
         ...settlement(options, result ?? stream),
+        ...options.measure?.(result ?? stream),
       }),
     abort: (error) =>
       execution.fail({ error: error ?? new Error("Stream aborted") }),

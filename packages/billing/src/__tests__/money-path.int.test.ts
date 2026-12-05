@@ -550,6 +550,80 @@ d("money path (integration)", () => {
       );
     });
 
+    it("holds the most the work can cost, charges what it measured and gives the rest back", async () => {
+      await setAllowanceUsed(mnt(FREE_ALLOWANCE));
+      await setBalance(mnt(1_500));
+
+      const run = await report(`measured-${suffix}`);
+      // The whole price is held while the work runs: a second run of
+      // the same price does not fit in what is left.
+      const second = await report(`measured-second-${suffix}`);
+      expect(second.allowed).toBe(false);
+
+      await run.complete({ charge: money(mnt(340), "MNT") });
+
+      expect(await balanceMicros()).toBe(mnt(1_160));
+      expect(await activeReservations()).toBe(0);
+      expect(await usageRows(`measured-${suffix}`)).toEqual([
+        {
+          type: "fixed_charge",
+          charged_micros: String(mnt(340)),
+          model: null,
+          user_id: userId,
+        },
+      ]);
+      const { rows } = await client.query<{
+        charged_micros: string;
+        price_micros: string;
+        reserved_micros: string;
+      }>(
+        `SELECT charged_micros, price_micros, reserved_micros FROM executions WHERE request_id = $1`,
+        [`measured-${suffix}`]
+      );
+      expect(rows).toEqual([
+        {
+          charged_micros: String(mnt(340)),
+          price_micros: String(mnt(340)),
+          reserved_micros: String(mnt(1_000)),
+        },
+      ]);
+      // The 660 the work did not use is spendable again.
+      expect((await report(`measured-third-${suffix}`)).allowed).toBe(true);
+    });
+
+    it("refuses a measured charge above the hold, and still settles one that fits", async () => {
+      await setAllowanceUsed(mnt(FREE_ALLOWANCE));
+      await setBalance(mnt(5_000));
+      const run = await report(`over-${suffix}`);
+
+      await expect(
+        run.complete({ charge: money(mnt(1_001), "MNT") })
+      ).rejects.toThrow(/more than/);
+      expect(await balanceMicros()).toBe(mnt(5_000));
+      expect(await usageRows(`over-${suffix}`)).toEqual([]);
+
+      await run.complete({ charge: money(mnt(1_000), "MNT") });
+      expect(await balanceMicros()).toBe(mnt(4_000));
+    });
+
+    it("reconciles a run stuck in settling at the charge it measured", async () => {
+      await setAllowanceUsed(mnt(FREE_ALLOWANCE));
+      await setBalance(mnt(5_000));
+      const run = await report(`stuck-measured-${suffix}`);
+      // What complete({ charge }) leaves when the process dies after
+      // claiming the row: the measured charge is on it.
+      await client.query(
+        `UPDATE executions SET status = 'settling', price_micros = $2, input_tokens = 0, output_tokens = 0, total_tokens = 0 WHERE id = $1`,
+        [run.id, mnt(340)]
+      );
+
+      const result = await billed.reconcile(run.id);
+
+      expect(result.action).toBe("settled");
+      expect(await balanceMicros()).toBe(mnt(4_660));
+      expect(await activeReservations()).toBe(0);
+    });
+
     it("refunds a charge once, to the top-up, and refuses more than was charged", async () => {
       await setAllowanceUsed(mnt(FREE_ALLOWANCE));
       await setBalance(mnt(5_000));
