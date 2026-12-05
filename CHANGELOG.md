@@ -40,6 +40,7 @@ previous tag of its series.
 
 ### Changed
 
+- **An admin acting as a user cannot unlink a sign-in method.** `/unlink-account` joins the requests kept for the account's owner, beside changing the password, the email and two-step sign-in: a support session does not change how the user signs in.
 - **`intelligo create` suggests the chat page.** The page picker starts with chat ticked beside the shell, sign-in, sign-up and the dashboard. `--items` and `--all` are unchanged, and a run with neither still installs no pages.
 
 ## [1.3.0] — 2026-12-04
