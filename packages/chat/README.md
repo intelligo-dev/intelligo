@@ -128,7 +128,7 @@ A turn the product itself will not run is refused by throwing
 import { ChatTurnRefusal } from "@intelligo-dev/chat";
 
 prepareMessages: async (turn, messages) => {
-  if (!(await profileComplete(turn.actor))) {
+  if (!(await profileComplete(turn.workspaceId, turn.userId))) {
     throw new ChatTurnRefusal({
       reasonCode: "profile_incomplete",
       message: t("chat.completeProfileFirst"),

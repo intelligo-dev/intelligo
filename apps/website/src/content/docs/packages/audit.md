@@ -68,7 +68,9 @@ setSecurityEventHandler(recordSecurityEvent);
 The actions are `member.invited`, `invitation.cancelled`, `member.joined`,
 `member.removed`, `member.role_changed`, `member.left`,
 `workspace.ownership_transferred`, `workspace.updated` and
-`workspace.deleted` (`SECURITY_EVENT` in `@intelligo-dev/auth`). A row carries
+`workspace.deleted` (`SECURITY_EVENT` in `@intelligo-dev/auth`); the `chat`
+item adds `conversation.shared` and `conversation.unshared` when a public
+link is made or withdrawn. A row carries
 ids and roles and no email address. One made while a platform admin acted as
 the user is a `support` row with the admin's id in `metadata.impersonatedBy`.
 A failed write never fails the change it describes. A product's own services

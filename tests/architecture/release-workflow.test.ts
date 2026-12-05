@@ -263,6 +263,29 @@ describe("release-dry-run.yml", () => {
   });
 });
 
+describe("consumer-smoke.yml", () => {
+  it("runs on a pull request that changes what a fresh app installs", () => {
+    const paths = [
+      ...workflow("consumer-smoke.yml").matchAll(/^ {6}- "([^"]+)"$/gm),
+    ].map((match) => match[1]);
+
+    // The items' sources and what builds them: the built registry the
+    // CLI bundles is not committed, so no path under the CLI changes
+    // when a page does.
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        "packages/registry/base/**",
+        "packages/registry/scripts/**",
+        "packages/registry/package.json",
+        "packages/registry/registry.json",
+        "packages/registry/requires.json",
+        "packages/cli/templates/**",
+        "packages/cli/scripts/**",
+      ])
+    );
+  });
+});
+
 describe("release.yml", () => {
   it("hands event values to scripts through env, never inline", () => {
     for (const { text } of [{ text: release }, { text: verify }]) {
@@ -276,6 +299,21 @@ describe("release.yml", () => {
     const condition = jobIf(job(release, "deploy-site"));
     expect(condition).toContain("needs.publish.result == 'success'");
     expect(condition).toContain("!contains(needs.verify.outputs.version, '-')");
+  });
+
+  it("hands the site's deploy credentials to the step that deploys, and no other", () => {
+    const deploy = job(release, "deploy-site");
+    const upload = step(release, "Deploy");
+    const holds = (text: string) =>
+      [...text.matchAll(/^\s*CLOUDFLARE_\w+: \$\{\{ secrets\.\w+ \}\}$/gm)]
+        .length;
+
+    // The install and the build run dependencies' own scripts; only
+    // the upload needs the token.
+    expect(holds(upload)).toBe(2);
+    expect(holds(deploy)).toBe(2);
+    expect(upload).toContain("wrangler deploy");
+    expect(upload).not.toMatch(/pnpm (?:install|turbo)/);
   });
 });
 
@@ -337,7 +375,7 @@ describe("release/X.Y branches", () => {
       'node apps/website/scripts/sync-framework.mjs --release "$VERSION"'
     );
     expect(deploy.indexOf("- name: Build the release's pages")).toBeLessThan(
-      deploy.indexOf("name: Build and deploy")
+      deploy.indexOf("name: Build the site")
     );
     const warning = step(release, "Forward-port");
     expect(warning).toContain(

@@ -251,7 +251,6 @@
   "core/documents": [
     "classifyDocumentTitle",
     "clearDocumentPatternRegistry",
-    "deleteDocumentVersions",
     "getDocumentVersions",
     "getUserDocuments",
     "isDocumentServiceError",
