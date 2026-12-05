@@ -35,6 +35,7 @@ previous tag of its series.
 
 ### Fixed
 
+- **A new app's composition root composes again after a compose that threw.** `composeIntelligo()` in the scaffold's `lib/intelligo.ts` marked itself done before it bound anything, so in a process that outlived a first failure (a dev server, a worker, a test run with a variable missing) every later call skipped the registrations and went on with nothing bound. The mark is now put back when binding throws. An app that has the file keeps its own: wrap `bind()` in `try { bind(); } catch (error) { composed = false; throw error; }`.
 - **The route `intelligo add jobs` writes type-checks.** It compared the drain's list of unhandled kinds with a number, which `tsc` rejects, so an app failed its type-check until the line was edited by hand, and the warning for jobs left unfinished never fired for an unhandled kind. An app that has the route keeps its own: change `result.unhandled > 0` to `result.unhandled.length > 0` in `app/api/cron/jobs/route.ts`.
 
 ### Changed

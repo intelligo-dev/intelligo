@@ -86,8 +86,16 @@ let composed = false;
 
 export function composeIntelligo(): void {
   if (!composed) {
+    // Set first, so a registration that composes does not recurse; put
+    // back when binding throws, so the next call binds again instead of
+    // running on with nothing registered.
     composed = true;
-    bind();
+    try {
+      bind();
+    } catch (error) {
+      composed = false;
+      throw error;
+    }
   }
   // Every call checks the seed, so a database that was unreachable at
   // boot is seeded by the first request after it comes back.

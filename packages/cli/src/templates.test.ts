@@ -150,6 +150,44 @@ describe("template catalogue", () => {
     expect(JSON.parse(scaffold).devDependencies.pg).toBeDefined();
   });
 
+  it("the scaffold's composition root composes again after a compose that threw", () => {
+    // The guard as the template writes it, run with a `bind` that fails
+    // once: a missing variable on the first call, set by the second.
+    const source = readFileSync(
+      path.join(TEMPLATES_DIR, "app-scaffold/intelligo.ts.tpl"),
+      "utf8"
+    );
+    const guard = source
+      .slice(
+        source.indexOf("let composed = false;"),
+        source.indexOf("let seeding")
+      )
+      .replace("export function composeIntelligo(): void", "function compose()")
+      .replace(/\((\w+): unknown\)/g, "($1)");
+    let binds = 0;
+    let failing = true;
+    const compose = new Function(
+      "bind",
+      "seedIntelligo",
+      "log",
+      `${guard}; return compose;`
+    )(
+      () => {
+        binds += 1;
+        if (failing) throw new Error("DATABASE_URL is not set");
+      },
+      () => Promise.resolve(),
+      { error: () => undefined }
+    ) as () => void;
+
+    expect(() => compose()).toThrow("DATABASE_URL is not set");
+    failing = false;
+    compose();
+    compose();
+
+    expect(binds).toBe(2);
+  });
+
   it("the maintenance cron outpaces the route's stale threshold, and the route says so", () => {
     const cron = catalogue.maintenance!.cron!;
     const route = readFileSync(
