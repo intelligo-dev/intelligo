@@ -35,6 +35,7 @@ previous tag of its series.
 
 ### Fixed
 
+- **`intelligo sync` finds a shadcn that a workspace hoisted.** It looked for the command only in the app's own `node_modules/.bin`, so an app that is a member of an npm, yarn or bun workspace, where commands are linked at the workspace's root, was told shadcn is not installed, and `intelligo create` and `add` planned an install that had already happened. The command is now found from the app upward, as packages are.
 - **The route `intelligo add jobs` writes type-checks.** It compared the drain's list of unhandled kinds with a number, which `tsc` rejects, so an app failed its type-check until the line was edited by hand, and the warning for jobs left unfinished never fired for an unhandled kind. An app that has the route keeps its own: change `result.unhandled > 0` to `result.unhandled.length > 0` in `app/api/cron/jobs/route.ts`.
 
 ### Changed
