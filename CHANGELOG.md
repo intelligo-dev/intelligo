@@ -32,6 +32,7 @@ previous tag of its series.
 - **A new app answers from a real model with one key.** The chat page's model file (`lib/chat-model.ts`) called the stub until it was rewritten by hand. It now runs every turn on Gemini once `GOOGLE_GENERATIVE_AI_API_KEY` is set, through `@ai-sdk/google`, which the chat item installs; without the key it is the stub as before. An app that already has the file keeps its own: `intelligo sync --diff lib/chat-model.ts` shows the new default.
 - **A new app starts with a database.** `intelligo create` writes a `docker-compose.yml` (Postgres with pgvector, on this machine only, port 54329) and, for an app outside a workspace, points `DATABASE_URL` in the generated `.env.local` at it. The closing instructions are `docker compose up -d`, migrate, run. A database of your own replaces the one line.
 - **A new app carries an `AGENTS.md`.** What is the registry's and what is yours, the rules an upgrade depends on, and the commands, for a coding agent and for a person.
+- **Sharing a conversation is in the workspace's audit trail.** The `chat` item's share action emits `conversation.shared` when a public link is made and `conversation.unshared` when it is withdrawn, with the conversation's id and, when a platform admin was acting as the user, the admin's id. Until now a link made during a support session left no record after the session ended. `intelligo sync chat` brings it; nothing is recorded until `setSecurityEventHandler` is bound, as for the other security events.
 
 ### Fixed
 
