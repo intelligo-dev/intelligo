@@ -28,7 +28,7 @@ Intelligo is everything around it — and it is tested, typed, and yours.
 
 </div>
 
-> **Status: 1.0.** On npm under `latest`; the public APIs follow semantic versioning. Everything on this page exists and runs today.
+> **Status: stable.** On npm under `latest`; the public APIs follow semantic versioning. Everything on this page exists and runs today.
 
 ## The other half
 
@@ -84,14 +84,15 @@ cd my-app
 
 Anything you skip installs later, from the registry the scaffold's `components.json` names `@intelligo`: `pnpm exec shadcn add @intelligo/billing-settings`. Blocks install in [dependency order](https://intelligo.dev/docs/registry/install-order), which `create` works out for you.
 
-Copy `.env.example` to `.env.local`, set `DATABASE_URL` and `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), then:
+`create` wrote `.env.local` with a generated secret and the address of the database its `docker-compose.yml` starts, so nothing is left to fill in:
 
 ```bash
-pnpm db:migrate   # the framework's schema, then your own tables
+docker compose up -d   # Postgres with pgvector, on this machine only
+pnpm db:migrate        # the framework's schema, then your own tables
 pnpm dev
 ```
 
-Sign up, land on the dashboard, and chat. The chat streams against a built-in stub model and emails print to the server console, so nothing else needs configuring first. Team, billing, usage, notifications and artifacts are more items from the same registry. The [getting-started guide](https://intelligo.dev/docs/getting-started) takes it from here, and [Bring your agent](https://intelligo.dev/docs/guides/bring-your-agent) shows where yours plugs in.
+Sign up, land on the dashboard, and chat. The chat streams against a built-in stub model and emails print to the server console, so nothing else needs configuring first. For real answers, set `GOOGLE_GENERATIVE_AI_API_KEY` in `.env.local` and restart: every turn then runs on Gemini, metered and billed like any other. Team, billing, usage, notifications and artifacts are more items from the same registry. The [getting-started guide](https://intelligo.dev/docs/getting-started) takes it from here, and [Bring your agent](https://intelligo.dev/docs/guides/bring-your-agent) shows where yours plugs in.
 
 ## One request, end to end
 

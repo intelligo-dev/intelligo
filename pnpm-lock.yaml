@@ -1044,6 +1044,9 @@ importers:
 
   packages/registry:
     devDependencies:
+      '@ai-sdk/google':
+        specifier: ^4.0.112
+        version: 4.0.112(zod@4.6.7)
       '@ai-sdk/react':
         specifier: ^4.0.167
         version: 4.0.167(react@19.3.1)(zod@4.6.7)

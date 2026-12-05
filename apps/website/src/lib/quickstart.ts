@@ -18,23 +18,23 @@ export const QUICKSTART = [
     out: [
       "◆ Which pages should be installed? (space to toggle)",
       "● Also installing what they build on: route-error",
-      "◆ Scaffolded 33 files in my-app",
+      "◆ Scaffolded 35 files in my-app",
       "◇ pnpm install",
       "◇ pnpm exec shadcn add @intelligo/intelligo --yes --overwrite",
-      "◇ pnpm exec shadcn add @intelligo/route-error @intelligo/app-shell @intelligo/auth-login @intelligo/auth-signup @intelligo/dashboard --yes --overwrite",
+      "◇ pnpm exec shadcn add @intelligo/route-error @intelligo/app-shell @intelligo/auth-login @intelligo/auth-signup @intelligo/dashboard @intelligo/chat --yes --overwrite",
       "",
       "Next",
       "  cd my-app",
-      "  # set DATABASE_URL in .env.local (BETTER_AUTH_SECRET is generated)",
+      "  docker compose up -d   # the local database .env.local points at",
       "  pnpm dev",
       "",
-      "5 page(s) installed.",
+      "6 page(s) installed.",
     ],
   },
   {
     title: "Migrate",
     cmd: "pnpm db:migrate",
-    note: "After DATABASE_URL is in .env.local. The framework's schema, applied in one transaction — then drizzle-kit for the tables you add.",
+    note: "After `docker compose up -d` (or with your own DATABASE_URL in .env.local). The framework's schema, applied in one transaction — then drizzle-kit for the tables you add.",
     out: [
       "✓ Applied 20 migration(s):",
       "    0000_baseline",
@@ -62,7 +62,7 @@ export const QUICKSTART = [
   {
     title: "Run",
     cmd: "pnpm dev",
-    note: "Sign up and land in a workspace. Add the chat block and it streams against a built-in stub model — no provider key yet. `pnpm exec intelligo doctor` says what is still missing.",
+    note: "Sign up, land in a workspace and chat. It streams against a built-in stub model until GOOGLE_GENERATIVE_AI_API_KEY is in .env.local; then every turn runs on Gemini, metered and billed. `pnpm exec intelligo doctor` says what is still missing.",
     out: [
       "▲ ready on http://localhost:3000",
       "sign-up → workspace → dashboard",

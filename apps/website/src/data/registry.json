@@ -2997,6 +2997,7 @@
       "dependencies": [
         "ai",
         "@ai-sdk/react",
+        "@ai-sdk/google",
         "streamdown",
         "lucide-react",
         "sonner",
@@ -3005,6 +3006,7 @@
         "@intelligo-dev/billing",
         "@intelligo-dev/chat",
         "@intelligo-dev/core",
+        "@intelligo-dev/executions",
         "@intelligo-dev/next",
         "next-intl",
         "next-themes",

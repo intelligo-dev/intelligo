@@ -617,31 +617,31 @@ Runs on the server. Exports `CHAT_MODEL_ID`, `getChatModel`. [source](https://gi
 
 Consumer-owned model resolution for the chat transport.
 
-A fresh install has no AI provider keys, so `getChatModel` returns
-the framework's deterministic stub (`@intelligo-dev/chat/testing`): it
-echoes the last user message back through a real token-by-token
-stream. No network call, no API key, and the app still builds,
-boots and streams a real `createUIMessageStream` response end to end.
+One key is the whole change between a demo and a real model. With
+`GOOGLE_GENERATIVE_AI_API_KEY` set (in `.env.local`), every turn runs
+on Gemini through `@ai-sdk/google`, which the chat item installs.
+Without it, `getChatModel` returns the framework's deterministic stub
+(`@intelligo-dev/chat/testing`): it echoes the last user message back
+through a real token-by-token stream, so a fresh install builds,
+boots and streams a real `createUIMessageStream` response end to end
+with no network call.
 
-`CHAT_MODEL_ID` is deliberately a real, registered id
-(`@intelligo-dev/executions/pricing`) even though the stub never calls
-that provider: the execution boundary bills whatever id the transport
-settles with, and an id with no registered price is
-refused at admission. Using a real id here means a clean install
-exercises the *correct* pricing path — swap in your own model id the
-moment you swap in a real provider below, and keep it one that is
-registered.
-
-To use a real provider: install its AI SDK package (e.g.
-`pnpm add @ai-sdk/anthropic` in this app) and replace the body of
-`getChatModel` — the commented example below is the whole change.
+`CHAT_MODEL_ID` is a registered id
+(`@intelligo-dev/executions/pricing`) either way: the execution
+boundary bills whatever id the transport settles with, and an id with
+no registered price is refused at admission. On the stub that means a
+clean install exercises the real pricing path.
 
 Two strings are in play and they are not interchangeable. The
-registered id (`anthropic/claude-sonnet-4-6`) is what a turn is
-admitted and billed under. The provider's own id is often dated
+registered id (`google/gemini-2.5-flash`) is what a turn is admitted
+and billed under. The provider's own id is sometimes dated
 (`claude-sonnet-4-6-20260214`) and lives in the registry entry's
 `model` field. Read it from there; never derive it by trimming the
 prefix off the registered id, and never write it out a second time.
+
+Another provider is one package and one `case`: `pnpm add
+@ai-sdk/anthropic`, set its key, and extend `getChatModel` as the
+comment above it shows.
 
 ### `lib/chat-models.ts`
 

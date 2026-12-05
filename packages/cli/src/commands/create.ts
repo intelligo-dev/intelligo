@@ -345,13 +345,22 @@ export function formatNextSteps(target: string, next: NextSteps): string {
     args: ["install"],
     cwd: next.workspaceRoot ?? appRoot,
   };
+  // `create` wrote the file for an app outside a workspace, with a
+  // generated secret and the database docker-compose.yml starts: nothing
+  // is left to fill in before the app boots.
+  const ready =
+    existsSync(path.join(appRoot, ".env.local")) &&
+    existsSync(path.join(appRoot, "docker-compose.yml"));
   return [
     `cd ${shellQuote(path.relative(process.cwd(), appRoot) || ".")}`,
-    // `create` wrote the file, with a generated secret, for an app
-    // outside a workspace: the database is all that is left to name.
-    existsSync(path.join(appRoot, ".env.local"))
-      ? "# set DATABASE_URL in .env.local (BETTER_AUTH_SECRET is generated)"
+    ready
+      ? "docker compose up -d   # the local database .env.local points at"
       : "cp .env.example .env.local   # then set DATABASE_URL and BETTER_AUTH_SECRET",
+    ...(ready
+      ? [
+          "# optional: GOOGLE_GENERATIVE_AI_API_KEY in .env.local makes chat answer from a real model",
+        ]
+      : []),
     ...(next.pending?.length
       ? next.pending.map((c) => formatCommand(c, appRoot))
       : next.installed
