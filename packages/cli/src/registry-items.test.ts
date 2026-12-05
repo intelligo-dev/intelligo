@@ -112,6 +112,20 @@ describe("installPlan", () => {
     );
   });
 
+  it("skips the install when a workspace hoisted shadcn to its root", () => {
+    const member = path.join(appRoot, "apps", "web");
+    mkdirSync(member, { recursive: true });
+    mkdirSync(path.join(appRoot, "node_modules", ".bin"), { recursive: true });
+    writeFileSync(path.join(appRoot, "node_modules", ".bin", "shadcn"), "");
+
+    const plan = installPlan(["chat"], {
+      appRoot: member,
+      packageManager: "npm",
+    })!;
+
+    expect(plan.install).toBeNull();
+  });
+
   it("installs from a parent workspace's root, with pnpm", () => {
     const root = path.dirname(appRoot);
     const plan = installPlan(["chat"], {
