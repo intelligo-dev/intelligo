@@ -2271,6 +2271,7 @@
       "dependencies": [
         "@intelligo-dev/auth",
         "@intelligo-dev/billing",
+        "@intelligo-dev/core",
         "lucide-react",
         "next-intl"
       ],

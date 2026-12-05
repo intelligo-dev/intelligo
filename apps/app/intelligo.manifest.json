@@ -294,7 +294,7 @@
       "actions/notifications.ts": "47091db235e89913599c49134c6f7a71f27ce3a6d3f75b8c9ccbbca5069209fd",
       "lib/notification-text.ts": "2c27da522cf5cb2fa85d68c02fd761cf1c3b265266fd471dd3a88f3376cb7415",
       "app/[locale]/(app)/notifications/error.tsx": "e2920aaf09718629f5d3b46ee34fceca91ed57cfaff573b667d1fdfbb6bb8c18",
-      "app/[locale]/(app)/checkout/success/page.tsx": "be00170c475b98891223cca8f56d1dd77aedd82f0c5863846c0ae1af01d01bc6",
+      "app/[locale]/(app)/checkout/success/page.tsx": "d7989929c8526a9bfeefe16ec35e648e665715b531bdc27f74e35b06365071aa",
       "app/[locale]/(app)/checkout/success/error.tsx": "ed2e98c2c1328f833b6203a3329c9fdb79e25fadcc868731d53ca15acf4a55d3",
       "components/billing/checkout-pending.tsx": "75c7f094df84bd9df9baf912b7a928c2ac2fe1b3c8b83cd3cd91e849990349fe",
       "app/[locale]/(app)/settings/billing/page.tsx": "a0e91f558c632af77bc390396dbbfe5eddc707d100c1bf49be0184dc32dfb128",
@@ -1423,9 +1423,9 @@
         "pending.description": "f09ec61b27d0",
         "received.title": "e1afddd8a2cc",
         "received.description": "3bfebc865cd8",
-        "fallback.title": "48ecb53f53d7",
-        "fallback.description": "4dac673d7636",
-        "fallback.note": "2c5f2fff933f"
+        "fallback.title": "57619e39377e",
+        "fallback.description": "35ce8d41e423",
+        "fallback.note": "dc4ef1ccb0cd"
       },
       "messages/mn/checkout.json": {
         "actions.goToDashboard": "597a28357336",
@@ -1443,9 +1443,9 @@
         "pending.description": "4bd60c6bc5f0",
         "received.title": "5b0981aaaee5",
         "received.description": "b397a3b9c470",
-        "fallback.title": "3cf9147b6722",
-        "fallback.description": "f733d8ef7d26",
-        "fallback.note": "13c722454975"
+        "fallback.title": "b91c8ab33e12",
+        "fallback.description": "bd745d32a77f",
+        "fallback.note": "70e96eb76e16"
       },
       "messages/en/billing-settings.json": {
         "meta.title": "82099cab1635",
