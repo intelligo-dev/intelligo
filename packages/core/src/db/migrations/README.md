@@ -13,6 +13,13 @@ what a deployment bills in, its plans and its agents come from its own
 composition root (`ensureBillingSettingsRow`, the plan registry).
 `tests/architecture/baseline.test.ts` enforces it.
 
+A migration is never edited after it is added. A database knows the
+migrations it applied by the hash of each file, so one changed byte makes
+it read as ahead of the checkout and `intelligo migrate` refuses. Each
+file's hash is pinned in `tests/architecture/migration-hashes.json`
+(`migration-bytes.test.ts`); a new migration adds its line there, and a
+change to the schema is a new migration.
+
 ## In a consumer application
 
 This directory ships inside the published package (it is in `files`,
