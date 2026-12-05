@@ -35,6 +35,8 @@ previous tag of its series.
 
 ### Fixed
 
+- **What `prepareMessages` spent is charged when the turn then fails.** Usage reported with `turn.addUsage` was settled for a turn that ran and for one `prepareMessages` refused, and dropped in two other endings: `prepareMessages` threw an ordinary error, or the first turn's conversation could not be created. Both now charge it as executions of their own, as a refusal does.
+- **A continuation takes a tool's result from the client only for a tool the client runs.** The chat transport copies a client's answers onto the stored assistant message. A result is now copied only for a tool the agent has without a server-side `execute`; a call to a tool the server runs keeps its stored state, and a continuation that answers it is refused as a bad request.
 - **The route `intelligo add jobs` writes type-checks.** It compared the drain's list of unhandled kinds with a number, which `tsc` rejects, so an app failed its type-check until the line was edited by hand, and the warning for jobs left unfinished never fired for an unhandled kind. An app that has the route keeps its own: change `result.unhandled > 0` to `result.unhandled.length > 0` in `app/api/cron/jobs/route.ts`.
 
 ### Changed
