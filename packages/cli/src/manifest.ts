@@ -110,6 +110,16 @@ export function emptyManifest(frameworkVersion: string): Manifest {
   return { schemaVersion: 1, frameworkVersion, features: {} };
 }
 
+/**
+ * A path as someone typed it, as the manifest records it: relative to
+ * the app, with forward slashes. `./lib/plans.ts`, an absolute path and
+ * Windows' `lib\plans.ts` all name the recorded `lib/plans.ts`.
+ */
+export function recordedPath(appRoot: string, typed: string): string {
+  const absolute = path.resolve(appRoot, typed.replace(/\\/g, "/"));
+  return path.relative(appRoot, absolute).split(path.sep).join("/");
+}
+
 export function readManifest(appRoot: string): Manifest | null {
   const file = path.join(appRoot, MANIFEST_FILE);
   if (!existsSync(file)) return null;

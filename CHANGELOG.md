@@ -35,6 +35,7 @@ previous tag of its series.
 
 ### Fixed
 
+- **`upgrade --diff`, `upgrade --accept` and `sync --diff` take the path as it is typed.** They matched the argument against the manifest's own spelling, so `./lib/plans.ts`, an absolute path or Windows' `lib\plans.ts` was answered with "No generated file". Each now names the recorded `lib/plans.ts`.
 - **The route `intelligo add jobs` writes type-checks.** It compared the drain's list of unhandled kinds with a number, which `tsc` rejects, so an app failed its type-check until the line was edited by hand, and the warning for jobs left unfinished never fired for an unhandled kind. An app that has the route keeps its own: change `result.unhandled > 0` to `result.unhandled.length > 0` in `app/api/cron/jobs/route.ts`.
 
 ### Changed
