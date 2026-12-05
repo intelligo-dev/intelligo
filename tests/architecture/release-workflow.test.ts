@@ -263,6 +263,29 @@ describe("release-dry-run.yml", () => {
   });
 });
 
+describe("consumer-smoke.yml", () => {
+  it("runs on a pull request that changes what a fresh app installs", () => {
+    const paths = [
+      ...workflow("consumer-smoke.yml").matchAll(/^ {6}- "([^"]+)"$/gm),
+    ].map((match) => match[1]);
+
+    // The items' sources and what builds them: the built registry the
+    // CLI bundles is not committed, so no path under the CLI changes
+    // when a page does.
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        "packages/registry/base/**",
+        "packages/registry/scripts/**",
+        "packages/registry/package.json",
+        "packages/registry/registry.json",
+        "packages/registry/requires.json",
+        "packages/cli/templates/**",
+        "packages/cli/scripts/**",
+      ])
+    );
+  });
+});
+
 describe("release.yml", () => {
   it("hands event values to scripts through env, never inline", () => {
     for (const { text } of [{ text: release }, { text: verify }]) {
