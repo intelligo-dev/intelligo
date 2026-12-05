@@ -22,6 +22,23 @@ export function packageDir(root: string, name: string): string | null {
   }
 }
 
+/**
+ * Where an installed command's executable is for the app at `root`: the
+ * nearest `node_modules/.bin/<command>` from `root` upward. pnpm links
+ * a dependency's commands into the app that declares it; npm, yarn and
+ * bun workspaces hoist them to the workspace's root.
+ */
+export function binPath(root: string, command: string): string | null {
+  let dir = path.resolve(root);
+  for (;;) {
+    const candidate = path.join(dir, "node_modules", ".bin", command);
+    if (existsSync(candidate)) return candidate;
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
 function packageNameAt(dir: string): string | null {
   const file = path.join(dir, "package.json");
   if (!existsSync(file)) return null;

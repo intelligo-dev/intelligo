@@ -97,6 +97,18 @@ export function hashMigration(sql: string): string {
   return createHash("sha256").update(sql).digest("hex");
 }
 
+/**
+ * Every hash an app's migration may be recorded under: of the file as
+ * it is here, with LF line endings and with CRLF. The recording machine
+ * hashed its own checkout's bytes, and Git on Windows checks out CRLF
+ * by default, so the same migration has one hash there and another on
+ * the server that deploys it.
+ */
+export function migrationHashes(sql: string): string[] {
+  const lf = sql.replace(/\r\n/g, "\n");
+  return [...new Set([sql, lf, lf.replace(/\n/g, "\r\n")].map(hashMigration))];
+}
+
 type QueryFn = (sql: string) => Promise<Array<{ hash: string }>>;
 
 export async function migrateCheck(

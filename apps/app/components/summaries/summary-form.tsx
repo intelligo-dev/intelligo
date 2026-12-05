@@ -36,7 +36,11 @@ function titleFrom(filename: string): string {
   return filename.replace(/\.[^.]+$/, "").slice(0, SUMMARY_TITLE_MAX_CHARS);
 }
 
-export function SummaryForm({ onStarted }: { onStarted: () => void }) {
+export function SummaryForm({
+  onStarted,
+}: {
+  onStarted: (started: { id: string; title: string }) => void;
+}) {
   const t = useTranslations("summaries");
   const format = useFormatter();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -65,9 +69,9 @@ export function SummaryForm({ onStarted }: { onStarted: () => void }) {
         setError(result.error);
         return;
       }
+      onStarted({ id: result.data.id, title: title.trim() });
       setTitle("");
       setText("");
-      onStarted();
     });
   }
 

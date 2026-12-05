@@ -104,6 +104,9 @@ export const chatServerConfig: ChatServerConfig = {
   executions,
   // The registered model the agent is built on: admission prices it.
   model: { defaultId: "anthropic/claude-haiku-5-5" },
+  // The same limit the binding gives the agent: admission holds credit
+  // for that many model calls. Without it, one call is held.
+  maxSteps: 6,
   streamTurn: mastraStreamTurn({
     agent: (turn) => mastra.getAgent(turn.agent.id),
     maxSteps: 6,
@@ -111,6 +114,8 @@ export const chatServerConfig: ChatServerConfig = {
   }),
 };
 ```
+
+The agent's tools are Mastra's, so the transport does not see them and cannot tell how many model calls a turn may make. `maxSteps` on the chat config (or on an agent in `resolveAgent`) says so, and should be the number the binding is given.
 
 The turn settles the whole run's usage, every model call of a tool loop rather than the last, and a stopped turn settles the steps that finished. `memory: true` keeps the thread in Mastra memory under the conversation, with the workspace and the user together as the resource, and sends only the new message. `streamOptions(turn, prepared)` passes more of `agent.stream`'s options, such as `modelSettings` or a `requestContext` with values of your own.
 
@@ -124,12 +129,19 @@ Outside the chat, `@intelligo-dev/mastra` brackets a native Mastra call without 
 import { runWithExecution } from "@intelligo-dev/mastra";
 
 const result = await runWithExecution(
-  { executions, workspaceId, userId, capability: "support.reply" },
+  {
+    executions,
+    workspaceId,
+    userId,
+    capability: "support.reply",
+    // The registered model the agent is built on.
+    model: "anthropic/claude-haiku-5-5",
+  },
   () => supportAgent.generate(messages), // native Mastra, untouched
 );
 ```
 
-A refusal throws `ExecutionRefusedError`, so it can't be mistaken for an empty result. `streamWithExecution` does the same for streams.
+`model` sizes the hold and is what the run is priced against; without it the run is settled against the provider's own id, which has no registered price. A refusal throws `ExecutionRefusedError`, so it can't be mistaken for an empty result. `streamWithExecution` does the same for streams.
 
 ## Anywhere else
 

@@ -23,8 +23,8 @@
     "description": "Your payment went through. It may take a moment to reflect in your billing settings."
   },
   "fallback": {
-    "title": "Thank you",
-    "description": "Your payment is being processed.",
-    "note": "Check your billing settings for the latest status."
+    "title": "We couldn't confirm this checkout here",
+    "description": "If you just paid, your plan or credit will appear in billing settings shortly.",
+    "note": "If it does not appear, check your card statement before paying again."
   }
 }
