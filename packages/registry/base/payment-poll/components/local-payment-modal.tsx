@@ -43,6 +43,9 @@ type LocalPaymentInvoice = Pick<
 
 type Step = "creating" | "waiting" | "timedOut" | "paid" | "failed";
 
+/** How long "paid" stays on screen before the caller is told. */
+const PAID_NOTICE_MS = 1_200;
+
 interface LocalPaymentModalProps {
   open: boolean;
   onClose: () => void;
@@ -125,9 +128,6 @@ export function LocalPaymentModal({
       // be slow. Keep waiting; the timeout is the only give-up.
       if (result.success && result.data === "paid") {
         setStep("paid");
-        timer = setTimeout(() => {
-          if (!stopped) onPaidRef.current();
-        }, 1200);
         return;
       }
       if (result.success && result.data === "failed") {
@@ -144,6 +144,15 @@ export function LocalPaymentModal({
       clearTimeout(timer);
     };
   }, [open, step, invoice, t]);
+
+  // The caller is told a moment after "paid" shows, in an effect of its
+  // own: reaching "paid" ends the polling effect above, which would
+  // take a timer of its own down with it.
+  useEffect(() => {
+    if (!open || step !== "paid") return;
+    const timer = setTimeout(() => onPaidRef.current(), PAID_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [open, step]);
 
   const description =
     step === "creating"

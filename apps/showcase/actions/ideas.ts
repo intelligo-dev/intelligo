@@ -41,6 +41,9 @@ async function failure(
   if (error instanceof IdeaServiceError && error.code === "not_found") {
     return { success: false, error: t("errors.notFound") };
   }
+  if (error instanceof IdeaServiceError && error.code === "rate_limited") {
+    return { success: false, error: t("errors.rateLimited") };
+  }
   if (error instanceof AuthGuardError && error.code === "forbidden") {
     return { success: false, error: t("errors.forbidden") };
   }

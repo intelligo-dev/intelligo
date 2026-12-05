@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   fail: vi.fn(),
   getDocument: vi.fn(),
   saveDocument: vi.fn(),
+  deleteDocumentVersions: vi.fn(),
   reportProgress: vi.fn(),
   enqueue: vi.fn(),
   drain: vi.fn(),
@@ -40,6 +41,7 @@ vi.mock("@intelligo-dev/auth", () => ({
 vi.mock("@intelligo-dev/core/documents", () => ({
   getDocument: mocks.getDocument,
   saveDocument: mocks.saveDocument,
+  deleteDocumentVersions: mocks.deleteDocumentVersions,
   isDocumentServiceError: (error: unknown) => error instanceof NotFound,
 }));
 vi.mock("@intelligo-dev/core/logger", () => ({
@@ -134,6 +136,7 @@ beforeEach(() => {
     totalUsage: Promise.resolve({ inputTokens: 900, outputTokens: 40 }),
   });
   mocks.reportProgress.mockResolvedValue(true);
+  mocks.deleteDocumentVersions.mockResolvedValue([]);
   mocks.requireWorkspace.mockResolvedValue({
     workspace: { id: "w-1" },
     user: { id: "u-1" },
@@ -226,6 +229,72 @@ describe("the summary job", () => {
     expect(mocks.saveDocument).not.toHaveBeenCalled();
   });
 
+  it("fails the run, so nothing is charged, when the summary cannot be saved", async () => {
+    mocks.saveDocument.mockRejectedValue(new Error("pg: pool timeout"));
+
+    await expect(handler(job(), signal)).rejects.toThrow("pool timeout");
+
+    expect(mocks.fail).toHaveBeenCalledTimes(1);
+    expect(mocks.complete).not.toHaveBeenCalled();
+  });
+
+  it("leaves a refusal that decided nothing to the next attempt", async () => {
+    mocks.begin.mockResolvedValue({
+      id: "exec-1",
+      requestId: "req-1",
+      allowed: false,
+      code: "workspace_busy",
+      usingTrialCredits: false,
+      complete: mocks.complete,
+      fail: mocks.fail,
+    });
+
+    await expect(handler(job(), signal)).rejects.toThrow();
+  });
+
+  it("ends, and says the text is gone, when the stored text was deleted", async () => {
+    mocks.getDocument.mockRejectedValue(new NotFound("no such document"));
+
+    expect(await handler(job(), signal)).toEqual({ refused: "source_missing" });
+    expect(mocks.begin).not.toHaveBeenCalled();
+  });
+
+  it("removes the stored text once the summary is saved", async () => {
+    await handler(job(), signal);
+
+    expect(mocks.deleteDocumentVersions).toHaveBeenCalledWith(
+      { workspaceId: "w-1", userId: "u-1" },
+      "src-1",
+      expect.any(String)
+    );
+    const [, , since] = mocks.deleteDocumentVersions.mock.calls[0]!;
+    expect(new Date(since as string).getTime()).toBeLessThan(
+      new Date("2026-12-05T10:00:00Z").getTime()
+    );
+  });
+
+  it("keeps the summary when the stored text cannot be removed", async () => {
+    mocks.deleteDocumentVersions.mockRejectedValue(new Error("pg: down"));
+
+    expect(await handler(job(), signal)).toMatchObject({
+      documentId: "summary-job-1",
+    });
+  });
+
+  it("answers from the saved summary when its text is already gone", async () => {
+    mocks.getDocument.mockImplementation(
+      async (_actor: unknown, id: string) => {
+        if (id === "summary-job-1") return { id, content: "The summary." };
+        throw new NotFound("no such document");
+      }
+    );
+
+    expect(await handler(job({ attempts: 2 }), signal)).toEqual({
+      documentId: "summary-job-1",
+    });
+    expect(mocks.begin).not.toHaveBeenCalled();
+  });
+
   it("refuses a job that does not say whose it is", async () => {
     await expect(handler(job({ userId: null }), signal)).rejects.toThrow(
       /the person who asked/
@@ -257,9 +326,12 @@ describe("starting a summary", () => {
         summaryTitle: "summaryTitle:Report",
       },
     });
+    // Until none is due, so an older job waiting for its second attempt
+    // does not take the place of the one just queued.
     expect(mocks.drain).toHaveBeenCalledWith(summaryHandlers, {
       kinds: [SUMMARY_KIND],
-      limit: 1,
+      untilEmpty: true,
+      deadlineMs: 10_000,
     });
     expect(mocks.runInBackground).toHaveBeenCalledTimes(1);
   });
@@ -326,8 +398,22 @@ describe("listing summaries", () => {
         progress: { stage: "saving" },
         result: { documentId: "summary-c", pages: 1, charged },
       }),
-      job({ id: "d", status: "succeeded", result: { refused: "no_credit" } }),
+      job({
+        id: "d",
+        status: "succeeded",
+        result: { refused: "insufficient_credits" },
+      }),
       job({ id: "e", status: "failed", lastError: "pg: secret host" }),
+      job({
+        id: "f",
+        status: "succeeded",
+        result: { refused: "spend_cap_reached" },
+      }),
+      job({
+        id: "g",
+        status: "succeeded",
+        result: { refused: "source_missing" },
+      }),
     ]);
 
     const result = await listSummaries();
@@ -343,8 +429,24 @@ describe("listing summaries", () => {
         pages: 1,
         charged,
       }),
-      expect.objectContaining({ id: "d", status: "refused", documentId: null }),
+      expect.objectContaining({
+        id: "d",
+        status: "refused",
+        refusal: "credit",
+        documentId: null,
+      }),
       expect.objectContaining({ id: "e", status: "failed", charged: null }),
+      // The deployment's limit is not the workspace's balance.
+      expect.objectContaining({
+        id: "f",
+        status: "refused",
+        refusal: "unavailable",
+      }),
+      expect.objectContaining({
+        id: "g",
+        status: "refused",
+        refusal: "source_missing",
+      }),
     ]);
     expect(JSON.stringify(result)).not.toContain("secret host");
   });

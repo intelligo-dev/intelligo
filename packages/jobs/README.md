@@ -111,15 +111,25 @@ Recurring work is a handler that enqueues its own next run:
 
 ```ts
 "digest.daily": async (job) => {
-  await sendDailyDigests();
+  // The next run first, so a failure below does not end the schedule.
+  const next = new Date(Date.now() + 24 * 60 * 60_000);
   await enqueue({
     kind: "digest.daily",
     workspaceId: null,
     payload: {},
-    runAt: new Date(Date.now() + 24 * 60 * 60_000),
+    runAt: next,
+    // Keyed by the day it runs: a retry of this run, or a second seed,
+    // finds that day's job waiting and adds none.
+    dedupeKey: next.toISOString().slice(0, 10),
   });
+  await sendDailyDigests();
 },
 ```
+
+The first run is one `enqueue` of the same kind with a key for its day, from
+a deploy step or a script. A run that fails all its attempts is marked
+`failed` and enqueues nothing more by itself, which is why the next run is
+added before the work.
 
 In development, call the route by hand or in a loop:
 `curl -H "Authorization: Bearer $CRON_SECRET" localhost:4002/api/cron/jobs`.
