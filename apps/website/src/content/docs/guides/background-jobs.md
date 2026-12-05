@@ -78,7 +78,7 @@ export const GET = withCronSecret(async () => {
     untilEmpty: true,
     deadlineMs: DEADLINE_MS,
   });
-  if (result.failed > 0 || result.unhandled > 0) {
+  if (result.failed > 0 || result.unhandled.length > 0) {
     log.warn("The drain left jobs unfinished", { ...result });
   }
   return Response.json(result);

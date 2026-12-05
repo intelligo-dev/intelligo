@@ -31,6 +31,10 @@ previous tag of its series.
 - **A new app starts with a database.** `intelligo create` writes a `docker-compose.yml` (Postgres with pgvector, on this machine only, port 54329) and, for an app outside a workspace, points `DATABASE_URL` in the generated `.env.local` at it. The closing instructions are `docker compose up -d`, migrate, run. A database of your own replaces the one line.
 - **A new app carries an `AGENTS.md`.** What is the registry's and what is yours, the rules an upgrade depends on, and the commands, for a coding agent and for a person.
 
+### Fixed
+
+- **The route `intelligo add jobs` writes type-checks.** It compared the drain's list of unhandled kinds with a number, which `tsc` rejects, so an app failed its type-check until the line was edited by hand, and the warning for jobs left unfinished never fired for an unhandled kind. An app that has the route keeps its own: change `result.unhandled > 0` to `result.unhandled.length > 0` in `app/api/cron/jobs/route.ts`.
+
 ### Changed
 
 - **`intelligo create` suggests the chat page.** The page picker starts with chat ticked beside the shell, sign-in, sign-up and the dashboard. `--items` and `--all` are unchanged, and a run with neither still installs no pages.
