@@ -35,6 +35,7 @@ previous tag of its series.
 
 ### Fixed
 
+- **The page after checkout no longer thanks a visitor for a payment it cannot find.** For a session it could not read (a mistyped or stale link, another workspace's session, the payment provider not answering) `/checkout/success` showed a green check with "Thank you. Your payment is being processed", and logged nothing. It now says it could not confirm the checkout, points at billing settings, where a payment that was made shows, and logs the session and the workspace. `intelligo sync checkout` brings the page and its three `fallback.*` messages in both languages.
 - **The route `intelligo add jobs` writes type-checks.** It compared the drain's list of unhandled kinds with a number, which `tsc` rejects, so an app failed its type-check until the line was edited by hand, and the warning for jobs left unfinished never fired for an unhandled kind. An app that has the route keeps its own: change `result.unhandled > 0` to `result.unhandled.length > 0` in `app/api/cron/jobs/route.ts`.
 
 ### Changed
