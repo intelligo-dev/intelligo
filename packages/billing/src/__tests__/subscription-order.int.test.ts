@@ -161,6 +161,47 @@ d("subscription events in any order (integration)", () => {
     } as unknown as Stripe.Event;
   }
 
+  it("keeps the open subscription when a late checkout is for one that has ended", async () => {
+    const ids = await subscribed();
+    const earlier = `sub_earlier_${ids.workspaceId}`;
+    const checkout = (subscriptionId: string) => {
+      stripe.current = {
+        ...(event(
+          { type: "customer.subscription.deleted" },
+          { ...ids, subscriptionId },
+          0
+        ).data.object as unknown as Record<string, unknown>),
+      };
+      return route.dispatchStripeEvent({
+        id: `evt_checkout_${subscriptionId}`,
+        type: "checkout.session.completed",
+        data: {
+          object: {
+            id: `cs_${subscriptionId}`,
+            mode: "subscription",
+            customer: "cus_1",
+            subscription: subscriptionId,
+            metadata: { workspaceId: ids.workspaceId, planId: paidPlan },
+          },
+        },
+      } as unknown as Stripe.Event);
+    };
+    const row = async () =>
+      (
+        await client.query<{ status: string; id: string | null }>(
+          `SELECT status, stripe_subscription_id AS id FROM subscriptions WHERE workspace_id = $1`,
+          [ids.workspaceId]
+        )
+      ).rows[0];
+
+    await checkout(earlier);
+    expect(await row()).toEqual({ status: "active", id: ids.subscriptionId });
+
+    // The same delivery for the subscription the row names is written.
+    await checkout(ids.subscriptionId);
+    expect(await row()).toEqual({ status: "canceled", id: ids.subscriptionId });
+  });
+
   it("leaves a canceled subscription canceled and the workspace on the free plan", async () => {
     await fc.assert(
       fc.asyncProperty(deliveries, async (list) => {
@@ -168,10 +209,20 @@ d("subscription events in any order (integration)", () => {
         let deleted = false;
         for (const [n, sent] of list.entries()) {
           const delivered = event(sent, ids, n);
-          stripe.current =
+          // A paid invoice reads the subscription too: as active, the
+          // answer that would bring a canceled one back.
+          const read =
             sent.type === "invoice.paid"
-              ? null
-              : (delivered.data.object as unknown as Record<string, unknown>);
+              ? event(
+                  { type: "customer.subscription.updated", status: "active" },
+                  ids,
+                  n
+                )
+              : delivered;
+          stripe.current = read.data.object as unknown as Record<
+            string,
+            unknown
+          >;
           await route.dispatchStripeEvent(delivered);
           if (sent.type === "customer.subscription.deleted") deleted = true;
           if (!deleted) continue;

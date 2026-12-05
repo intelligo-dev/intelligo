@@ -3,6 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 
 import { requireWorkspace } from "@intelligo-dev/auth";
 import { getCheckoutSession } from "@intelligo-dev/billing";
+import { createLogger } from "@intelligo-dev/core/logger";
 
 import { Link, redirect } from "@/i18n/navigation";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -23,6 +24,8 @@ import { CheckoutPending } from "@/components/billing/checkout-pending";
  * the card sat against the left edge and touched a phone's sides.
  */
 const FRAME = "mx-auto w-full max-w-2xl px-4 py-16";
+
+const log = createLogger("Checkout");
 
 interface CheckoutSuccessPageProps {
   searchParams: Promise<{ session_id?: string }>;
@@ -153,18 +156,22 @@ export default async function CheckoutSuccessPage({
         </Card>
       </div>
     );
-  } catch {
-    // session_not_found (a stale/invalid session id) or a Stripe
-    // outage — either way, the customer likely did pay. Show a
-    // generic thank-you and point at billing settings rather than
-    // surfacing a Stripe error to someone who just completed checkout.
+  } catch (error) {
+    // The session could not be read: a stale or mistyped id, another
+    // workspace's session, or the payment provider not answering. The
+    // billing service reports all of these the same way, so the page
+    // cannot tell a customer who paid from a link that never was a
+    // payment. It says neither, points at billing settings, where a
+    // payment that was made shows, and leaves the operator a line.
+    log.error("Checkout session could not be read", {
+      sessionId,
+      workspaceId: workspace.id,
+      error,
+    });
     return (
       <div className={FRAME}>
         <Card>
           <CardHeader className="text-center">
-            <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-success/10">
-              <CheckCircle2 className="size-10 text-success" />
-            </div>
             <CardTitle>{t("fallback.title")}</CardTitle>
             <CardDescription>{t("fallback.description")}</CardDescription>
           </CardHeader>

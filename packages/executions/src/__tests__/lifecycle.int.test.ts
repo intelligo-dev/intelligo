@@ -268,6 +268,38 @@ d("execution lifecycle (integration)", () => {
     expect(stale.map((e) => e.requestId)).toContain(run.requestId);
   });
 
+  it("sweeps the longest-silent run first, so one that was just tried does not hold the others back", async () => {
+    const executions = createExecutions();
+    const tried = await executions.begin({
+      workspaceId,
+      userId,
+      capability: "it.sweep",
+    });
+    const waiting = await executions.begin({
+      workspaceId,
+      userId,
+      capability: "it.sweep",
+    });
+    // The older run was heard from twenty minutes ago; the newer one
+    // started an hour ago and was never heard from.
+    await client.query(
+      `UPDATE executions SET started_at = now() - interval '2 hours',
+              last_progress_at = now() - interval '20 minutes'
+        WHERE request_id = $1`,
+      [tried.requestId]
+    );
+    await client.query(
+      `UPDATE executions SET started_at = now() - interval '1 hour' WHERE request_id = $1`,
+      [waiting.requestId]
+    );
+
+    const stale = (await findStaleExecutions(new Date(), 1_000))
+      .map((e) => e.requestId)
+      .filter((id) => id === tried.requestId || id === waiting.requestId);
+
+    expect(stale).toEqual([waiting.requestId, tried.requestId]);
+  });
+
   it("keeps the cache counts on the row, so a run settled later is priced as it would have been", async () => {
     const settlements: Array<Record<string, unknown>> = [];
     let ledgerUp = false;

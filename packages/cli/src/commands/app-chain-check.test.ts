@@ -104,6 +104,44 @@ describe("appChainCheck", () => {
     expect(formatAppChainCheck(r!)).toMatch(/App database is ahead/);
   });
 
+  describe("a checkout whose line endings differ from the one that migrated", () => {
+    const sql = "CREATE TABLE notes ();\n--> statement-breakpoint\nSELECT 1;\n";
+    const withCrlf = sql.replace(/\n/g, "\r\n");
+    const onDisk = (contents: string) => {
+      chain(["0000_notes"]);
+      writeFileSync(path.join(app, "drizzle", "0000_notes.sql"), contents);
+    };
+
+    it("knows a migration applied from LF in a CRLF checkout", async () => {
+      onDisk(withCrlf);
+
+      const r = await appChainCheck(app, async () => [
+        { hash: hashMigration(sql) },
+      ]);
+
+      expect(r).toMatchObject({
+        applied: ["0000_notes"],
+        pending: [],
+        unknown: [],
+      });
+      expect(appChainExitCode(r)).toBe(0);
+    });
+
+    it("knows a migration applied from CRLF in an LF checkout", async () => {
+      onDisk(sql);
+
+      const r = await appChainCheck(app, async () => [
+        { hash: hashMigration(withCrlf) },
+      ]);
+
+      expect(r).toMatchObject({
+        applied: ["0000_notes"],
+        pending: [],
+        unknown: [],
+      });
+    });
+  });
+
   it("reads drizzle-kit's table, not the framework's", async () => {
     chain(["0000_notes"]);
     const queries: string[] = [];

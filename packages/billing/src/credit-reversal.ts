@@ -50,7 +50,34 @@ export type CreditReversalInput = {
   /** The status the purchase takes; null leaves it as it is. */
   status: (typeof REVERSED_PURCHASE_STATUSES)[number] | null;
   reason: "refund" | "dispute";
+  /**
+   * The key of a record that settles this one: when it exists, nothing
+   * is taken and the purchase keeps its status. A dispute's opening
+   * names its win, so one delivered after the win takes nothing.
+   */
+  unlessKey?: string;
 };
+
+type PurchaseRef = Pick<
+  CreditReversalInput,
+  "paymentIntentId" | "checkoutSessionId"
+>;
+
+export type CreditRestoreResult =
+  | { outcome: "no_purchase" }
+  /** Won before anything was taken, or already given back. */
+  | { outcome: "nothing_to_restore"; purchaseId: string }
+  | { outcome: "ledger_currency_mismatch"; purchaseId: string }
+  | {
+      outcome: "restored";
+      purchaseId: string;
+      /** What went back into the balance: what the dispute had debited. */
+      creditedMicros: number;
+      currency: string;
+    };
+
+const disputeKey = (disputeId: string) => `dispute:${disputeId}`;
+const disputeWonKey = (disputeId: string) => `dispute-won:${disputeId}`;
 
 export type CreditReversalResult =
   | { outcome: "no_purchase" }
@@ -66,7 +93,7 @@ export type CreditReversalResult =
       currency: string;
     };
 
-async function findPurchase(input: CreditReversalInput) {
+async function findPurchase(input: PurchaseRef) {
   const [byIntent] = await db
     .select()
     .from(creditPurchases)
@@ -119,6 +146,7 @@ export async function reverseCreditPurchase(
   const target = Math.min(granted, Math.floor(granted * share));
   const keyPrefix = `reversal:${purchase.id}:`;
   const requestId = `${keyPrefix}${input.key}`;
+  const settledId = input.unlessKey ? `${keyPrefix}${input.unlessKey}` : null;
 
   const result = await db.transaction(
     async (tx): Promise<CreditReversalResult> => {
@@ -127,6 +155,7 @@ export async function reverseCreditPurchase(
         .select({
           forKey: sql<string>`coalesce(sum(case when ${usageRecords.requestId} = ${requestId} then ${usageRecords.chargedMicros} else 0 end), 0)`,
           total: sql<string>`coalesce(sum(${usageRecords.chargedMicros}), 0)`,
+          settled: sql<string>`count(*) filter (where ${usageRecords.requestId} = ${settledId})`,
         })
         .from(usageRecords)
         .where(
@@ -136,12 +165,15 @@ export async function reverseCreditPurchase(
             like(usageRecords.requestId, `${keyPrefix}%`)
           )
         );
-      const reversed = Math.min(
-        target - Number(prior?.forKey ?? 0),
-        granted - Number(prior?.total ?? 0)
-      );
+      const settled = Number(prior?.settled ?? 0) > 0;
+      const reversed = settled
+        ? 0
+        : Math.min(
+            target - Number(prior?.forKey ?? 0),
+            granted - Number(prior?.total ?? 0)
+          );
 
-      if (input.status) {
+      if (input.status && !settled) {
         await tx
           .update(creditPurchases)
           .set({ status: input.status })
@@ -219,29 +251,215 @@ export async function reverseCreditPurchase(
     return result;
   }
   if (result.outcome === "reversed" && result.reversedMicros > 0) {
+    await recordReversal(purchase.workspaceId, input.reason, result);
+  }
+  return result;
+}
+
+/** The audit event and the log line of credit that was taken back. */
+async function recordReversal(
+  workspaceId: string,
+  reason: CreditReversalInput["reason"],
+  result: Extract<CreditReversalResult, { outcome: "reversed" }>
+) {
+  await recordAuditEvent({
+    workspaceId,
+    actorId: null,
+    actorKind: "system",
+    action: "billing.credit_reversed",
+    resourceKind: "credit_purchase",
+    resourceId: result.purchaseId,
+    metadata: {
+      reason,
+      amount: result.reversedMicros,
+      debited: result.debitedMicros,
+      currency: result.currency,
+    },
+  });
+  log.info("Purchased credit reversed", {
+    workspaceId,
+    purchaseId: result.purchaseId,
+    reason,
+    reversedMicros: result.reversedMicros,
+    debitedMicros: result.debitedMicros,
+  });
+}
+
+/** Take back the share of a purchase that a dispute covers. */
+export function reverseDisputedCharge(
+  dispute: Pick<Stripe.Dispute, "id" | "amount">,
+  paid: number,
+  purchase: PurchaseRef
+): Promise<CreditReversalResult> {
+  return reverseCreditPurchase({
+    ...purchase,
+    covered: dispute.amount,
+    paid,
+    key: disputeKey(dispute.id),
+    status: "disputed",
+    reason: "dispute",
+    unlessKey: disputeWonKey(dispute.id),
+  });
+}
+
+/**
+ * Give back the credit a dispute took, once the dispute is closed in
+ * the deployment's favour and the payment stands.
+ *
+ * What returns to the balance is what the dispute debited: credit that
+ * was already spent when the dispute opened was never taken, so it is
+ * not given a second time. The return is a `credit` usage row with a
+ * negative charge under the dispute's own key, written under the
+ * workspace lock, so a redelivery returns nothing more and the dispute's
+ * opening, should it arrive late, finds the win and takes nothing. The
+ * purchase goes back to `completed`, or to `refunded` when refunds
+ * still cover the whole grant.
+ */
+export async function restoreDisputedCredit(
+  disputeId: string,
+  ref: PurchaseRef
+): Promise<CreditRestoreResult> {
+  const purchase = await findPurchase(ref);
+  if (!purchase) return { outcome: "no_purchase" };
+
+  const keyPrefix = `reversal:${purchase.id}:`;
+  const takenId = `${keyPrefix}${disputeKey(disputeId)}`;
+  const wonId = `${keyPrefix}${disputeWonKey(disputeId)}`;
+  const granted = Math.max(0, Number(purchase.grantedMicros ?? 0));
+
+  const result = await db.transaction(
+    async (tx): Promise<CreditRestoreResult> => {
+      await lockWorkspace(tx, purchase.workspaceId);
+      const rows = await tx
+        .select({
+          requestId: usageRecords.requestId,
+          chargedMicros: usageRecords.chargedMicros,
+          currency: usageRecords.currency,
+          metadata: usageRecords.metadata,
+        })
+        .from(usageRecords)
+        .where(
+          and(
+            eq(usageRecords.workspaceId, purchase.workspaceId),
+            eq(usageRecords.type, "credit"),
+            like(usageRecords.requestId, `${keyPrefix}%`)
+          )
+        );
+      if (rows.some((row) => row.requestId === wonId)) {
+        return { outcome: "nothing_to_restore", purchaseId: purchase.id };
+      }
+      const taken = rows.find((row) => row.requestId === takenId);
+      const reversed = Number(taken?.chargedMicros ?? 0);
+      const currency = taken?.currency ?? purchase.grantedCurrency;
+      if (!currency) {
+        return { outcome: "nothing_to_restore", purchaseId: purchase.id };
+      }
+      const credited = Math.min(reversed, debitedBy(taken?.metadata, reversed));
+
+      if (reversed > 0) {
+        const ledger = await tx
+          .update(creditBalances)
+          .set({
+            balanceMicros: sql`${creditBalances.balanceMicros} + ${credited}`,
+            totalPurchasedMicros: sql`${creditBalances.totalPurchasedMicros} + ${reversed}`,
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(creditBalances.workspaceId, purchase.workspaceId),
+              eq(creditBalances.currency, currency)
+            )
+          )
+          .returning({ id: creditBalances.id });
+        if (ledger.length === 0 && credited > 0) {
+          return {
+            outcome: "ledger_currency_mismatch",
+            purchaseId: purchase.id,
+          };
+        }
+      }
+      await tx.insert(usageRecords).values({
+        id: crypto.randomUUID(),
+        workspaceId: purchase.workspaceId,
+        userId: null,
+        type: "credit",
+        agent: "billing.reversal",
+        chargedMicros: -reversed,
+        currency,
+        requestId: wonId,
+        metadata: JSON.stringify({
+          reason: "dispute_won",
+          purchaseId: purchase.id,
+          creditedMicros: credited,
+        }),
+      });
+      const stillReversed =
+        rows.reduce((sum, row) => sum + Number(row.chargedMicros ?? 0), 0) -
+        reversed;
+      await tx
+        .update(creditPurchases)
+        .set({
+          status:
+            granted > 0 && stillReversed >= granted ? "refunded" : "completed",
+        })
+        .where(
+          and(
+            eq(creditPurchases.id, purchase.id),
+            eq(creditPurchases.status, "disputed")
+          )
+        );
+      return reversed > 0
+        ? {
+            outcome: "restored",
+            purchaseId: purchase.id,
+            creditedMicros: credited,
+            currency,
+          }
+        : { outcome: "nothing_to_restore", purchaseId: purchase.id };
+    }
+  );
+
+  if (result.outcome === "ledger_currency_mismatch") {
+    log.error("Workspace ledger is in another currency; credit not restored", {
+      workspaceId: purchase.workspaceId,
+      purchaseId: purchase.id,
+    });
+    return result;
+  }
+  if (result.outcome === "restored") {
     await recordAuditEvent({
       workspaceId: purchase.workspaceId,
       actorId: null,
       actorKind: "system",
-      action: "billing.credit_reversed",
+      action: "billing.credit_restored",
       resourceKind: "credit_purchase",
       resourceId: purchase.id,
       metadata: {
-        reason: input.reason,
-        amount: result.reversedMicros,
-        debited: result.debitedMicros,
-        currency,
+        reason: "dispute_won",
+        amount: result.creditedMicros,
+        currency: result.currency,
       },
     });
-    log.info("Purchased credit reversed", {
+    log.info("Disputed credit restored", {
       workspaceId: purchase.workspaceId,
       purchaseId: purchase.id,
-      reason: input.reason,
-      reversedMicros: result.reversedMicros,
-      debitedMicros: result.debitedMicros,
+      creditedMicros: result.creditedMicros,
     });
   }
   return result;
+}
+
+/** What a reversal row says it debited; the whole reversal when it does not say. */
+function debitedBy(metadata: string | null | undefined, fallback: number) {
+  if (!metadata) return fallback;
+  try {
+    const debited = Number(
+      (JSON.parse(metadata) as { debitedMicros?: unknown }).debitedMicros
+    );
+    return Number.isFinite(debited) && debited >= 0 ? debited : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 /** Reverse the share of a purchase that a charge's refunds cover so far. */

@@ -2271,6 +2271,7 @@
       "dependencies": [
         "@intelligo-dev/auth",
         "@intelligo-dev/billing",
+        "@intelligo-dev/core",
         "lucide-react",
         "next-intl"
       ],
@@ -2835,6 +2836,11 @@
           "path": "base/summaries/error.tsx",
           "type": "registry:page",
           "target": "app/[locale]/(app)/summaries/error.tsx"
+        },
+        {
+          "path": "base/summaries/summary-page.tsx",
+          "type": "registry:page",
+          "target": "app/[locale]/(app)/summaries/[id]/page.tsx"
         },
         {
           "path": "base/summaries/actions.ts",

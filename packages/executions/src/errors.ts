@@ -16,6 +16,25 @@ export class ExecutionError extends Error {
   }
 }
 
+/**
+ * `complete()` claimed the run and recorded its usage, and charging it
+ * failed. The work is done and the charge is owed: the row stays
+ * `settling` and `reconcile()` settles it from what it recorded. A
+ * caller that holds the run's result keeps it, and does not do the
+ * work again. Carries the failure's own message, and the failure as
+ * `cause`.
+ */
+export class SettlementPendingError extends Error {
+  readonly code = "SETTLEMENT_PENDING";
+  readonly cause: unknown;
+
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause));
+    this.name = "SettlementPendingError";
+    this.cause = cause;
+  }
+}
+
 /** Postgres' unique violation, however the driver wrapped it. */
 export function isUniqueViolation(error: unknown): boolean {
   for (

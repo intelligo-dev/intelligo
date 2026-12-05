@@ -12,17 +12,16 @@ import type Stripe from "stripe";
 import { db } from "@intelligo-dev/core/db";
 import { subscriptions, creditPurchases } from "@intelligo-dev/core/db/schema";
 import { money } from "@intelligo-dev/core/money";
-import { and, eq, ne, notInArray } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, notInArray, or } from "drizzle-orm";
 import { creditPurchasedBalance } from "./credit-ledger";
 import {
   REVERSED_PURCHASE_STATUSES,
-  reverseCreditPurchase,
-  reverseRefundedCharge,
   reverseRefundsSinceGrant,
 } from "./credit-reversal";
 import { getStripe } from "./stripe";
 import {
   audited,
+  idOf,
   invoiceSubscriptionId,
   periodColumns,
   resolvePlanId,
@@ -39,6 +38,12 @@ import {
 } from "./webhook-helpers";
 
 const log = createLogger("Webhook");
+
+/** Statuses a Stripe subscription never leaves. */
+const ENDED_SUBSCRIPTION_STATUSES: string[] = [
+  "canceled",
+  "incomplete_expired",
+];
 
 // ---------------------------------------------------------------------------
 // Shapes that differ between Stripe API versions
@@ -104,7 +109,12 @@ export async function handleCheckoutCompleted(
       updatedAt: new Date(),
     };
 
-    await db
+    // A delivery retried for days can be for a subscription that has
+    // since ended, after the workspace started another. An ended one is
+    // written only over itself, over no subscription, or over one that
+    // has ended too.
+    const ended = ENDED_SUBSCRIPTION_STATUSES.includes(sub.status);
+    const written = await db
       .insert(subscriptions)
       .values({
         id: crypto.randomUUID(),
@@ -115,7 +125,24 @@ export async function handleCheckoutCompleted(
       .onConflictDoUpdate({
         target: subscriptions.workspaceId,
         set: state,
-      });
+        ...(ended
+          ? {
+              setWhere: or(
+                isNull(subscriptions.stripeSubscriptionId),
+                eq(subscriptions.stripeSubscriptionId, sub.id),
+                inArray(subscriptions.status, ENDED_SUBSCRIPTION_STATUSES)
+              ),
+            }
+          : {}),
+      })
+      .returning({ id: subscriptions.id });
+    if (written.length === 0) {
+      log.info(
+        "Checkout was for an ended subscription; the newer one is kept",
+        { workspaceId, stripeSubscriptionId: sub.id }
+      );
+      return;
+    }
 
     await convertTrialToPaid(workspaceId);
     invalidateFeatureCache(workspaceId);
@@ -240,12 +267,6 @@ const FINISHED_PURCHASE_STATUSES: string[] = [
 
 function isFinished(status: string): boolean {
   return FINISHED_PURCHASE_STATUSES.includes(status);
-}
-
-/** The id of a Stripe reference that may arrive expanded. */
-function idOf(reference: string | { id: string } | null | undefined) {
-  if (!reference) return null;
-  return typeof reference === "string" ? reference : reference.id;
 }
 
 /**
@@ -378,8 +399,12 @@ async function grantCreditPurchase(
 /**
  * Handle invoice.paid
  *
- * Triggered when subscription invoice is successfully paid.
- * This is the monthly renewal event — update subscription period.
+ * Triggered when a subscription's invoice is paid: the renewal. The
+ * status and period written are the ones Stripe holds for the
+ * subscription now, not the invoice's. A delivery retried after later
+ * events, or the paid invoice of a trial or a proration, describes a
+ * state the subscription is not in, and would otherwise mark one that
+ * is unpaid or paused as active or move its period back.
  */
 export async function handleInvoicePaid(invoice: Stripe.Invoice) {
   const subscriptionId = invoiceSubscriptionId(invoice);
@@ -388,20 +413,13 @@ export async function handleInvoicePaid(invoice: Stripe.Invoice) {
     return;
   }
 
-  const periodStart = invoice.lines.data[0]?.period?.start;
-  const periodEnd = invoice.lines.data[0]?.period?.end;
-
-  if (!periodStart || !periodEnd) {
-    log.error("Invoice missing period data");
-    return;
-  }
+  const current = await getStripe().subscriptions.retrieve(subscriptionId);
 
   await db
     .update(subscriptions)
     .set({
-      status: "active",
-      currentPeriodStart: new Date(periodStart * 1000),
-      currentPeriodEnd: new Date(periodEnd * 1000),
+      status: current.status,
+      ...periodColumns(current),
       updatedAt: new Date(),
     })
     .where(
@@ -612,67 +630,11 @@ export async function handleSubscriptionDeleted(
 }
 
 // ---------------------------------------------------------------------------
-// charge.refunded / charge.dispute.created
+// charge.refunded / charge.dispute.created / charge.dispute.closed
 // ---------------------------------------------------------------------------
 
-/** The Checkout session that took a payment, asked of Stripe. */
-async function checkoutSessionFor(paymentIntentId: string) {
-  const sessions = await getStripe().checkout.sessions.list({
-    payment_intent: paymentIntentId,
-    limit: 1,
-  });
-  return sessions.data[0]?.id ?? null;
-}
-
-/**
- * Handle charge.refunded
- *
- * A credit purchase refunded in whole or in part takes the matching
- * share of its credit back out of the workspace's balance. The charge
- * carries what has been refunded so far, so every partial refund
- * reverses up to that total and a redelivery reverses nothing more. A
- * full refund marks the purchase `refunded`.
- */
-export async function handleChargeRefunded(charge: Stripe.Charge) {
-  const paymentIntentId = idOf(charge.payment_intent);
-  if (!paymentIntentId || charge.amount_refunded <= 0) return;
-
-  const result = await reverseRefundedCharge(
-    charge,
-    paymentIntentId,
-    await checkoutSessionFor(paymentIntentId)
-  );
-  if (result.outcome === "no_purchase") {
-    log.debug("Refunded charge bought no credit", { chargeId: charge.id });
-  }
-}
-
-/**
- * Handle charge.dispute.created
- *
- * A disputed credit purchase is marked `disputed` and the disputed share
- * of its credit is taken back out of the workspace's balance at once,
- * rather than when the dispute is decided.
- */
-export async function handleChargeDisputeCreated(dispute: Stripe.Dispute) {
-  const charge =
-    typeof dispute.charge === "string"
-      ? await getStripe().charges.retrieve(dispute.charge)
-      : dispute.charge;
-  const paymentIntentId =
-    idOf(dispute.payment_intent) ?? idOf(charge.payment_intent);
-  if (!paymentIntentId) return;
-
-  const result = await reverseCreditPurchase({
-    paymentIntentId,
-    checkoutSessionId: await checkoutSessionFor(paymentIntentId),
-    covered: dispute.amount,
-    paid: charge.amount,
-    key: `dispute:${dispute.id}`,
-    status: "disputed",
-    reason: "dispute",
-  });
-  if (result.outcome === "no_purchase") {
-    log.debug("Disputed charge bought no credit", { disputeId: dispute.id });
-  }
-}
+export {
+  handleChargeDisputeClosed,
+  handleChargeDisputeCreated,
+  handleChargeRefunded,
+} from "./webhook-charge-handlers";
