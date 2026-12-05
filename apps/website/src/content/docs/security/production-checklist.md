@@ -86,7 +86,7 @@ const STALE_AFTER_MS = 10 * 60_000;
 
 ## Stripe
 
-- [ ] The webhook endpoint is `NEXT_PUBLIC_APP_URL` + `/api/webhooks/stripe` and sends the events [Billing with Stripe](/docs/guides/billing-stripe) lists, including `charge.refunded` and `charge.dispute.created`.
+- [ ] The webhook endpoint is `NEXT_PUBLIC_APP_URL` + `/api/webhooks/stripe` and sends the events [Billing with Stripe](/docs/guides/billing-stripe) lists, including `charge.refunded`, `charge.dispute.created` and `charge.dispute.closed`.
 - [ ] Stripe's dashboard shows no failing deliveries. A 500 means a handler threw and Stripe will retry; a 409 means a concurrent delivery holds the event.
 - [ ] Your edge caps the request body on `/api/webhooks/stripe`; the handler reads it whole.
 - [ ] `PAYMENT_MODE` names a registered provider if you sell outside Stripe; production refuses the mock.

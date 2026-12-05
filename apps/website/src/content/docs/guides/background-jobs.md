@@ -101,15 +101,22 @@ A handler that enqueues its own next run is a schedule:
 
 ```ts
 "digest.daily": async () => {
-  await sendDailyDigests();
+  // The next run first, so a failure below does not end the schedule.
+  const next = new Date(Date.now() + 24 * 60 * 60_000);
   await enqueue({
     kind: "digest.daily",
     workspaceId: null,
     payload: {},
-    runAt: new Date(Date.now() + 24 * 60 * 60_000),
+    runAt: next,
+    // Keyed by the day it runs: a retry of this run, or a second seed,
+    // finds that day's job waiting and adds none.
+    dedupeKey: next.toISOString().slice(0, 10),
   });
+  await sendDailyDigests();
 },
 ```
+
+Something has to add the first run: one `enqueue` of the same kind with a key for its day, from a deploy step or a script. The key is what keeps a second seed from starting a second schedule. Without the early `enqueue`, a run that fails all its attempts is marked `failed` and nothing follows it until someone retries it.
 
 ## Work a person comes back to
 
