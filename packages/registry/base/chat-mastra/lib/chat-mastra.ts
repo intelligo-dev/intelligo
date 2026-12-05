@@ -16,6 +16,9 @@
  *     // The registered model admission holds credit for and the run is
  *     // settled against — the model the agent is built on.
  *     model: { defaultId: "anthropic/claude-haiku-5-5" },
+ *     // The limit the binding gives the agent, so admission holds for
+ *     // that many model calls; without it, one call is held.
+ *     maxSteps: 6,
  *     streamTurn: mastraStreamTurn({
  *       agent: (turn) => mastra.getAgent(turn.agent.id),
  *       maxSteps: 6,

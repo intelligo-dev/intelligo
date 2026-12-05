@@ -246,7 +246,10 @@ steps it took, settled as usual, and no error reaches the reader: the
 reply's metadata carries `stopReason: "hold_refused"` and the port's code
 as `stopCode`, which the `chat` item reads to say whose limit ended the
 reply, and `onTurn.complete` gets `stopReason` and `holdRefusal` with
-that code. A `streamTurn` runtime runs its own loop and is held whole.
+that code. A `streamTurn` runtime runs its own loop and is held whole, for
+the `maxSteps` the chat config or the agent states: its tools are its own, so
+that number is what tells the transport how many model calls the run may
+make, and with none stated one call is held.
 
 A runtime that switches to another model when the first fails declares the
 models it may answer with as the agent's `fallbackModelIds`. Admission then

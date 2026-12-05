@@ -35,6 +35,7 @@ previous tag of its series.
 
 ### Fixed
 
+- **A bound runtime's chat turn is held for the steps the chat states.** A turn run through `streamTurn` (the Mastra binding) was admitted on a hold for one model call whatever its tool loop could take, because the runtime's tools are its own and the transport saw none; the README said the run "is held whole". The hold now covers `maxSteps` model calls when the chat config or the agent states it, and one when neither does. A chat that sets both `streamTurn` and `maxSteps` holds more credit per turn than before and settles the same; one that gives the limit only to the binding should state it on the chat config too, as the guide now shows.
 - **The route `intelligo add jobs` writes type-checks.** It compared the drain's list of unhandled kinds with a number, which `tsc` rejects, so an app failed its type-check until the line was edited by hand, and the warning for jobs left unfinished never fired for an unhandled kind. An app that has the route keeps its own: change `result.unhandled > 0` to `result.unhandled.length > 0` in `app/api/cron/jobs/route.ts`.
 
 ### Changed
