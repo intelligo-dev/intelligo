@@ -82,6 +82,7 @@ describe("ownerOnly", () => {
     "/two-factor/enable",
     "/two-factor/disable",
     "/two-factor/generate-backup-codes",
+    "/unlink-account",
   ])("keeps %s for the account's owner", (path) => {
     expect(ownerOnly(path)).toBe(true);
   });
