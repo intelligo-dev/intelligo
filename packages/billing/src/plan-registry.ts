@@ -236,6 +236,46 @@ export function clearActionLimitKeys(): void {
 }
 
 // ---------------------------------------------------------------------------
+// Feature quota period
+// ---------------------------------------------------------------------------
+
+/**
+ * How long a feature counter runs before it starts again. `lifetime`
+ * never does: the limit caps all use. `month` is the billing period,
+ * the calendar month in UTC, the one `monthly_usage` is kept by.
+ */
+export type FeatureQuotaPeriod = "lifetime" | "month";
+
+const productFeatureQuotaPeriods = createRegistry<FeatureQuotaPeriod>(
+  "billing/feature-quota-periods"
+);
+
+/**
+ * Say that a product's feature limits are per month: "50 exports a
+ * month" rather than fifty ever. Every action's counter then starts
+ * again when the month turns, with no scheduled job: the first check or
+ * count in a new month finds the old one's row and reads it as unused.
+ *
+ * Without this call a product's counters are lifetime totals, as they
+ * were before the setting existed.
+ */
+export function registerFeatureQuotaPeriod(
+  productSlug: string,
+  period: FeatureQuotaPeriod
+): void {
+  productFeatureQuotaPeriods.set(productSlug, period);
+}
+
+/** The period a product's feature counters run by: `lifetime` unless it said otherwise. */
+export function getFeatureQuotaPeriod(productSlug: string): FeatureQuotaPeriod {
+  return productFeatureQuotaPeriods.get(productSlug) ?? "lifetime";
+}
+
+export function clearFeatureQuotaPeriods(): void {
+  productFeatureQuotaPeriods.clear();
+}
+
+// ---------------------------------------------------------------------------
 // Trial grant
 // ---------------------------------------------------------------------------
 

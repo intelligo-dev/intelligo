@@ -8,7 +8,15 @@
  * must point at the same database.
  */
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "vitest";
 import { Client } from "pg";
 
 const PG_URL = process.env.TEST_PG_URL;
@@ -109,6 +117,110 @@ d("feature quotas (integration)", () => {
       used: 10,
       remaining: 0,
     });
+    expect(await used()).toEqual([10]);
+  });
+
+  describe("with a monthly period", () => {
+    const registry = () => import("../plan-registry");
+    /** Moves the row's period back, as if it were last written then. */
+    const writtenIn = (period: string) =>
+      client.query(
+        `UPDATE user_quotas SET period_start = $2::timestamp WHERE user_id = $1`,
+        [USER, period]
+      );
+
+    beforeEach(async () => {
+      (await registry()).registerFeatureQuotaPeriod(
+        "feature-quota-it",
+        "month"
+      );
+    });
+    afterEach(async () => {
+      (await registry()).clearFeatureQuotaPeriods();
+    });
+
+    it("starts every counter again when the month turns", async () => {
+      await quota.consumeFeatureQuota(USER, WORKSPACE, "free", "export");
+      await client.query(
+        `UPDATE user_quotas SET usage = '{"export": 10, "summary": 3}' WHERE user_id = $1`,
+        [USER]
+      );
+      // Spent, within the month it was counted in.
+      expect(
+        (await quota.consumeFeatureQuota(USER, WORKSPACE, "free", "export"))
+          .allowed
+      ).toBe(false);
+
+      await writtenIn("2020-01-01");
+
+      // A check reads the new month as unused without writing to it.
+      expect(
+        await quota.checkFeatureQuota(USER, WORKSPACE, "free", "summary")
+      ).toMatchObject({ allowed: true, used: 0, remaining: 3 });
+      expect(
+        await quota.consumeFeatureQuota(USER, WORKSPACE, "free", "export")
+      ).toMatchObject({ allowed: true, used: 1, remaining: 9 });
+      // The other action's count went with the old month too.
+      const [row] = (
+        await client.query<{ usage: Record<string, number>; current: boolean }>(
+          `SELECT usage, period_start = date_trunc('month', now() AT TIME ZONE 'UTC') AS current
+             FROM user_quotas WHERE user_id = $1`,
+          [USER]
+        )
+      ).rows;
+      expect(row).toEqual({ usage: { export: 1 }, current: true });
+    });
+
+    it("admits only the new month's limit when uses arrive at once across the turn", async () => {
+      await quota.consumeFeatureQuota(USER, WORKSPACE, "free", "summary");
+      await client.query(
+        `UPDATE user_quotas SET usage = '{"summary": 3}' WHERE user_id = $1`,
+        [USER]
+      );
+      await writtenIn("2020-01-01");
+
+      const results = await Promise.all(
+        Array.from({ length: 8 }, () =>
+          quota.consumeFeatureQuota(USER, WORKSPACE, "free", "summary")
+        )
+      );
+
+      expect(results.filter((r) => r.allowed)).toHaveLength(3);
+      expect(
+        (
+          await client.query<{ used: number }>(
+            `SELECT (usage->>'summary')::int AS used FROM user_quotas WHERE user_id = $1`,
+            [USER]
+          )
+        ).rows[0]!.used
+      ).toBe(3);
+    });
+
+    it("counts a use recorded after a check in the new month", async () => {
+      await quota.consumeFeatureQuota(USER, WORKSPACE, "free", "export");
+      await client.query(
+        `UPDATE user_quotas SET usage = '{"export": 7}' WHERE user_id = $1`,
+        [USER]
+      );
+      await writtenIn("2020-01-01");
+
+      await quota.recordFeatureUsage(USER, WORKSPACE, "export");
+
+      expect(await used()).toEqual([1]);
+    });
+  });
+
+  it("keeps a lifetime total for a product that names no period", async () => {
+    await quota.consumeFeatureQuota(USER, WORKSPACE, "free", "export");
+    await client.query(
+      `UPDATE user_quotas SET usage = '{"export": 10}', period_start = '2020-01-01' WHERE user_id = $1`,
+      [USER]
+    );
+
+    expect(
+      (await quota.consumeFeatureQuota(USER, WORKSPACE, "free", "export"))
+        .allowed
+    ).toBe(false);
     expect(await used()).toEqual([10]);
   });
 });
