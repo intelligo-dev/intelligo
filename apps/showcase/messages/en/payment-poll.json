@@ -1,0 +1,31 @@
+{
+  "button": "Pay with QR",
+  "title": "{label} — {amount}",
+  "qrAlt": "Payment QR code",
+  "orChooseApp": "Or open your banking app",
+  "timedOutHelp": "We stopped checking after a few minutes. If you've already paid, it may still land — otherwise start a new payment.",
+  "retry": "Try again",
+  "checkAgain": "Check again",
+  "newPayment": "Start a new payment",
+  "close": "Close",
+  "paidTitle": "Payment received",
+  "paidBody": "{label} is active.",
+  "failedTitle": "Payment failed",
+  "state": {
+    "creating": "Preparing your payment…",
+    "waiting": "Scan the code or choose your bank",
+    "polling": "Waiting for payment…",
+    "timedOut": "Still waiting?",
+    "paid": "All set",
+    "failed": "Something went wrong"
+  },
+  "errors": {
+    "unauthorized": "Please sign in and try again.",
+    "unavailable": "This can't be paid for this way.",
+    "createFailed": "We couldn't start the payment. Try again in a moment.",
+    "statusFailed": "We couldn't check the payment status.",
+    "declined": "The payment was declined.",
+    "forbidden": "Only a workspace owner can pay for this.",
+    "impersonating": "Payments can't be made while you are signed in as this user."
+  }
+}

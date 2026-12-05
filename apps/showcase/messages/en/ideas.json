@@ -1,0 +1,197 @@
+{
+  "starters": {
+    "dentist": "I run a dental clinic. What AI SaaS could I build for clinics like mine?",
+    "agency": "Validate this: an AI that writes weekly client reports for marketing agencies",
+    "compare": "I have three ideas and one weekend. Help me pick one.",
+    "margin": "Would $19/month cover the AI cost of a meeting-notes app?"
+  },
+  "commands": {
+    "card": "Write the idea card",
+    "cardHint": "Turn this conversation into a scored, sourced card",
+    "price": "Price it",
+    "priceHint": "Cost per customer and margin on real model prices",
+    "build": "Build it on Intelligo",
+    "buildHint": "Registry pages, seams and the commands to start",
+    "mentionGroup": "Your ideas"
+  },
+  "errors": {
+    "notFound": "That idea no longer exists.",
+    "forbidden": "Only an owner or admin can do that.",
+    "invalid": "That request wasn't valid.",
+    "generic": "Something went wrong. Please try again."
+  },
+  "board": {
+    "heading": "Ideas",
+    "description": "Every idea your workspace has pressure-tested, with its verdict, score and what the card cost to write.",
+    "title": "Idea",
+    "stage": "Stage",
+    "verdict": "Verdict",
+    "cost": "Model cost",
+    "updated": "Updated",
+    "new": "New idea",
+    "openFull": "Open full card",
+    "markValidated": "Mark validated",
+    "kill": "Kill",
+    "delete": "Delete",
+    "deleteTitle": "Delete “{title}”?",
+    "deleteBody": "The card and every version of it are deleted for the whole workspace. This can't be undone.",
+    "cancel": "Cancel",
+    "deleted": "Idea deleted",
+    "movedOne": "Stage updated",
+    "moved": "{count, plural, one {# idea} other {# ideas}} moved to {stage}",
+    "selected": "{count, plural, one {# selected} other {# selected}}",
+    "moveTo": "Move to stage…",
+    "clearSelection": "Clear",
+    "noMatches": "No ideas match these filters.",
+    "emptyTitle": "No ideas yet",
+    "emptyBody": "Describe an idea to the partner. It asks a few sharp questions, then writes a scored card with sources, unit economics and a build plan."
+  },
+  "detail": {
+    "back": "All ideas",
+    "continue": "Continue the conversation",
+    "export": "Export PLAN.md",
+    "tabs": {
+      "card": "Card",
+      "economics": "Unit economics",
+      "build": "Build plan",
+      "versions": "Versions ({count})",
+      "activity": "Activity"
+    },
+    "assumptions": "{count, plural, one {# assumption to test} other {# assumptions to test}}",
+    "economicsIntro": "{actions, number} AI actions per customer a month, {input, number} input and {output, number} output tokens each, at {price} a seat.",
+    "source": {
+      "chat": "Written in chat",
+      "manual": "Edited",
+      "research": "From deep research"
+    },
+    "changes": "v{from} → v{to}",
+    "changed": "Changed",
+    "changesLabel": "Changes",
+    "cardCost": "Writing every version of this card cost {cost} in model time.",
+    "sharing": "Who can see it",
+    "visibilityChanged": {
+      "workspace": "Only your workspace can see it now",
+      "link": "Anyone with the link can read it",
+      "public": "It's public — an operator can feature it in the gallery"
+    },
+    "copyLink": "Copy link",
+    "galleryNote": "Public cards appear in the gallery once an operator features them.",
+    "danger": "Delete",
+    "holdToDelete": "Hold to delete",
+    "holding": "Keep holding…",
+    "holdDescription": "Press and hold to delete this idea and every version. Release to cancel."
+  },
+  "activity": {
+    "idea": {
+      "created": "Card written",
+      "updated": "New version",
+      "stage_changed": "Stage changed",
+      "shared": "Shared",
+      "unshared": "Made private to the workspace",
+      "exported": "Exported as PLAN.md",
+      "reported": "Reported by a reader",
+      "hide": "Hidden by an operator",
+      "unhide": "Restored by an operator",
+      "feature": "Featured in the gallery",
+      "unfeature": "Removed from the gallery"
+    }
+  },
+  "moderation": {
+    "title": "Moderation",
+    "description": "Public cards and anything readers reported. Featuring puts a card in the gallery and the sitemap; hiding takes it offline everywhere.",
+    "empty": "No public or reported cards.",
+    "state": "State",
+    "reports": "Open reports",
+    "featured": "Featured",
+    "hidden": "Hidden",
+    "feature": "Feature",
+    "unfeature": "Unfeature",
+    "hide": "Hide",
+    "unhide": "Restore"
+  },
+  "budget": {
+    "today": "Today's model budget for this demo is spent. The partner is back at midnight UTC; your ideas are all still here.",
+    "total": "This demo's model budget is spent. Your ideas are all still here, and the source is open to run your own.",
+    "see": "See the bill"
+  },
+  "panel": {
+    "previous": "Previous idea",
+    "next": "Next idea",
+    "fullPage": "Open full card"
+  },
+  "card": {
+    "segment": "Customer",
+    "wedge": "Wedge",
+    "competitors": "Competitors",
+    "mvp": "MVP",
+    "risks": "Risks",
+    "economics": "Unit economics at the first tier's price"
+  },
+  "table": {
+    "search": "Search ideas…",
+    "rowsPerPage": "Rows per page",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "pageOf": "Page {page} of {pages}",
+    "results": "{count, plural, one {# idea} other {# ideas}}",
+    "columns": "Columns",
+    "density": "Row height",
+    "compact": "Compact",
+    "comfortable": "Comfortable",
+    "sortAscending": "Ascending",
+    "sortDescending": "Descending",
+    "hideColumn": "Hide column",
+    "selectAll": "Select all",
+    "selectRow": "Select idea",
+    "actions": "Actions",
+    "filters": "Filters",
+    "clear": "Clear",
+    "reset": "Reset",
+    "noOptions": "No options"
+  },
+  "score": "Score",
+  "copy": "Copy",
+  "copied": "Copied",
+  "verdict": {
+    "go": "Go",
+    "pivot": "Pivot",
+    "kill": "Kill"
+  },
+  "stage": {
+    "exploring": "Exploring",
+    "validated": "Validated",
+    "building": "Building",
+    "killed": "Killed"
+  },
+  "visibility": {
+    "workspace": "Workspace only",
+    "link": "Anyone with the link",
+    "public": "Public"
+  },
+  "tool": {
+    "writing": "Writing the idea card",
+    "writingBody": "Reading the conversation and checking every claim for a source…",
+    "open": "Open card",
+    "version": "v{version}",
+    "costHint": "What writing this card cost the model provider, from the usage ledger.",
+    "limitTitle": "Idea card limit reached",
+    "limitBody": "You have written {used} of {limit} idea cards this month on your plan.",
+    "upgrade": "See plans"
+  },
+  "economics": {
+    "title": "Unit economics on {model}",
+    "pricing": "Pricing the idea",
+    "unknownModel": "{model} has no registered price, so it cannot be priced. Nothing is guessed.",
+    "perAction": "Per AI action",
+    "perUserMonth": "Per customer a month",
+    "credits": "Billed as credits ({margin}×)",
+    "grossMargin": "Gross margin",
+    "breakEven": "One seat's price pays for {actions, number} actions before it loses money."
+  },
+  "build": {
+    "title": "{count, plural, one {# registry page} other {# registry pages}} to install",
+    "mapping": "Mapping onto Intelligo",
+    "youWrite": "What you write yourself",
+    "commands": "Start here"
+  }
+}

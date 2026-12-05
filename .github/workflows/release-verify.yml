@@ -281,7 +281,9 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - if: steps.check.outputs.published != 'true'
-        run: pnpm turbo build
+        # The showcase needs Node 24 (its agent runtime does) and is not
+        # published: CI builds it in a job of its own.
+        run: pnpm turbo build --filter='!showcase'
 
       # What each entry point exports is written down in
       # packages/*/api, from the types the build just produced. A
@@ -313,7 +315,7 @@ jobs:
         if: steps.check.outputs.published != 'true'
         run: |
           set -euo pipefail
-          pnpm turbo build
+          pnpm turbo build --filter='!showcase'
           out=$(mktemp -d)
 
           # Every relative import in dist carries an extension. tsc
@@ -419,7 +421,7 @@ jobs:
         if: steps.check.outputs.published != 'true'
         run: |
           set -euo pipefail
-          pnpm turbo build
+          pnpm turbo build --filter='!showcase'
           out="$RUNNER_TEMP/release"
           : > "$out/order.txt"
           for dir in $(node scripts/publish-order.mjs); do

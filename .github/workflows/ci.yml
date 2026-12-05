@@ -349,6 +349,20 @@ jobs:
             packages/core/src/attachments/sweep.integration.test.ts \
             packages/cli/src/commands/migrate.int.test.ts
 
+      # The showcase's own tables (ideas, the deployment spend cap) come
+      # from its drizzle chain, applied after the framework's as
+      # `pnpm db:migrate` does in the app. Its cap is a compare-and-swap
+      # under concurrent admissions, which only a real database shows.
+      - name: Showcase database tests
+        env:
+          TEST_PG_URL: postgresql://ci:ci@localhost:5432/migration_replay
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/migration_replay
+        run: |
+          pnpm --filter showcase exec drizzle-kit migrate
+          pnpm vitest run --no-file-parallelism \
+            apps/showcase/lib/budget.int.test.ts \
+            apps/showcase/lib/ideas/service.int.test.ts
+
       # The S3 adapter signs its own requests, so only a server that
       # checks the signature proves it: a put, a read, a signed URL and
       # a delete against an S3 gateway over a local directory, where a
@@ -451,6 +465,49 @@ jobs:
             packages/auth/src/workspace/service.integration.test.ts \
             apps/app/actions/__tests__/tenant-isolation.integration.test.ts \
             apps/app/app/api/_tests/tenant-isolation.integration.test.ts
+
+  # The showcase (apps/showcase) is a product built on the packages in
+  # this repository. Its types and unit tests run with everything else
+  # above and its database suites in the database job; this builds it
+  # and holds its installed pages to the registry. A job of its own
+  # because its agent runtime needs Node 24, which the packages do not.
+  showcase:
+    name: Showcase builds on this tree
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      # A build reads no database and calls no provider.
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/unused
+      BETTER_AUTH_SECRET: ci-only-secret-not-used-anywhere-else-0000
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0 — pnpm version from packageManager
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the showcase
+        run: pnpm turbo build --filter=showcase
+
+      # Every page it installed from the registry is the registry's as
+      # it stands in this tree; its seams and its own files aside.
+      - name: Installed pages match the registry
+        run: |
+          pnpm registry:build
+          node packages/cli/scripts/sync-registry-requires.mjs
+          cd apps/showcase
+          pnpm exec tsx ../../packages/cli/src/bin.ts sync --check
 
   # The reference app in a real browser: sign-up, onboarding, the
   # billing page, a chat turn on the stub model, usage, an artifact.

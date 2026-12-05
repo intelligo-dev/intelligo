@@ -46,3 +46,11 @@ apps/app/lib/utils.ts
 # a pair the reference app is checked byte-for-byte against.
 packages/registry/base/ui/
 packages/cli/templates/registry/
+# The showcase: eve's build output and dev snapshots, the files the
+# shadcn CLI installed as written, and drizzle-kit's migration records.
+apps/showcase/.eve/
+apps/showcase/.output/
+apps/showcase/components/ui/
+apps/showcase/hooks/use-mobile.ts
+apps/showcase/lib/utils.ts
+apps/showcase/drizzle/meta/

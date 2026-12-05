@@ -1,0 +1,33 @@
+{
+  "skipToContent": "Skip to content",
+  "sidebar": {
+    "label": "Main navigation",
+    "toggle": "Toggle sidebar",
+    "close": "Close sidebar",
+    "nav": {
+      "dashboard": "Home",
+      "chat": "Partner",
+      "artifacts": "Library",
+      "ideas": "Ideas"
+    }
+  },
+  "userMenu": {
+    "profile": "Profile",
+    "workspaceSettings": "Workspace settings",
+    "usage": "Usage",
+    "pricing": "Pricing",
+    "theme": "Theme",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "System",
+    "signOut": "Sign out"
+  },
+  "impersonation": {
+    "acting": "You are acting as {name}. What you do here is done in their account.",
+    "stop": "Stop acting as them"
+  },
+  "workspaceSwitcher": {
+    "workspacesLabel": "Workspaces",
+    "switchFailed": "Couldn't switch workspace. Please try again."
+  }
+}

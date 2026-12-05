@@ -1,0 +1,26 @@
+import {
+  extensionOf,
+  fileNameOf as fileNameFor,
+  languageOf,
+} from "@/components/ui/document-viewer";
+import { CANVAS_KINDS } from "@/lib/chat-canvas-config";
+
+import { DEFAULT_CANVAS_KINDS } from "./kinds";
+import type { CanvasKind } from "./types";
+
+/**
+ * Re-exported, not redefined: the canvas and the transcript's artifact
+ * card ask this module for them.
+ */
+export { extensionOf, languageOf };
+
+/** The kind a document renders with: `text` for one nothing names. */
+export function resolveCanvasKind(kind: string): CanvasKind {
+  const kinds: Record<string, CanvasKind> = CANVAS_KINDS;
+  return kinds[kind] ?? kinds.text ?? DEFAULT_CANVAS_KINDS.text!;
+}
+
+/** The name a downloaded document gets: its title, with an extension. */
+export function fileNameOf(title: string, kind: CanvasKind): string {
+  return fileNameFor(title, kind.extension);
+}

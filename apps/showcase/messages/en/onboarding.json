@@ -1,0 +1,95 @@
+{
+  "skipToContent": "Skip to content",
+  "step": {
+    "back": "Back",
+    "continue": "Continue",
+    "saving": "Saving…"
+  },
+  "wizard": {
+    "skip": "Skip for now",
+    "skipping": "Skipping…",
+    "progressLabel": "Onboarding progress",
+    "finishing": "Finishing…"
+  },
+  "errors": {
+    "forbidden": "Please sign in and try again.",
+    "unexpected": "Something went wrong. Please try again.",
+    "generic": "Something went wrong."
+  },
+  "steps": {
+    "purpose": {
+      "title": "What will you use this workspace for?",
+      "description": "This helps us tailor your experience.",
+      "label": "Purpose",
+      "options": {
+        "personal": {
+          "label": "A personal project",
+          "description": "Just me, exploring on my own"
+        },
+        "team": {
+          "label": "My team or company",
+          "description": "I'll invite others to this workspace"
+        },
+        "clients": {
+          "label": "Client work",
+          "description": "I'm working on behalf of clients"
+        }
+      }
+    },
+    "profile": {
+      "title": "What should we call you?",
+      "description": "Your display name is shown to teammates you invite.",
+      "label": "Display name",
+      "placeholder": "Ada Lovelace"
+    },
+    "stage": {
+      "title": "Where are you with your idea?",
+      "description": "The partner starts from here instead of asking.",
+      "label": "Stage",
+      "options": {
+        "hunting": {
+          "label": "Still looking",
+          "description": "I want to find an idea worth building"
+        },
+        "one_idea": {
+          "label": "I have one idea",
+          "description": "I want to know if it's worth building"
+        },
+        "building": {
+          "label": "Already building",
+          "description": "I want to sharpen the wedge and the pricing"
+        }
+      }
+    },
+    "edge": {
+      "title": "What's your unfair advantage?",
+      "description": "Ideas that fit what you already know or reach score higher.",
+      "label": "Your edge",
+      "options": {
+        "developer": {
+          "label": "I can build it",
+          "description": "Developer or technical founder"
+        },
+        "domain_expert": {
+          "label": "I know the industry",
+          "description": "I've worked inside the market I'm building for"
+        },
+        "designer": {
+          "label": "I can design it",
+          "description": "Product or UX designer"
+        },
+        "marketer": {
+          "label": "I can sell it",
+          "description": "Marketer, or I already have an audience"
+        }
+      },
+      "industryLabel": "An industry you know well (optional)",
+      "industryPlaceholder": "Dental clinics, logistics, real estate…"
+    }
+  },
+  "complete": {
+    "title": "Your partner is ready",
+    "description": "Describe an idea in a sentence and talk it through. Ask for the scored card when you're ready.",
+    "cta": "Talk to your partner"
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "skipToContent": "Skip to content",
+  "metadata": {
+    "title": "Log in",
+    "description": "Log in to your account."
+  },
+  "card": {
+    "title": "Welcome back",
+    "description": "Log in to your account",
+    "passwordReset": "Your password was updated. Sign in with the new one."
+  },
+  "password": {
+    "show": "Show password",
+    "hide": "Hide password"
+  },
+  "twoFactor": {
+    "prompt": "Enter the 6-digit code from your authenticator app.",
+    "backupPrompt": "Enter one of the backup codes you saved when you set two-step sign-in up. Each works once.",
+    "codeLabel": "Code",
+    "backupLabel": "Backup code",
+    "submit": "Verify",
+    "submitting": "Verifying…",
+    "useBackup": "Use a backup code",
+    "useApp": "Use the authenticator app",
+    "back": "Back",
+    "errors": {
+      "wrongCode": "That code is not right, or has expired. Try the one showing now.",
+      "tooMany": "Too many attempts. Wait a moment and try again."
+    }
+  },
+  "loginForm": {
+    "emailLabel": "Email",
+    "passwordLabel": "Password",
+    "forgotPassword": "Forgot password?",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "noAccount": "Don't have an account?",
+    "signUpLink": "Sign up",
+    "errors": {
+      "invalidCredentials": "Incorrect email or password.",
+      "unexpected": "Something went wrong. Please try again."
+    }
+  },
+  "socialLogin": {
+    "connecting": "Connecting…",
+    "continueWithGoogle": "Continue with Google",
+    "continueWithGithub": "Continue with GitHub",
+    "continueWith": "Continue with {provider}",
+    "orContinueWith": "Or continue with",
+    "failed": "Couldn't start that sign-in. Please try again or use your email."
+  },
+  "restore": {
+    "metadataTitle": "Restore your account",
+    "title": "Restore your account",
+    "description": "The account {email} is scheduled for deletion on {date}. Restore it to keep using it, or sign out to leave it scheduled.",
+    "expired": "The account {email} was deleted and can no longer be restored.",
+    "confirm": "Restore account",
+    "restoring": "Restoring…",
+    "signOut": "Sign out",
+    "errors": {
+      "expired": "This account can no longer be restored.",
+      "reauthenticate": "Sign out, sign in again, then restore your account.",
+      "notScheduled": "This account isn't scheduled for deletion.",
+      "failed": "We couldn't restore your account. Please try again."
+    }
+  },
+  "validation": {
+    "emailInvalid": "Please enter a valid email address",
+    "passwordTooShort": "Password must be at least 8 characters"
+  }
+}
