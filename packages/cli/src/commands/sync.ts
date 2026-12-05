@@ -48,7 +48,7 @@ import {
   upstreamDirs,
 } from "./sync-guard.js";
 import { installItems } from "./sync-install.js";
-import { syncCheckExitCode, formatSyncReport } from "./sync-report.js";
+import * as syncReport from "./sync-report.js";
 export { syncCheckExitCode, formatSyncReport } from "./sync-report.js";
 
 import type { RegistryRequires } from "./doctor.js";
@@ -143,7 +143,13 @@ export type SyncReport = {
 };
 
 export type SyncSelection =
-  { ok: true; items: string[] } | { ok: false; message: string };
+  | {
+      ok: true;
+      items: string[];
+      /** Recorded, and not shipped by this registry: left out, kept recorded. */
+      gone?: string[];
+    }
+  | { ok: false; message: string };
 
 export type SyncContext = {
   appRoot: string;
@@ -178,23 +184,20 @@ export function selectItems(
   if (names.length > 0) return { ok: true, items: [...names] };
 
   const recorded = readManifest(context.appRoot)?.registry?.items;
-  if (recorded && recorded.length > 0) return { ok: true, items: recorded };
+  if (recorded && recorded.length > 0) {
+    const ships = (n: string) => hasRegistryItem(context.registryDir, n);
+    const items = recorded.filter(ships);
+    const gone = recorded.filter((n) => !ships(n));
+    if (gone.length === 0) return { ok: true, items };
+    if (items.length > 0) return { ok: true, items, gone };
+    return { ok: false, message: syncReport.formatGone(gone) };
+  }
 
   const looksInstalled = Object.entries(context.requires.items)
     .filter(([, item]) => existsSync(path.join(context.appRoot, item.marker)))
     .map(([name]) => name);
-  return {
-    ok: false,
-    message: [
-      "No synced items are recorded in intelligo.manifest.json yet.",
-      "Name the items this app installs from the registry, once:",
-      "",
-      `  intelligo sync ${[BASE_ITEM, ...looksInstalled].join(" ")}`,
-      "",
-      "(these are the items whose files are present — leave out any whose",
-      "path your product uses for a page of its own)",
-    ].join("\n"),
-  };
+  const present = [BASE_ITEM, ...looksInstalled];
+  return { ok: false, message: syncReport.formatNothingRecorded(present) };
 }
 
 /** Blocks in requires.json order, the design-system base first. */
@@ -595,6 +598,6 @@ export async function syncApply(
     ),
   });
 
-  log(formatSyncReport(after));
-  return syncCheckExitCode(after);
+  log(syncReport.formatSyncReport(after));
+  return syncReport.syncCheckExitCode(after);
 }

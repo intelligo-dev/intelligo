@@ -12,7 +12,11 @@ import {
   recordedPath,
   writeManifest,
 } from "../manifest.js";
-import { asInstalled, registryClosure } from "../registry-bundle.js";
+import {
+  asInstalled,
+  hasRegistryItem,
+  registryClosure,
+} from "../registry-bundle.js";
 import { installOrder, shippedFiles, type SyncContext } from "./sync.js";
 import { lineDiff } from "./upgrade-check.js";
 import { backUp } from "./backup.js";
@@ -53,6 +57,8 @@ export type RemoveResult =
       /** Nothing was deleted: the rest says what a real run would do. */
       dryRun?: true;
     }
+  /** This registry does not ship the item: forgotten, no file touched. */
+  | { status: "forgotten"; dryRun?: true }
   | { status: "not_installed" }
   | { status: "needed"; by: string[] };
 
@@ -73,7 +79,21 @@ export function removeItem(
   if (!manifest?.registry || !kept.includes(name)) {
     return { status: "not_installed" };
   }
-  const others = kept.filter((item) => item !== name);
+  const ships = (item: string) => hasRegistryItem(context.registryDir, item);
+  if (!ships(name)) {
+    // Nothing says which files were its own, so none is deleted.
+    if (options.dryRun) return { status: "forgotten", dryRun: true };
+    writeManifest(context.appRoot, {
+      ...manifest,
+      registry: {
+        ...manifest.registry,
+        items: kept.filter((item) => item !== name),
+      },
+    });
+    return { status: "forgotten" };
+  }
+  // An item this registry does not ship has no files or needs to read.
+  const others = kept.filter((item) => item !== name && ships(item));
   const needing = others.filter(
     (item) =>
       installOrder([item], context.requires).includes(name) ||
@@ -141,7 +161,11 @@ export function removeItem(
   for (const target of deleted) delete files[target];
   writeManifest(context.appRoot, {
     ...manifest,
-    registry: { ...manifest.registry, items: others, files },
+    registry: {
+      ...manifest.registry,
+      items: kept.filter((item) => item !== name),
+      files,
+    },
   });
   return {
     status: "removed",
@@ -155,6 +179,11 @@ export function removeItem(
 export function formatRemoveResult(name: string, result: RemoveResult): string {
   if (result.status === "not_installed") {
     return `✗ ${name} is not an item this app keeps in sync.`;
+  }
+  if (result.status === "forgotten") {
+    return result.dryRun
+      ? `Dry run, nothing changed. This CLI's registry does not ship ${name}: removing it would forget it in the manifest and delete no file.`
+      : `✓ Forgot ${name}: this CLI's registry does not ship ${name}, so no file was deleted. Its files are yours.`;
   }
   if (result.status === "needed") {
     return `✗ ${result.by.join(", ")} need(s) ${name}; remove that first.`;
