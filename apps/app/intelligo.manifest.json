@@ -3,7 +3,7 @@
   "frameworkVersion": "1.3.0",
   "features": {
     "app-scaffold": {
-      "templateVersion": "1.33.0",
+      "templateVersion": "1.34.0",
       "files": [
         {
           "path": "package.json",
@@ -19,7 +19,7 @@
         },
         {
           "path": ".env.example",
-          "hash": "a1ad576bff857773ee2fa4a79dbe6520cfff5bfc6563f189d47ac39d11aa77d5"
+          "hash": "f2b0a1eb32f0e95840c5b795438ea70350db5e2e8a9eb0d34aa3c150baf4bd8b"
         },
         {
           "path": "lib/intelligo.ts",
@@ -116,6 +116,14 @@
         {
           "path": ".gitignore",
           "hash": "380162374b4ed29864490466a0b0f07b426b6c4baf17d5732bd4504fa76f2898"
+        },
+        {
+          "path": "docker-compose.yml",
+          "hash": "89b997272b32026ea80a2caa8933b77429db83552e2bb0be9179ffefb2ffeb91"
+        },
+        {
+          "path": "AGENTS.md",
+          "hash": "5120152708def59a2c8dbe839119aa342b9ae1964c747763a05487f3e7cfb221"
         }
       ],
       "variables": {
@@ -481,7 +489,7 @@
       "lib/dashboard-panels.tsx": "96716f23b12a8ee3e6b853dc292236a0d605ecdccd594ff935322d5db8e488cb",
       "lib/document-patterns.ts": "908c14e543f6540cda3a1088fd5b99f52cf927fe27a173f8f4a0fc92ccca3b3c",
       "lib/privacy-export.ts": "c4a81f6213af791a4c396a8205dd0057e6b8b3e49966a449f9b66fdc6d81203d",
-      "lib/chat-model.ts": "2f9f169c8e2e60fcba45efbd1fb07253f300b1533c90562931e3cd17229cef09",
+      "lib/chat-model.ts": "b796f3fd89134dd79cac5cd915cfb8d44c8f146a30d943367296b2da7881e7bd",
       "lib/chat-models.ts": "6e0e7af749f3b9c4c54ca06a250e1131c61f26f15a7db69a7ec7024590b70e23",
       "lib/chat-renderers.tsx": "8f712586501782ec7b6180d14a8adffaf618b942669c5573bb5479961523fefc",
       "lib/chat-canvas-config.tsx": "29ca7d5a4b71340ae67b2c0354655fb8e19ec92efaa2cb0a3a980b791f9e8ff9",
@@ -2106,7 +2114,7 @@
         "message.stopped.spendCap": "091f8806cead",
         "message.stopped.other": "214c5426dae2",
         "message.stopped.interrupted": "6c8863fa7c8a",
-        "stub.preface": "a6802db400f5",
+        "stub.preface": "c5e1b3918227",
         "stub.youSaid": "38ac9152a5a2",
         "stub.savingArtifact": "4be77c0a773d",
         "thread.windowed": "9b3f2c5e1191",
@@ -2344,7 +2352,7 @@
         "message.stopped.spendCap": "364b9fcd1c4e",
         "message.stopped.other": "bb6651f4f7d5",
         "message.stopped.interrupted": "0e2e90a211d0",
-        "stub.preface": "c8021a99f507",
+        "stub.preface": "0d47ee5fa859",
         "stub.youSaid": "e4401e804faf",
         "stub.savingArtifact": "2de3945592f5",
         "thread.windowed": "cacfcf963988",

@@ -147,7 +147,13 @@ export function parseCreateFlags(args: readonly string[]): CreateFlags {
 }
 
 /** The pages a first app most likely wants; the picker starts with them ticked. */
-const SUGGESTED = ["app-shell", "auth-login", "auth-signup", "dashboard"];
+const SUGGESTED = [
+  "app-shell",
+  "auth-login",
+  "auth-signup",
+  "dashboard",
+  "chat",
+];
 
 function bail(
   value: unknown,

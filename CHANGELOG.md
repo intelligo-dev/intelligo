@@ -23,6 +23,16 @@ previous tag of its series.
 
 ## [Unreleased]
 
+### Added
+
+- **A new app answers from a real model with one key.** The chat page's model file (`lib/chat-model.ts`) called the stub until it was rewritten by hand. It now runs every turn on Gemini once `GOOGLE_GENERATIVE_AI_API_KEY` is set, through `@ai-sdk/google`, which the chat item installs; without the key it is the stub as before. An app that already has the file keeps its own: `intelligo sync --diff lib/chat-model.ts` shows the new default.
+- **A new app starts with a database.** `intelligo create` writes a `docker-compose.yml` (Postgres with pgvector, on this machine only, port 54329) and, for an app outside a workspace, points `DATABASE_URL` in the generated `.env.local` at it. The closing instructions are `docker compose up -d`, migrate, run. A database of your own replaces the one line.
+- **A new app carries an `AGENTS.md`.** What is the registry's and what is yours, the rules an upgrade depends on, and the commands, for a coding agent and for a person.
+
+### Changed
+
+- **`intelligo create` suggests the chat page.** The page picker starts with chat ticked beside the shell, sign-in, sign-up and the dashboard. `--items` and `--all` are unchanged, and a run with neither still installs no pages.
+
 ## [1.3.0] — 2026-12-04
 
 - **Upgrade:** recommended — a charged chat turn could lose its question, cached input was priced as fresh, and a failed signup bootstrap was never run again

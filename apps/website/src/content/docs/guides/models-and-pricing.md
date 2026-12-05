@@ -8,13 +8,15 @@ A fresh install streams from a stub model and already bills it under a real, reg
 
 ## Swap the stub for a provider
 
-Install the AI SDK provider you use. The framework ships none of them.
+Gemini needs no code: the chat page installs `@ai-sdk/google`, and `lib/chat-model.ts` runs every turn on it once `GOOGLE_GENERATIVE_AI_API_KEY` is set. The rest of this section is for another provider.
+
+Install the AI SDK provider you use. The packages ship none of them.
 
 ```bash
 pnpm add @ai-sdk/anthropic
 ```
 
-Set its key in `.env`. The scaffold's `.env.example` lists the three names the AI SDK providers read: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`.
+Set its key in `.env.local`. The scaffold's `.env.example` lists the three names the AI SDK providers read: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`.
 
 Then replace the body of `getChatModel` in `lib/chat-model.ts` and point `CHAT_MODEL_ID` at the matching registered id:
 

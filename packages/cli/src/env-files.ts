@@ -56,19 +56,28 @@ export function loadAppEnv(
  * Gives a new app the `.env.local` it needs before it can start: the
  * app's `.env.example` as written, with a `BETTER_AUTH_SECRET` generated
  * here, so the one value nobody should invent by hand is already
- * strong and no two apps share it. `DATABASE_URL` stays empty: which
- * database is the developer's to say.
+ * strong and no two apps share it. `DATABASE_URL` names the database the
+ * scaffold's `docker-compose.yml` starts, when the app has that file and
+ * the example names none, so the app boots with nothing left to fill
+ * in; a developer with a database of their own replaces the line.
  *
  * Never replaces a file that is there, whatever it holds: the write
  * fails on an existing path, and that answers false. The file is
  * readable by its owner alone, and is not recorded in the manifest —
  * it is the developer's, and a secret.
  */
+/** The database `docker-compose.yml` in the app scaffold starts. */
+export const LOCAL_DATABASE_URL =
+  "postgres://intelligo:intelligo@localhost:54329/intelligo";
+
 export function writeLocalEnv(appRoot: string): boolean {
   const secret = randomBytes(32).toString("base64");
   const example = path.join(appRoot, ".env.example");
   const SECRET_LINE = /^BETTER_AUTH_SECRET=.*$/m;
-  const template = existsSync(example) ? readFileSync(example, "utf8") : "";
+  const written = existsSync(example) ? readFileSync(example, "utf8") : "";
+  const template = existsSync(path.join(appRoot, "docker-compose.yml"))
+    ? written.replace(/^DATABASE_URL=$/m, `DATABASE_URL=${LOCAL_DATABASE_URL}`)
+    : written;
   const content = SECRET_LINE.test(template)
     ? template.replace(SECRET_LINE, `BETTER_AUTH_SECRET=${secret}`)
     : `${template}${template && !template.endsWith("\n") ? "\n" : ""}` +

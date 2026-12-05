@@ -63,7 +63,10 @@ packages/registry/tsconfig.paths.json
 # (tests/architecture/publishability.test.ts). Never committed.
 .private-vocabulary
 
-# Written by `next dev` when it detects a coding agent; the reference app
-# is the CLI's output and carries neither.
+# `next dev` writes its own block into these when it detects a coding
+# agent. The CLI gives a new app an AGENTS.md
+# (packages/cli/templates/app-scaffold/AGENTS.md.tpl); the reference
+# app's copy stays out of the tree so a dev session never shows as a
+# change to the CLI's output.
 apps/app/AGENTS.md
 apps/app/CLAUDE.md

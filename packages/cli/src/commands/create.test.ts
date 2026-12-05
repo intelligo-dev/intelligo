@@ -242,6 +242,7 @@ describe("createApp", () => {
 
     const env = readFileSync(path.join(target, ".env.local"), "utf8");
     expect(env).toMatch(/^BETTER_AUTH_SECRET=.{32,}$/m);
+    // This scaffold ships no docker-compose.yml, so no database is named.
     expect(env).toMatch(/^DATABASE_URL=$/m);
     // The developer's file, and a secret: not a generated file the
     // manifest tracks or an upgrade compares.
@@ -410,9 +411,10 @@ describe("formatNextSteps", () => {
     expect(steps).toContain("cp .env.example .env.local");
   });
 
-  it("says only the database is left to set when create wrote the env file", () => {
+  it("starts the database create named, and leaves no value to fill in", () => {
     const target = path.join(workdir, "acme");
     create(target);
+    writeFileSync(path.join(target, "docker-compose.yml"), "services: {}\n");
 
     const steps = formatNextSteps(target, {
       packageManager: "pnpm",
@@ -420,8 +422,15 @@ describe("formatNextSteps", () => {
     });
 
     expect(steps).not.toContain("cp .env.example");
-    expect(steps).toMatch(/set DATABASE_URL in \.env\.local/);
+    expect(steps).toContain("docker compose up -d");
+    expect(steps).not.toMatch(/set DATABASE_URL/);
     expect(steps).not.toMatch(/and BETTER_AUTH_SECRET/);
+    // The one optional value, and what it buys.
+    expect(steps).toMatch(/GOOGLE_GENERATIVE_AI_API_KEY/);
+    const lines = steps.split("\n");
+    expect(
+      lines.findIndex((line) => line.startsWith("docker compose"))
+    ).toBeLessThan(lines.findIndex((line) => line.includes("db:migrate")));
   });
 });
 
