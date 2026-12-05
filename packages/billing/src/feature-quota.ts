@@ -6,9 +6,13 @@
  * rather than a SUM over usage records. Limits come from the plan
  * catalogue the product registered; this module knows no action names.
  *
- * The row carries no period, so a counter is a lifetime total: nothing
- * here resets it, and a limit caps all use until the product clears
- * `usage` itself.
+ * A counter is a lifetime total unless the product says its limits are
+ * per month (`registerFeatureQuotaPeriod(slug, "month")`). Then the row's
+ * `period_start` says which month `usage` was counted in, and a row from
+ * an earlier month reads as unused: the first count in the new month
+ * replaces it, in the same statement that counts. No scheduled job
+ * resets anything, so a missed run cannot leave a limit spent.
+ * `total_cost_usd` is a running total either way.
  *
  * `checkFeatureQuota` reads the counter and `recordFeatureUsage` adds to
  * it later, so requests running at once can each pass the check;
@@ -20,7 +24,12 @@ import { db } from "@intelligo-dev/core/db";
 import { userQuotas } from "@intelligo-dev/core/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { getDefaultProductSlug, getPlanConfigs } from "./plans";
-import { getUpgradeMessage, getActionLimitKey } from "./plan-registry";
+import {
+  getActionLimitKey,
+  getFeatureQuotaPeriod,
+  getUpgradeMessage,
+} from "./plan-registry";
+import { getCurrentPeriodStart } from "./quota-usage";
 
 /**
  * An opaque action slug owned by the vertical product — "chat",
@@ -69,16 +78,69 @@ function getActionLimit(
 }
 
 /**
+ * The start of the month the product's counters are in, or null when
+ * they are lifetime totals.
+ */
+function currentPeriod(
+  productSlug: string = getDefaultProductSlug()
+): Date | null {
+  return getFeatureQuotaPeriod(productSlug) === "month"
+    ? getCurrentPeriodStart()
+    : null;
+}
+
+/**
+ * The SQL for one more use of `action`: the counter as it stands in the
+ * current period, and the `usage` and `period_start` to write. With no
+ * period the row is read as it is. With one, a row counted in another
+ * period is empty, and writing to it moves it to this one. Evaluated
+ * against the row inside the UPDATE, so a statement that waited on
+ * another's lock sees what that one wrote.
+ */
+function countOnce(action: QuotaAction, period: Date | null) {
+  const stored = sql`COALESCE((${userQuotas.usage}->>${action}::text)::int, 0)`;
+  if (!period) {
+    return {
+      counter: stored,
+      set: {
+        usage: sql`COALESCE(${userQuotas.usage}, '{}'::jsonb) || jsonb_build_object(${action}::text, ${stored} + 1)`,
+      },
+    };
+  }
+  const start = sql`${period.toISOString()}::timestamp`;
+  const stale = sql`${userQuotas.periodStart} IS DISTINCT FROM ${start}`;
+  const counter = sql`(CASE WHEN ${stale} THEN 0 ELSE ${stored} END)`;
+  return {
+    counter,
+    set: {
+      usage: sql`(CASE WHEN ${stale} THEN '{}'::jsonb ELSE COALESCE(${userQuotas.usage}, '{}'::jsonb) END) || jsonb_build_object(${action}::text, ${counter} + 1)`,
+      periodStart: sql`${start}`,
+    },
+  };
+}
+
+/**
  * Get or create user quota record
  */
 type EnsuredQuota = {
   usage: Record<string, number>;
 };
 
+/** A row's counters as they stand in `period`: none, if it was counted in another. */
+function usageIn(
+  row: { usage: unknown; periodStart: Date | null } | undefined,
+  period: Date | null
+): Record<string, number> {
+  if (!row) return {};
+  if (period && row.periodStart?.getTime() !== period.getTime()) return {};
+  return (row.usage as Record<string, number> | null) ?? {};
+}
+
 async function ensureUserQuota(
   userId: string,
   workspaceId: string,
-  plan: string
+  plan: string,
+  period: Date | null = currentPeriod()
 ): Promise<EnsuredQuota> {
   const scope = and(
     eq(userQuotas.userId, userId),
@@ -94,7 +156,7 @@ async function ensureUserQuota(
         .set({ plan, updatedAt: new Date() })
         .where(scope);
     }
-    return { usage: (existing[0].usage as Record<string, number>) ?? {} };
+    return { usage: usageIn(existing[0], period) };
   }
 
   // Two first calls race here: the second insert is a no-op, and that
@@ -114,7 +176,7 @@ async function ensureUserQuota(
   if (inserted.length > 0) return { usage: {} };
 
   const [row] = await db.select().from(userQuotas).where(scope).limit(1);
-  return { usage: (row?.usage as Record<string, number> | undefined) ?? {} };
+  return { usage: usageIn(row, period) };
 }
 
 /**
@@ -145,9 +207,10 @@ export async function consumeFeatureQuota(
   action: QuotaAction,
   costUsd: number = 0
 ): Promise<FeatureQuotaResult> {
-  await ensureUserQuota(userId, workspaceId, plan);
+  const period = currentPeriod();
+  await ensureUserQuota(userId, workspaceId, plan, period);
   const limit = getActionLimit(plan, action);
-  const counter = sql`COALESCE((${userQuotas.usage}->>${action}::text)::int, 0)`;
+  const { counter, set } = countOnce(action, period);
   const scope = and(
     eq(userQuotas.userId, userId),
     eq(userQuotas.workspaceId, workspaceId)
@@ -156,7 +219,7 @@ export async function consumeFeatureQuota(
   const [counted] = await db
     .update(userQuotas)
     .set({
-      usage: sql`COALESCE(${userQuotas.usage}, '{}'::jsonb) || jsonb_build_object(${action}::text, ${counter} + 1)`,
+      ...set,
       totalCostUsd: sql`${userQuotas.totalCostUsd} + ${costUsd}`,
       updatedAt: new Date(),
     })
@@ -176,7 +239,7 @@ export async function consumeFeatureQuota(
     return { ...result, allowed: true };
   }
 
-  const quota = await ensureUserQuota(userId, workspaceId, plan);
+  const quota = await ensureUserQuota(userId, workspaceId, plan, period);
   const used = Math.max(quota.usage[action] ?? 0, limit);
   return quotaResult(plan, action, used, limit);
 }
@@ -248,7 +311,7 @@ export async function recordFeatureUsage(
   await db
     .update(userQuotas)
     .set({
-      usage: sql`COALESCE(${userQuotas.usage}, '{}'::jsonb) || jsonb_build_object(${action}::text, COALESCE((${userQuotas.usage}->>${action}::text)::int, 0) + 1)`,
+      ...countOnce(action, currentPeriod()).set,
       totalCostUsd: sql`${userQuotas.totalCostUsd} + ${costUsd}`,
       updatedAt: new Date(),
     })

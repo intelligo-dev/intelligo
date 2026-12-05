@@ -36,7 +36,7 @@ export const QUICKSTART = [
     cmd: "pnpm db:migrate",
     note: "After `docker compose up -d` (or with your own DATABASE_URL in .env.local). The framework's schema, applied in one transaction — then drizzle-kit for the tables you add.",
     out: [
-      "✓ Applied 20 migration(s):",
+      "✓ Applied 21 migration(s):",
       "    0000_baseline",
       "    0001_reconcile_chain_built_databases",
       "    0002_webhook_claim_lease",
@@ -57,6 +57,7 @@ export const QUICKSTART = [
       "    0017_run_payer",
       "    0018_message_stop_reason",
       "    0019_two_factor",
+      "    0020_feature_quota_period",
     ],
   },
   {
