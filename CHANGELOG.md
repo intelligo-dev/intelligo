@@ -35,6 +35,7 @@ previous tag of its series.
 
 ### Fixed
 
+- **An owner whose account is scheduled for deletion no longer counts as an owner.** The account keeps its membership until it is purged, and `leaveWorkspace` and `deleteAccount` counted it: with two owners, one could delete their account and the other then leave or delete theirs, and after the purge the workspace had members and no owner, or nobody, with its subscription still running. Both now count only owners whose accounts are staying, so the last of them gets `sole_owner` and transfers ownership or deletes the workspace first.
 - **The route `intelligo add jobs` writes type-checks.** It compared the drain's list of unhandled kinds with a number, which `tsc` rejects, so an app failed its type-check until the line was edited by hand, and the warning for jobs left unfinished never fired for an unhandled kind. An app that has the route keeps its own: change `result.unhandled > 0` to `result.unhandled.length > 0` in `app/api/cron/jobs/route.ts`.
 
 ### Changed

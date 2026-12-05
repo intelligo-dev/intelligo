@@ -4,11 +4,31 @@
  * else owns a workspace.
  */
 
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@intelligo-dev/core/db";
-import { member, organization } from "@intelligo-dev/core/db/schema";
+import { member, organization, users } from "@intelligo-dev/core/db/schema";
 
 const ownerRole = sql`'owner' = ANY(string_to_array(replace(${member.role}, ' ', ''), ','))`;
+
+/**
+ * How many of a workspace's owners are staying. An owner whose account
+ * is scheduled for deletion keeps their membership until the account is
+ * purged, and is not counted: the workspace cannot be left to them.
+ */
+export async function countStayingOwners(workspaceId: string): Promise<number> {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(member)
+    .innerJoin(users, eq(users.id, member.userId))
+    .where(
+      and(
+        eq(member.organizationId, workspaceId),
+        ownerRole,
+        isNull(users.deletedAt)
+      )
+    );
+  return row?.count ?? 0;
+}
 
 /** How many workspaces the user is an owner of. */
 export async function countOwnedWorkspaces(userId: string): Promise<number> {
@@ -24,7 +44,10 @@ export type OwnedWorkspace = {
   name: string;
   /** Every member, the user included. */
   members: number;
-  /** Members with the owner role, the user included. */
+  /**
+   * Members with the owner role, the user included, whose accounts are
+   * staying: one scheduled for deletion is a member and not an owner.
+   */
   owners: number;
 };
 
@@ -43,9 +66,10 @@ export async function ownedWorkspaces(
     .select({
       organizationId: member.organizationId,
       members: sql<number>`count(*)::int`,
-      owners: sql<number>`count(*) filter (where ${ownerRole})::int`,
+      owners: sql<number>`count(*) filter (where ${ownerRole} and ${users.deletedAt} is null)::int`,
     })
     .from(member)
+    .innerJoin(users, eq(users.id, member.userId))
     .where(
       inArray(
         member.organizationId,
