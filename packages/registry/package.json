@@ -31,7 +31,7 @@
     "@mastra/ai-sdk": "^1.11.3",
     "@mastra/core": "^1.79.0",
     "@streamdown/cjk": "^1.0.4",
-    "@streamdown/code": "^1.1.1",
+    "@streamdown/code": "^2.0.1",
     "@streamdown/math": "^1.0.3",
     "@streamdown/mermaid": "^1.0.3",
     "@types/node": "^26.6.6",
