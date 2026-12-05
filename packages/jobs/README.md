@@ -201,7 +201,8 @@ retried starts with neither.
 
 `listJobs({ workspaceId, userId, kinds })` reads a workspace's jobs,
 newest first and whatever their status, 50 a call; `before` takes the
-`createdAt` of the last one for the next page. `getJob(id, { workspaceId,
+last job of a page for the next one, and jobs created at the same moment
+are neither repeated nor skipped. `getJob(id, { workspaceId,
 userId })` reads one, and is null for a job of another workspace or of
 another person. Leave `userId` out for work the whole workspace sees. Both
 are the read behind a "your work" page: a job is `pending`, `running`,
