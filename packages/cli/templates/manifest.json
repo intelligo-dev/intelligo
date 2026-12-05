@@ -188,7 +188,7 @@
     ]
   },
   "jobs": {
-    "templateVersion": "1.0.0",
+    "templateVersion": "1.0.1",
     "description": "A CRON_SECRET-gated GET /api/cron/jobs that drains the job queue with the handlers in lib/job-handlers.ts, which is yours to fill in — scheduled every minute, in vercel.json when the app has none",
     "cron": {
       "path": "/api/cron/jobs",

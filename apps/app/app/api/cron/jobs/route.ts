@@ -1,9 +1,13 @@
 /**
- * The job queue's drain: the route a scheduler calls so the jobs the
- * app enqueues are run.
+ * The job queue's drain: the route a scheduler calls so the jobs your
+ * code enqueues are run.
  *
- * The framework hosts no worker. A scheduler calls GET /api/cron/jobs
- * with `Authorization: Bearer $CRON_SECRET`:
+ * The framework hosts no worker. Mount a scheduler at GET /api/cron/jobs
+ * with `Authorization: Bearer $CRON_SECRET`, every minute. On Vercel,
+ * `intelligo add jobs` writes the `crons` entry to vercel.json when the
+ * app has none, and Vercel sends the header itself; Vercel Hobby runs a
+ * cron at most once a day, so there, or on any other host, call the
+ * route from a scheduler of your own —
  *
  *   curl -fsS -H "Authorization: Bearer $CRON_SECRET" \
  *     https://your-app.example/api/cron/jobs
@@ -13,6 +17,10 @@
  * A handler that throws puts its job back, a minute later per attempt,
  * and a job out of attempts is listed on the admin console's operations
  * page, with a retry button.
+ *
+ * The handlers are yours, in lib/job-handlers.ts. This file is yours
+ * too: raise `concurrency` when the jobs are independent, or drain a
+ * second queue beside it.
  */
 
 import { drain } from "@intelligo-dev/jobs";
