@@ -20,8 +20,8 @@
     "hash": "fe7cd6e09780631b3e77731ff0a7478c2e95bae5597b6f16e5df165126543779"
   },
   "jobs": {
-    "templateVersion": "1.0.0",
-    "hash": "cb2523ca96ac6d391731c6ea617e68c120bf9b296a0490804c46b2920b575510"
+    "templateVersion": "1.0.1",
+    "hash": "4defe8aa5113ad35965766dc6d4c9541d3ac059d79a2c3c5fd8d18372d9e8c46"
   },
   "vitest": {
     "templateVersion": "1.0.0",
