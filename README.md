@@ -151,7 +151,7 @@ Pages do not come in a package. They arrive as registry **blocks** — pages, th
 | `pricing`          | `checkout`           | `billing-settings`    | `usage`                   |
 | `feature-gating`   | `trial-banner`       | `payment-poll`        | `artifacts`               |
 | `chat`             | `chat-panel`         | `chat-widget`         | `chat-share`              |
-| `admin-console`    |                      |                       |                           |
+| `summaries`        | `admin-console`      |                       |                           |
 
 Browse them running at [intelligo.dev/blocks](https://intelligo.dev/blocks), and the design system's components — AI message parts, motion patterns, restyled primitives — at [intelligo.dev/components](https://intelligo.dev/components).
 

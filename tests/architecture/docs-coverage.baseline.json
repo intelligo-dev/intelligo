@@ -252,13 +252,11 @@
     "classifyDocumentTitle",
     "clearDocumentPatternRegistry",
     "deleteDocumentVersions",
-    "getDocument",
     "getDocumentVersions",
     "getUserDocuments",
     "isDocumentServiceError",
     "isProductDocument",
     "listRegisteredDocumentPatterns",
-    "saveDocument",
     "DOCUMENT_LIMITS",
     "DocumentServiceError"
   ],
@@ -333,7 +331,6 @@
     "getRequestHeaders",
     "hasRequestContextSource",
     "resolveTimeZone",
-    "runInBackground",
     "withRequestHeaders",
     "RequestContextUnavailableError"
   ],

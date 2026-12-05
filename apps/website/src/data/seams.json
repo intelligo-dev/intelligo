@@ -55,6 +55,9 @@
   "artifacts": [
     "lib/document-patterns.ts"
   ],
+  "summaries": [
+    "lib/summary-config.ts"
+  ],
   "privacy-settings": [
     "lib/privacy-export.ts"
   ],

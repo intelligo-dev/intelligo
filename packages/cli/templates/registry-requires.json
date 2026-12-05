@@ -29,6 +29,7 @@
     "lib/dashboard-panels.tsx": "the product's panels on the dashboard",
     "lib/privacy-export.ts": "what the product adds to a person's data export",
     "lib/document-patterns.ts": "artifact detection",
+    "lib/summary-config.ts": "what a summary costs and how long a text it takes",
     "lib/chat-model.ts": "the deployment's model",
     "lib/chat-models.ts": "the models the composer offers",
     "lib/chat-renderers.tsx": "tool-call renderers",
@@ -61,6 +62,7 @@
     "lib/dashboard-panels.tsx": "server",
     "lib/privacy-export.ts": "server",
     "lib/document-patterns.ts": "server",
+    "lib/summary-config.ts": "client",
     "lib/chat-model.ts": "server",
     "lib/chat-models.ts": "server",
     "lib/chat-renderers.tsx": "client",
@@ -190,6 +192,12 @@
       "marker": "app/[locale]/(app)/artifacts/page.tsx",
       "items": ["route-error"],
       "files": ["i18n/navigation"]
+    },
+    "summaries": {
+      "marker": "app/[locale]/(app)/summaries/page.tsx",
+      "items": ["chat", "pricing", "route-error"],
+      "files": ["i18n/navigation", "lib/intelligo"],
+      "exports": { "lib/intelligo": ["composeIntelligo", "executions"] }
     },
     "privacy-settings": {
       "marker": "app/[locale]/(app)/settings/privacy/page.tsx",

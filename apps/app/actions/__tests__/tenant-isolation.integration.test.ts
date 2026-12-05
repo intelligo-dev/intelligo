@@ -495,6 +495,16 @@ const CASES: Record<string, Case> = {
     why: "ends the caller's own other sessions",
   },
 
+  "summaries#startSummary": {
+    kind: "self",
+    why: "stores the caller's own text and queues a job in the caller's workspace",
+    args: () => [{ title: "Notes", text: "A text to summarise." }],
+  },
+  "summaries#listSummaries": {
+    kind: "self",
+    why: "lists the jobs the caller asked for, in the caller's workspace",
+  },
+
   "team#inviteMember": {
     kind: "self",
     why: "invites into the caller's own workspace",

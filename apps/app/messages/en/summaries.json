@@ -1,0 +1,50 @@
+{
+  "page": {
+    "title": "Summaries",
+    "heading": "Summaries",
+    "description": "Give it a text and get a summary back as a document. The work runs in the background, so you can leave and come back.",
+    "unavailableTitle": "Summaries unavailable"
+  },
+  "summaryTitle": "Summary: {title}",
+  "form": {
+    "title": "Summarise a text",
+    "description": "Paste the text or choose a text file. It is charged by the page when the summary is written.",
+    "titleLabel": "Title",
+    "titlePlaceholder": "Quarterly report",
+    "textLabel": "Text",
+    "textPlaceholder": "Paste the text to summarise",
+    "chooseFile": "Choose a file",
+    "costHint": "{price} a page.",
+    "cost": "{pages, plural, one {# page} other {# pages}} · {price}",
+    "tooLong": "The text is longer than {max} characters.",
+    "submit": "Summarise",
+    "starting": "Starting…"
+  },
+  "list": {
+    "title": "Your summaries",
+    "emptyTitle": "No summaries yet",
+    "emptyDescription": "The texts you summarise show up here, finished or not.",
+    "charged": "{pages, plural, one {# page} other {# pages}} · {price}",
+    "open": "Open",
+    "refused": "Not written: the workspace does not have enough credit.",
+    "failed": "Not written: something went wrong.",
+    "status": {
+      "pending": "Waiting",
+      "running": "Running",
+      "succeeded": "Written",
+      "failed": "Failed",
+      "refused": "Not written"
+    },
+    "stage": {
+      "reading": "Reading",
+      "writing": "Writing",
+      "saving": "Saving"
+    }
+  },
+  "actions": {
+    "invalidTitle": "Give the text a title of up to 120 characters.",
+    "emptyText": "Add the text to summarise.",
+    "textTooLong": "The text is too long to summarise.",
+    "genericError": "Something went wrong. Please try again."
+  }
+}

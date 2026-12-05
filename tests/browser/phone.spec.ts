@@ -42,6 +42,7 @@ test.describe("on a phone", () => {
     "/chat",
     "/usage",
     "/artifacts",
+    "/summaries",
     "/settings/profile",
     "/settings/workspace",
     "/settings/team",

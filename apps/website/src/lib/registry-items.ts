@@ -63,7 +63,14 @@ const GROUPS: Record<RegistryGroup, string[]> = {
     "feature-gating",
     "payment-poll",
   ],
-  AI: ["chat", "chat-panel", "chat-widget", "chat-share", "artifacts"],
+  AI: [
+    "chat",
+    "chat-panel",
+    "chat-widget",
+    "chat-share",
+    "artifacts",
+    "summaries",
+  ],
 };
 
 /** What each block needs installed first: packages/registry/requires.json, the file CI installs from. */

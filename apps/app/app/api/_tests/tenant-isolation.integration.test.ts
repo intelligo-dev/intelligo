@@ -131,6 +131,9 @@ const ROUTE_CASES: Record<string, { covers: string } | { excluded: string }> = {
   "cron/maintenance#GET": {
     covers: "no bearer, a wrong one, one a character short",
   },
+  "cron/jobs#GET": {
+    covers: "no bearer, a wrong one, one a character short",
+  },
   "health#GET": {
     covers: "open to anyone, and says one word and nothing else",
   },
@@ -381,6 +384,7 @@ d("route handlers refuse another workspace's ids", () => {
   it("the cron routes refuse no bearer, a wrong one, and one a character short", async () => {
     for (const key of [
       "cron/maintenance#GET",
+      "cron/jobs#GET",
       "payments/local/settle#GET",
       "health/detail#GET",
     ]) {

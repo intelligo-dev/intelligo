@@ -26,6 +26,7 @@
     "@intelligo-dev/chat": "workspace:*",
     "@intelligo-dev/core": "workspace:*",
     "@intelligo-dev/executions": "workspace:*",
+    "@intelligo-dev/jobs": "workspace:*",
     "@intelligo-dev/next": "workspace:*",
     "@mastra/ai-sdk": "^1.11.3",
     "@mastra/core": "^1.79.0",
