@@ -300,6 +300,21 @@ describe("release.yml", () => {
     expect(condition).toContain("needs.publish.result == 'success'");
     expect(condition).toContain("!contains(needs.verify.outputs.version, '-')");
   });
+
+  it("hands the site's deploy credentials to the step that deploys, and no other", () => {
+    const deploy = job(release, "deploy-site");
+    const upload = step(release, "Deploy");
+    const holds = (text: string) =>
+      [...text.matchAll(/^\s*CLOUDFLARE_\w+: \$\{\{ secrets\.\w+ \}\}$/gm)]
+        .length;
+
+    // The install and the build run dependencies' own scripts; only
+    // the upload needs the token.
+    expect(holds(upload)).toBe(2);
+    expect(holds(deploy)).toBe(2);
+    expect(upload).toContain("wrangler deploy");
+    expect(upload).not.toMatch(/pnpm (?:install|turbo)/);
+  });
 });
 
 describe("the next channel", () => {
@@ -360,7 +375,7 @@ describe("release/X.Y branches", () => {
       'node apps/website/scripts/sync-framework.mjs --release "$VERSION"'
     );
     expect(deploy.indexOf("- name: Build the release's pages")).toBeLessThan(
-      deploy.indexOf("name: Build and deploy")
+      deploy.indexOf("name: Build the site")
     );
     const warning = step(release, "Forward-port");
     expect(warning).toContain(
