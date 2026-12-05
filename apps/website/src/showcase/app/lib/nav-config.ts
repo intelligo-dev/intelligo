@@ -13,6 +13,7 @@ import {
   CreditCard,
   FileText,
   LayoutDashboard,
+  ListChecks,
   MessageSquare,
 } from "lucide-react";
 
@@ -27,6 +28,7 @@ export const navItems: NavItem[] = [
   },
   { titleKey: "sidebar.nav.chat", href: "/chat", icon: MessageSquare },
   { titleKey: "sidebar.nav.artifacts", href: "/artifacts", icon: FileText },
+  { titleKey: "sidebar.nav.summaries", href: "/summaries", icon: ListChecks },
 ];
 
 /** The user menu: the account's own pages. */

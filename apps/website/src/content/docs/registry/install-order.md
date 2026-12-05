@@ -33,9 +33,10 @@ pnpm exec shadcn add @intelligo/profile-settings
 pnpm exec shadcn add @intelligo/onboarding
 pnpm exec shadcn add @intelligo/dashboard
 pnpm exec shadcn add @intelligo/artifacts
+pnpm exec shadcn add @intelligo/chat
+pnpm exec shadcn add @intelligo/summaries
 pnpm exec shadcn add @intelligo/privacy-settings
 pnpm exec shadcn add @intelligo/security-settings
-pnpm exec shadcn add @intelligo/chat
 pnpm exec shadcn add @intelligo/chat-panel
 pnpm exec shadcn add @intelligo/chat-widget
 pnpm exec shadcn add @intelligo/chat-share
@@ -67,9 +68,10 @@ pnpm exec shadcn add @intelligo/admin-console
 | [onboarding](/blocks/onboarding) | [route-error](/blocks/route-error) | `i18n/navigation` | — |
 | [dashboard](/blocks/dashboard) | [route-error](/blocks/route-error) | `i18n/navigation` | — |
 | [artifacts](/blocks/artifacts) | [route-error](/blocks/route-error) | `i18n/navigation` | — |
+| [chat](/blocks/chat) | [route-error](/blocks/route-error) | `hooks/use-mobile`, `i18n/navigation`, `i18n/routing`, `lib/intelligo`, `lib/utils` | — |
+| [summaries](/blocks/summaries) | [chat](/blocks/chat), [pricing](/blocks/pricing), [route-error](/blocks/route-error) | `i18n/navigation`, `lib/intelligo` | — |
 | [privacy-settings](/blocks/privacy-settings) | [route-error](/blocks/route-error) | — | — |
 | [security-settings](/blocks/security-settings) | [route-error](/blocks/route-error) | `i18n/navigation` | — |
-| [chat](/blocks/chat) | [route-error](/blocks/route-error) | `hooks/use-mobile`, `i18n/navigation`, `i18n/routing`, `lib/intelligo`, `lib/utils` | — |
 | [chat-panel](/blocks/chat-panel) | [chat](/blocks/chat) | `lib/utils` | — |
 | [chat-widget](/blocks/chat-widget) | [chat](/blocks/chat) | `i18n/navigation`, `lib/utils` | — |
 | [chat-share](/blocks/chat-share) | [chat](/blocks/chat) | `i18n/navigation` | — |

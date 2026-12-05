@@ -574,6 +574,21 @@ Call this exactly once, from your composition root: calling it from a
 request-scoped file (an action, a page) would push duplicate entries
 onto the same in-memory registry.
 
+## [summaries](/blocks/summaries)
+
+### `lib/summary-config.ts`
+
+Bundled for the browser: no server imports, no secrets. Exports `SUMMARY_PAGE_CHARS`, `SUMMARY_MAX_CHARS`, `SUMMARY_TITLE_MAX_CHARS`, `SUMMARY_PRICE_PER_PAGE`, `summaryPages`, `summaryPrice`. [source](https://github.com/intelligo-dev/intelligo/blob/main/packages/registry/base/summaries/lib/summary-config.ts)
+
+What a summary costs and how long a text it takes. Read by the form,
+to say the price before the work is started, and by the job that
+charges it, so the two cannot disagree.
+
+A summary is priced by the pages of the text it reads, not by the
+model's tokens: the price is known when the work is asked for, held
+when the job starts, and charged when the summary is saved. Change
+the numbers here to change what the feature costs.
+
 ## [privacy-settings](/blocks/privacy-settings)
 
 ### `lib/privacy-export.ts`

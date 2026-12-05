@@ -7,7 +7,8 @@
     "nav": {
       "dashboard": "Dashboard",
       "chat": "Chat",
-      "artifacts": "Artifacts"
+      "artifacts": "Artifacts",
+      "summaries": "Summaries"
     }
   },
   "userMenu": {

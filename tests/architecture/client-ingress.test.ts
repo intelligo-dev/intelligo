@@ -95,6 +95,7 @@ const ACTIONS: Record<string, Check> = {
   "pricing/actions.ts createCheckoutSession.input": "object",
   "pricing/actions.ts createCreditPurchaseSession.input": "object",
   "profile-settings/actions.ts updateProfile.input": "object",
+  "summaries/actions.ts startSummary.input": "object",
   "team-settings/actions.ts inviteMember.input": "object",
   "team-settings/actions.ts updateMemberRole.input": "object",
   "usage/actions.ts getUsagePeriodSummary.period": "choice",

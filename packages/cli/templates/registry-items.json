@@ -92,6 +92,10 @@
       "title": "Artifacts",
       "description": "Browse and manage AI-generated document artifacts: filterable list, full-content preview, copy-to-clipboard, and version delete, backed by the framework's document persistence service."
     },
+    "summaries": {
+      "title": "Summaries",
+      "description": "A feature that is not a conversation: a text goes in, a background job summarises it for a price per page, and the result is saved as a document. The page starts the work and lists the caller's own with its stage, result and charge."
+    },
     "privacy-settings": {
       "title": "Privacy Settings",
       "description": "GDPR-style data export, a read-only memory-audit trail, and per-category fact listing with delete, backed by the framework's identity service."

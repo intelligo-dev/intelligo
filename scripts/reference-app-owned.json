@@ -23,6 +23,8 @@
     "lib/__tests__/chat-config.test.ts": "the reference app's tests",
     "lib/__tests__/chat-server-config.test.ts": "the reference app's tests",
     "app/api/cron/maintenance/route.ts": "the app's maintenance cron",
+    "app/api/cron/jobs/route.ts": "the job queue's drain, as `intelligo add jobs` writes it",
+    "lib/job-handlers.ts": "the app's job handlers: the summaries item's",
     "components/shell/header-extras.tsx": "the app's shell header binding",
     "vercel.json": "the reference app's deployment: migrations before the build (the CLI's bin is unbuilt in a fresh clone), and the maintenance cron"
   }

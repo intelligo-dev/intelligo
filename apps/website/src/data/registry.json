@@ -2793,6 +2793,92 @@
       }
     },
     {
+      "name": "summaries",
+      "type": "registry:block",
+      "title": "Summaries",
+      "description": "A feature that is not a conversation: a text goes in, a background job summarises it for a price per page, and the result is saved as a document. The page starts the work and lists the caller's own with its stage, result and charge.",
+      "registryDependencies": [
+        "@intelligo/button",
+        "card",
+        "@intelligo/input",
+        "label",
+        "skeleton",
+        "@intelligo/spinner",
+        "@intelligo/textarea",
+        "@intelligo/page-header",
+        "@intelligo/status-badge"
+      ],
+      "dependencies": [
+        "@intelligo-dev/auth",
+        "@intelligo-dev/core",
+        "@intelligo-dev/executions",
+        "@intelligo-dev/jobs",
+        "@intelligo-dev/next",
+        "ai",
+        "lucide-react",
+        "server-only",
+        "next-intl",
+        "zod"
+      ],
+      "files": [
+        {
+          "path": "base/summaries/page.tsx",
+          "type": "registry:page",
+          "target": "app/[locale]/(app)/summaries/page.tsx"
+        },
+        {
+          "path": "base/summaries/loading.tsx",
+          "type": "registry:page",
+          "target": "app/[locale]/(app)/summaries/loading.tsx"
+        },
+        {
+          "path": "base/summaries/error.tsx",
+          "type": "registry:page",
+          "target": "app/[locale]/(app)/summaries/error.tsx"
+        },
+        {
+          "path": "base/summaries/actions.ts",
+          "type": "registry:file",
+          "target": "actions/summaries.ts"
+        },
+        {
+          "path": "base/summaries/lib/summaries.ts",
+          "type": "registry:file",
+          "target": "lib/summaries.ts"
+        },
+        {
+          "path": "base/summaries/lib/summary-config.ts",
+          "type": "registry:file",
+          "target": "lib/summary-config.ts"
+        },
+        {
+          "path": "base/summaries/components/summaries-panel.tsx",
+          "type": "registry:component",
+          "target": "components/summaries/summaries-panel.tsx"
+        },
+        {
+          "path": "base/summaries/components/summary-form.tsx",
+          "type": "registry:component",
+          "target": "components/summaries/summary-form.tsx"
+        },
+        {
+          "path": "base/summaries/components/summary-list.tsx",
+          "type": "registry:component",
+          "target": "components/summaries/summary-list.tsx"
+        },
+        {
+          "path": "base/summaries/messages/en.json",
+          "type": "registry:file",
+          "target": "messages/en/summaries.json"
+        },
+        {
+          "path": "base/summaries/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/summaries.json"
+        }
+      ]
+    },
+    {
       "name": "privacy-settings",
       "type": "registry:block",
       "title": "Privacy Settings",

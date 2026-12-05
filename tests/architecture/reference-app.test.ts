@@ -153,3 +153,18 @@ describe("the maintenance route", () => {
     ).toEqual([]);
   });
 });
+
+describe("the jobs route", () => {
+  it("is the file `intelligo add jobs` writes", () => {
+    // The reference app's copy is the one place in this repository where
+    // the template is type-checked and built.
+    expect(
+      readFileSync(path.join(APP, "app/api/cron/jobs/route.ts"), "utf8")
+    ).toBe(
+      readFileSync(
+        path.join(ROOT, "packages/cli/templates/jobs/jobs-route.ts.tpl"),
+        "utf8"
+      )
+    );
+  });
+});

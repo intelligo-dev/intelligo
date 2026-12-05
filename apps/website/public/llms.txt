@@ -59,6 +59,7 @@ Every docs page below is also served as Markdown: the same URL with `.md` append
 - [Errors and logging](https://intelligo.dev/docs/guides/errors-and-logging): Read one request's log lines together, log a failed Server Action, send every line to your error tracker, and find the run a ticket quotes.
 - [Background jobs](https://intelligo.dev/docs/guides/background-jobs): Put work on the Postgres queue, write its handler, drain it from a scheduled route, and retry what failed, with no Redis and no worker to host.
 - [Upgrading](https://intelligo.dev/docs/guides/upgrading): Move an app to the newest release in the order the upgrade is done: packages, database, installed pages, your own files, then the checks.
+- [Build your first feature](https://intelligo.dev/docs/guides/first-feature): A feature that is not a conversation. A page takes a text, a background job summarises it for a price per page, and the result is there on return.
 
 ## Security
 
@@ -99,6 +100,7 @@ Product pages installed into a Next.js app as your own source: `pnpm exec shadcn
 - [Onboarding](https://intelligo.dev/blocks/onboarding): A generic multi-step onboarding wizard driven by a consumer-owned steps config: text and single-select-card fields, a completion screen, skip, and back/next - backed by the framework's onboarding service (durable step progress, no vertical-specific UI).
 - [Dashboard](https://intelligo.dev/blocks/dashboard): An AI-first workspace home: a hero and a real composer centred as one unit, starter chips that fill it, and a resume affordance for unfinished work — and nothing else, because history belongs to the sidebar and spend to /usage.
 - [Artifacts](https://intelligo.dev/blocks/artifacts): Browse and manage AI-generated document artifacts: filterable list, full-content preview, copy-to-clipboard, and version delete, backed by the framework's document persistence service.
+- [Summaries](https://intelligo.dev/blocks/summaries): A feature that is not a conversation: a text goes in, a background job summarises it for a price per page, and the result is saved as a document.
 - [Privacy Settings](https://intelligo.dev/blocks/privacy-settings): GDPR-style data export, a read-only memory-audit trail, and per-category fact listing with delete, backed by the framework's identity service.
 - [Security Settings](https://intelligo.dev/blocks/security-settings): Change the password while signed in, and see and end the sessions an account is signed in from, backed by the framework's account security service.
 - [Chat](https://intelligo.dev/blocks/chat): A ChatGPT-level AI chat surface: a streaming thread with edit, regenerate and response versions, attachments, a model picker, reasoning, sources, tool cards and human-in-the-loop approvals, agent activity for Mastra and eve turns, a canvas beside the chat for documents a tool streams, a sidebar with pinned and dated groups, share links and feedback — on a two-line Route Handler that binds @intelligo-dev/chat's transport (auth, rate limit, feature gate, persistence, the execution boundary) to consumer-owned config (lib/chat-server-config.ts).
