@@ -161,7 +161,8 @@ jobs:
       # bill_to to usage_records and to executions. 0018 adds nullable
       # stop_reason and stop_code to messages. 0019 adds one table,
       # two_factor, and a nullable two_factor_enabled to users with a
-      # default.
+      # default. 0020 adds a nullable period_start to user_quotas, which
+      # nothing reads until a product says its feature limits are monthly.
       #
       # Raising it again: confirm `intelligo migrate --check` reports
       # zero pending, then raise FROZEN_AT in the same commit as the
@@ -169,7 +170,7 @@ jobs:
       - name: The migration chain is frozen
         run: |
           set -euo pipefail
-          FROZEN_AT=20
+          FROZEN_AT=21
           entries=$(node -p "require('./packages/core/src/db/migrations/meta/_journal.json').entries.length")
           echo "journal has $entries entries, frozen at $FROZEN_AT"
           if [ "$entries" -gt "$FROZEN_AT" ]; then
