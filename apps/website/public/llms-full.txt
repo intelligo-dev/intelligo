@@ -450,7 +450,7 @@ A workspace spends from three pools, all in the deployment's billing currency.
 | Top-up balance | Credit bundles bought through checkout; the Stripe webhook adds each bundle's `grant`                                                   | `credit_balances`                |
 | Trial grant    | `registerTrialConfig` in the composition root, provisioned by `provisionTrialCredits` from `lib/workspace-bootstrap.ts`; off by default | `trial_credits`                  |
 
-Admission sums all three. Settlement charges the plan allowance first and sends whatever is left to exactly one other pool: the top-up balance, or the trial grant when the turn was admitted on trial credits and the grant still covers the remainder. The trial is the fallback, used only when allowance plus top-ups cannot cover a turn. `SettlementOutcome` reports the split, and `charged` always equals `plan` + `topup` + `trial`.
+Admission sums all three. Settlement charges in the same order: the plan allowance first, then the top-up balance up to what it holds, then the trial grant up to what it holds. A shortfall none of them covers is recorded against the top-up. The trial is the fallback, used only when allowance plus top-ups cannot cover a turn. `SettlementOutcome` reports the split, and `charged` always equals `plan` + `topup` + `trial`.
 
 The allowance is counted per calendar month, in UTC, so every host agrees on where a month starts. `monthly_usage` holds one row per workspace per month, a new month starts from zero, and unused allowance does not carry over. `resetMonthlyQuota`, which the Stripe webhook calls on `invoice.paid`, creates the current month's row when it is missing; it does not clear a row that exists. Top-ups and the trial grant do not reset.
 
@@ -460,7 +460,7 @@ A plan's `monthlyAllowance` must name the billing currency. If it names another,
 
 [The execution boundary](/docs/concepts/execution-boundary) describes the lifecycle. In money terms, with the scaffold's bindings:
 
-1. **Admit.** `checkEntitlement` calls `reserveQuota`. Under a per-workspace lock it reads the pools, subtracts other active reservations, and compares what remains with `estimateWorstCaseCharge`: the model's `maxOutputTokens` against a 16,000-token input budget. If the turn fits, it inserts a reservation for that amount. On `google/gemini-2.5-flash` at the defaults the hold is about $0.10.
+1. **Admit.** `checkEntitlement` calls `reserveQuota`. Under a per-workspace lock it reads the pools, subtracts other active reservations, and compares what remains with `estimateWorstCaseCharge`: the prompt, plus the model's `maxOutputTokens`, for each step held. The chat passes its estimate of the turn's prompt; a caller that passes no workload is held for a 16,000-token prompt. If the turn fits, it inserts a reservation for that amount. On `google/gemini-2.5-flash` with no workload the hold is about $0.10.
 2. **Settle.** `settleUsage` calls `recordTokenUsage`, which prices the real tokens with `chargeFor`, writes a `usage_records` row, debits the pools and settles the reservation in one transaction.
 3. **Fail.** `releaseHold` calls `releaseReservation`. Nothing is charged. A reservation nobody settles stops counting after ten minutes (`RESERVATION_TTL_MS`).
 
@@ -2330,6 +2330,13 @@ verified. `authClient.twoFactor` carries the calls. With
 `PLATFORM_ADMIN_REQUIRE_2FA=true`, `requirePlatformAdmin()` refuses an admin
 who has not turned it on.
 
+The code is asked for at a password sign-in. A sign-in through Google, GitHub
+or a generic OAuth provider is not asked for it: the provider's own second
+step is what covers that sign-in. The admin flag checks that the account has
+two-step sign-in on, not which way the session signed in, so a deployment
+that requires it of admins either has them use a provider that enforces a
+second step or offers them password sign-in only.
+
 An admin acting as a user reads and changes nothing of this: the password, the
 email, the account's deletion, its sessions and its second step answer 403 to
 an impersonated session.
@@ -3076,7 +3083,7 @@ A turn the product itself will not run is refused by throwing
 import { ChatTurnRefusal } from "@intelligo-dev/chat";
 
 prepareMessages: async (turn, messages) => {
-  if (!(await profileComplete(turn.actor))) {
+  if (!(await profileComplete(turn.workspaceId, turn.userId))) {
     throw new ChatTurnRefusal({
       reasonCode: "profile_incomplete",
       message: t("chat.completeProfileFirst"),
@@ -3626,15 +3633,25 @@ Recurring work is a handler that enqueues its own next run:
 
 ```ts
 "digest.daily": async (job) => {
-  await sendDailyDigests();
+  // The next run first, so a failure below does not end the schedule.
+  const next = new Date(Date.now() + 24 * 60 * 60_000);
   await enqueue({
     kind: "digest.daily",
     workspaceId: null,
     payload: {},
-    runAt: new Date(Date.now() + 24 * 60 * 60_000),
+    runAt: next,
+    // Keyed by the day it runs: a retry of this run, or a second seed,
+    // finds that day's job waiting and adds none.
+    dedupeKey: next.toISOString().slice(0, 10),
   });
+  await sendDailyDigests();
 },
 ```
+
+The first run is one `enqueue` of the same kind with a key for its day, from
+a deploy step or a script. A run that fails all its attempts is marked
+`failed` and enqueues nothing more by itself, which is why the next run is
+added before the work.
 
 In development, call the route by hand or in a loop:
 `curl -H "Authorization: Bearer $CRON_SECRET" localhost:4002/api/cron/jobs`.
@@ -3947,10 +3964,22 @@ import { runWithExecution } from "@intelligo-dev/mastra";
 import { executions } from "@/lib/intelligo";
 
 const result = await runWithExecution(
-  { executions, workspaceId, userId, capability: "support.reply" },
+  {
+    executions,
+    workspaceId,
+    userId,
+    capability: "support.reply",
+    // The registered model the agent is built on: the hold is sized for
+    // it and the run is priced against it.
+    model: "anthropic/claude-haiku-5-5",
+  },
   () => supportAgent.generate(messages) // native Mastra, untouched
 );
 ```
+
+Name the `model`. Without it the run is settled against the id the provider
+reports, which is not a registered one, and a billing port that prices by
+model cannot settle it: the agent has run and the execution stays unsettled.
 
 `runWithExecution` opens an execution, runs the agent and settles what it
 cost, reading usage and the model from whatever shape the provider reported.
@@ -3976,7 +4005,13 @@ the native stream at once, with the two ways a stream finishes:
 import { streamWithExecution } from "@intelligo-dev/mastra";
 
 const { stream, settle, abort } = await streamWithExecution(
-  { executions, workspaceId, userId, capability: "support.reply" },
+  {
+    executions,
+    workspaceId,
+    userId,
+    capability: "support.reply",
+    model: "anthropic/claude-haiku-5-5",
+  },
   () => supportAgent.stream(messages)
 );
 ```
@@ -4535,12 +4570,19 @@ Outside the chat, `@intelligo-dev/mastra` brackets a native Mastra call without 
 import { runWithExecution } from "@intelligo-dev/mastra";
 
 const result = await runWithExecution(
-  { executions, workspaceId, userId, capability: "support.reply" },
+  {
+    executions,
+    workspaceId,
+    userId,
+    capability: "support.reply",
+    // The registered model the agent is built on.
+    model: "anthropic/claude-haiku-5-5",
+  },
   () => supportAgent.generate(messages), // native Mastra, untouched
 );
 ```
 
-A refusal throws `ExecutionRefusedError`, so it can't be mistaken for an empty result. `streamWithExecution` does the same for streams.
+`model` sizes the hold and is what the run is priced against; without it the run is settled against the provider's own id, which has no registered price. A refusal throws `ExecutionRefusedError`, so it can't be mistaken for an empty result. `streamWithExecution` does the same for streams.
 
 ## Anywhere else
 
@@ -4694,10 +4736,10 @@ export function getChatModel(modelId: string): LanguageModel {
 
 Every turn is priced twice, with the `BillingRate` your composition root declared through `ensureBillingSettingsRow`: `currency`, `usdRateMicros` (what one USD costs in that currency) and `marginBp`, where `DEFAULT_MARGIN_BP` is `40_000`, meaning 4× provider cost.
 
-1. **Admission.** `estimateWorstCaseCharge(modelId, rate)` prices a 16,000-token input budget plus the entry's `maxOutputTokens`, and that amount is held. If the workspace cannot cover it, the turn is refused with `insufficient_credits`.
+1. **Admission.** `estimateWorstCaseCharge(modelId, rate, workload)` prices the most the run may spend: the prompt, at the cache-write rate when that is the higher one, plus the entry's `maxOutputTokens`, for each step held. The chat passes its estimate of the turn's prompt and holds a tool loop one step at a time; a caller that passes no workload is held for a 16,000-token prompt. That amount is held. If the workspace cannot cover it, the turn is refused with `insufficient_credits`.
 2. **Settlement.** `chargeFor(modelId, inputTokens, outputTokens, rate)` takes the run's actual usage and returns `providerCost` in USD and `charged` in your currency: provider cost × margin, converted at your rate, each step rounded up to a whole micro.
 
-On `anthropic/claude-sonnet-4-6`, a turn of 1,200 input and 400 output tokens costs 1,200 × 3 + 400 × 15 = 9,600 micros (USD 0.0096) and is charged 38,400 micros at 4×. Its worst case is 16,000 × 3 + 8,000 × 15 = 168,000 micros, held as USD 0.672. That is more than the scaffold's Free plan allowance of USD 0.50, so gate expensive models to a plan that can fund them, or register them with a lower `maxOutputTokens`. The registry value also caps what the model may write in one step, so the hold is a real ceiling; `agent.generation.maxOutputTokens` in `lib/chat-server-config.ts` overrides it.
+On `anthropic/claude-sonnet-4-6`, a turn of 1,200 input and 400 output tokens costs 1,200 × 3 + 400 × 15 = 9,600 micros (USD 0.0096) and is charged 38,400 micros at 4×. Its hold in the chat, for a prompt estimated at 1,200 tokens, is 1,200 × 3.75 (the cache-write rate) + 8,000 × 15 = 124,500 micros, held as USD 0.498; with no workload it is 16,000 × 3.75 + 8,000 × 15 = 180,000 micros, held as USD 0.72. The first is nearly the whole of the scaffold's Free plan allowance of USD 0.50 and the second is more than it, so gate expensive models to a plan that can fund them, or register them with a lower `maxOutputTokens`. The registry value also caps what the model may write in one step, so the hold is a real ceiling; `agent.generation.maxOutputTokens` in `lib/chat-server-config.ts` overrides it.
 
 ## Next
 
@@ -4898,10 +4940,12 @@ registerTrialConfig(PRODUCT_SLUG, {
   durationDays: 14,
   warningThreshold: 0.2,
   reminderDaysBeforeExpiry: 3,
+  // The plan a workspace is on while the trial runs: a slug from PLANS.
+  planSlug: "pro",
 });
 ```
 
-`grant` funds execution and must be in your billing currency; `initialCredits` is a display figure. Then grant it in `lib/workspace-bootstrap.ts`: replace the body of `onWorkspaceCreated` with `await provisionTrialCredits({ workspaceId, email })`.
+`planSlug` is `pro` when omitted. A catalogue with no plan of that slug must name one of its own: a trial on a slug the feature matrix does not hold is denied every feature. `grant` funds execution and must be in your billing currency; `initialCredits` is a display figure. Then grant it in `lib/workspace-bootstrap.ts`: replace the body of `onWorkspaceCreated` with `await provisionTrialCredits({ workspaceId, email })`.
 
 ## Set rate limits
 
@@ -5279,6 +5323,8 @@ The installed switcher calls `authClient.organization.setActive({ organizationId
 
 The first time a user gets a workspace, `ensureUserWorkspace` calls `onWorkspaceCreated` from `lib/workspace-bootstrap.ts` — the place for trial credits or a welcome notification. See [Config seams](/docs/registry/config-seams).
 
+The hook runs for each workspace that is created, not once per person: someone left with no workspace (an account restored after its deletion was scheduled, a member removed from the only workspace they had) gets a new personal one on their next page, and the hook with it. `provisionTrialCredits` allows for that, since it counts trials by email address and grants three at most, and its record outlives the workspace. A grant of your own in the hook should be keyed to the person in the same way.
+
 ## Platform admins
 
 A platform admin is a row, not a workspace role: `users.role` holds `platform-admin`. List emails in `PLATFORM_ADMIN_EMAILS`, comma-separated; `requirePlatformAdmin()` promotes a listed user into the column the first time it runs, and throws `"Insufficient permissions"` for anyone with neither. The allowlist counts a verified address only; on a development machine with no email provider, verify through the link the console provider logs, or run `intelligo admin grant <email>`, which writes the column directly. Never gate a cross-workspace surface on `owner`: every signup owns a workspace.
@@ -5406,7 +5452,7 @@ In Stripe, add an endpoint at `NEXT_PUBLIC_APP_URL` + `/api/webhooks/stripe` and
 pnpm exec intelligo add maintenance
 ```
 
-This writes `app/api/cron/maintenance/route.ts`, which is yours to extend. One `GET` does nine things:
+This writes `app/api/cron/maintenance/route.ts`, which is yours to extend. One `GET` does eleven things:
 
 | Step                                                 | Effect                                                                                                      |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -5418,13 +5464,15 @@ This writes `app/api/cron/maintenance/route.ts`, which is yours to extend. One `
 | `pruneJobs`                                          | Deletes finished jobs older than a week                                                                     |
 | `pruneNotifications`                                 | Deletes read notifications older than 90 days                                                               |
 | `purgeDeletedAccounts`                               | Removes accounts whose deletion grace period has ended, after `eraseActorFromAuditEvents` forgets the actor |
+| `pruneExpiredAuthRows`                               | Deletes sessions and verification tokens that expired more than a week ago                                  |
 | `sweepAttachments`                                   | With a storage adapter bound, deletes unclaimed uploads and the objects of deleted attachments              |
+| `recordMaintenanceRun`                               | Records that the run happened, which the `maintenance` health check reads                                   |
 
 It does not drain the job queue: draining needs your handlers.
 
 The route requires `Authorization: Bearer $CRON_SECRET`. It answers 403 while `CRON_SECRET` is unset or shorter than 32 characters, 401 on a wrong token, and otherwise a JSON summary — 200, or 207 when a step failed.
 
-On Vercel, `intelligo add maintenance` writes the `crons` entry to `vercel.json` when the app has none, and prints it for you to add when one exists; Vercel sends the header itself. The entry runs every five minutes (`0-59/5 * * * *`). Vercel's Hobby plan only allows daily crons, which leaves a failed turn's credit hold in place for up to a day rather than ten minutes — the reference app runs daily for that reason. From any other scheduler:
+On Vercel, `intelligo add maintenance` writes the `crons` entry to `vercel.json` when the app has none, and prints it for you to add when one exists; Vercel sends the header itself. The entry runs every five minutes (`0-59/5 * * * *`). Vercel's Hobby plan only allows daily crons, which leaves a failed turn's credit hold in place for up to a day rather than ten minutes — the reference app runs daily for that reason. A deployment that runs the route at any cadence other than five minutes says so in its composition root, with `setMaintenanceCadence(24 * 60 * 60_000)` from `@intelligo-dev/admin` for a daily run. The `maintenance` health check allows three missed runs at the stated cadence; left at the default it reads a daily schedule as stopped after fifteen minutes, and `/api/health/detail` answers 503. From any other scheduler:
 
 ```bash
 curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://app.example.com/api/cron/maintenance
@@ -6009,15 +6057,22 @@ A handler that enqueues its own next run is a schedule:
 
 ```ts
 "digest.daily": async () => {
-  await sendDailyDigests();
+  // The next run first, so a failure below does not end the schedule.
+  const next = new Date(Date.now() + 24 * 60 * 60_000);
   await enqueue({
     kind: "digest.daily",
     workspaceId: null,
     payload: {},
-    runAt: new Date(Date.now() + 24 * 60 * 60_000),
+    runAt: next,
+    // Keyed by the day it runs: a retry of this run, or a second seed,
+    // finds that day's job waiting and adds none.
+    dedupeKey: next.toISOString().slice(0, 10),
   });
+  await sendDailyDigests();
 },
 ```
+
+Something has to add the first run: one `enqueue` of the same kind with a key for its day, from a deploy step or a script. The key is what keeps a second seed from starting a second schedule. Without the early `enqueue`, a run that fails all its attempts is marked `failed` and nothing follows it until someone retries it.
 
 ## Work a person comes back to
 
@@ -7171,6 +7226,8 @@ Reset and verification emails have their own, stricter limit (above). Volumetric
 | Impersonation outlives its purpose                  | A reason is required; the session is capped (below)                                                                                                                      | Review the reasons                                                             |
 | Impersonation becomes the account's owner           | An impersonated session is answered 403 on changing the password or the email, deleting the account, ending its sessions and setting or removing its second step         | —                                                                              |
 | A platform admin's password alone opens the console | With `PLATFORM_ADMIN_REQUIRE_2FA=true`, `requirePlatformAdmin()` refuses an admin without two-step sign-in, and does not promote an allowlisted address until it has one | Set it once every admin has turned two-step sign-in on                         |
+
+Two-step sign-in is asked for at a password sign-in. A sign-in through Google, GitHub or a generic OAuth provider is not asked for the code and relies on the provider's own second step, and `PLATFORM_ADMIN_REQUIRE_2FA` checks that the account has two-step sign-in on, not which way the session signed in. Require a second step at each provider admins may use, or give admins password sign-in only.
 
 <!-- snippet: packages/auth/src/request-hardening.ts#IMPERSONATION_SECONDS -->
 

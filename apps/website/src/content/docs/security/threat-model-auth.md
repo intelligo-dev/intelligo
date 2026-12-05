@@ -128,6 +128,8 @@ Reset and verification emails have their own, stricter limit (above). Volumetric
 | Impersonation becomes the account's owner           | An impersonated session is answered 403 on changing the password or the email, deleting the account, ending its sessions and setting or removing its second step         | —                                                                              |
 | A platform admin's password alone opens the console | With `PLATFORM_ADMIN_REQUIRE_2FA=true`, `requirePlatformAdmin()` refuses an admin without two-step sign-in, and does not promote an allowlisted address until it has one | Set it once every admin has turned two-step sign-in on                         |
 
+Two-step sign-in is asked for at a password sign-in. A sign-in through Google, GitHub or a generic OAuth provider is not asked for the code and relies on the provider's own second step, and `PLATFORM_ADMIN_REQUIRE_2FA` checks that the account has two-step sign-in on, not which way the session signed in. Require a second step at each provider admins may use, or give admins password sign-in only.
+
 <!-- snippet: packages/auth/src/request-hardening.ts#IMPERSONATION_SECONDS -->
 
 ```ts
