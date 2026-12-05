@@ -124,12 +124,19 @@ Outside the chat, `@intelligo-dev/mastra` brackets a native Mastra call without 
 import { runWithExecution } from "@intelligo-dev/mastra";
 
 const result = await runWithExecution(
-  { executions, workspaceId, userId, capability: "support.reply" },
+  {
+    executions,
+    workspaceId,
+    userId,
+    capability: "support.reply",
+    // The registered model the agent is built on.
+    model: "anthropic/claude-haiku-5-5",
+  },
   () => supportAgent.generate(messages), // native Mastra, untouched
 );
 ```
 
-A refusal throws `ExecutionRefusedError`, so it can't be mistaken for an empty result. `streamWithExecution` does the same for streams.
+`model` sizes the hold and is what the run is priced against; without it the run is settled against the provider's own id, which has no registered price. A refusal throws `ExecutionRefusedError`, so it can't be mistaken for an empty result. `streamWithExecution` does the same for streams.
 
 ## Anywhere else
 

@@ -5,7 +5,7 @@
  *
  * A summary is priced by the pages of the text it reads, not by the
  * model's tokens: the price is known when the work is asked for, held
- * when the job starts, and charged when the summary is saved. Change
+ * when the job starts, and charged once the summary is saved. Change
  * the numbers here to change what the feature costs.
  */
 

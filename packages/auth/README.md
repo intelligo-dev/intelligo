@@ -90,7 +90,9 @@ the membership when it is accepted and read back with
 
 Deleting an account (`createProfileService().deleteAccount`) schedules it:
 it is refused while the user is the only owner of a workspace other people
-belong to, and the workspaces they own alone are deleted with it. Until the
+belong to, and the workspaces they own alone are deleted with it. An owner
+whose own account is scheduled for deletion does not count as another owner,
+here or for `leaveWorkspace`. Until the
 grace period ends — `ACCOUNT_DELETION_GRACE_DAYS`, 30 by default — signing
 in leads to a restore screen (`getPendingDeletion`, `restoreAccount`);
 every other guard treats that session as signed out. After it,
@@ -175,6 +177,13 @@ and sign-in then answers `twoFactorRedirect` until a code or a backup code is
 verified. `authClient.twoFactor` carries the calls. With
 `PLATFORM_ADMIN_REQUIRE_2FA=true`, `requirePlatformAdmin()` refuses an admin
 who has not turned it on.
+
+The code is asked for at a password sign-in. A sign-in through Google, GitHub
+or a generic OAuth provider is not asked for it: the provider's own second
+step is what covers that sign-in. The admin flag checks that the account has
+two-step sign-in on, not which way the session signed in, so a deployment
+that requires it of admins either has them use a provider that enforces a
+second step or offers them password sign-in only.
 
 An admin acting as a user reads and changes nothing of this: the password, the
 email, the account's deletion, its sessions and its second step answer 403 to

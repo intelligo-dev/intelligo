@@ -4,7 +4,7 @@
  */
 
 import { db } from "@intelligo-dev/core/db";
-import { and, desc, eq, inArray, lt } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { jobs } from "./db/schema";
 import type { Job } from "./db/schema";
@@ -17,9 +17,17 @@ export type ListJobsOptions = {
   kinds?: readonly string[];
   /** The most to return. Default 50. */
   limit?: number;
-  /** Only jobs created before this: the `createdAt` of the last one a page has. */
-  before?: Date;
+  /** Only jobs older than this one: the last job a page has. */
+  before?: Pick<Job, "createdAt" | "id">;
 };
+
+/**
+ * A job's place in the list. Jobs enqueued in one transaction share the
+ * database's clock to the microsecond, and a `Date` carries
+ * milliseconds, so the list is ordered by the millisecond and then by
+ * id: the next page starts exactly after the last job of this one.
+ */
+const createdMs = sql`date_trunc('milliseconds', ${jobs.createdAt})`;
 
 /**
  * A workspace's jobs, newest first, whatever their status: waiting,
@@ -39,10 +47,12 @@ export async function listJobs(options: ListJobsOptions): Promise<Job[]> {
           ? undefined
           : eq(jobs.userId, options.userId),
         options.kinds ? inArray(jobs.kind, [...options.kinds]) : undefined,
-        options.before ? lt(jobs.createdAt, options.before) : undefined
+        options.before
+          ? sql`(${createdMs}, ${jobs.id}) < (${options.before.createdAt.toISOString()}::timestamptz at time zone 'UTC', ${options.before.id})`
+          : undefined
       )
     )
-    .orderBy(desc(jobs.createdAt))
+    .orderBy(desc(createdMs), desc(jobs.id))
     .limit(options.limit ?? 50);
 }
 

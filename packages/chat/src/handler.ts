@@ -655,14 +655,21 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
    */
   async function storedContinuation(
     actor: ChatActor,
-    body: { id: string; messages: UIMessage[] }
+    body: { id: string; messages: UIMessage[] },
+    tools: ToolSet | undefined
   ): Promise<UIMessage | null> {
     const last = body.messages[body.messages.length - 1]!;
     try {
       const row = await getMessage(actor, body.id, last.id);
       return trustedContinuation(
         row ? toUIMessages([row])[0] : undefined,
-        last
+        last,
+        // The client answers for a tool the agent has and does not run.
+        {
+          clientRuns: (name) =>
+            tools?.[name] !== undefined &&
+            typeof tools[name].execute !== "function",
+        }
       );
     } catch {
       return null;
@@ -943,7 +950,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
       config.persist === undefined &&
       body.messages[body.messages.length - 1]!.role === "assistant"
     ) {
-      const resumed = await storedContinuation(actor, body);
+      const resumed = await storedContinuation(actor, body, agent.tools);
       if (!resumed) {
         return refusal("BAD_REQUEST", t("invalidBody"), where, {}, cors);
       }
@@ -1068,6 +1075,7 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         await settleSpentBeforeAdmission();
         return ownRefusal(error, where, limitHeaders);
       }
+      await settleSpentBeforeAdmission();
       log.error("prepareMessages failed", {
         conversationId: body.id,
         error,
@@ -1218,6 +1226,9 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
         turn.conversation = row;
       } catch (error) {
         await run.fail({ error });
+        // The turn's run is released, so what `prepareMessages` spent
+        // is charged on its own, as for a refused turn.
+        await settleSpentBeforeAdmission();
         // Another actor's id: answer as if it did not exist.
         if (isConversationServiceError(error) && error.code === "forbidden") {
           return refusal("NOT_FOUND", t("notFound"), where, {}, cors);

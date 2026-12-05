@@ -63,6 +63,62 @@ describe("trustedContinuation", () => {
     ]);
   });
 
+  describe("told which tools the client runs", () => {
+    const answer = { ...clientTool, state: "output-available", output: "#f80" };
+    const clientRuns = (name: string) => name === "pickColor";
+
+    it("takes the output of a tool the client runs", () => {
+      const out = trustedContinuation(
+        assistant(clientTool),
+        assistant(answer),
+        { clientRuns }
+      );
+      expect(out?.parts).toEqual([answer]);
+    });
+
+    it("refuses an output for a tool the server runs, whose call was left unfinished", () => {
+      const serverTool = { ...clientTool, type: "tool-lookUpPrice" };
+      expect(
+        trustedContinuation(
+          assistant(serverTool),
+          assistant({ ...serverTool, state: "output-available", output: 1 }),
+          { clientRuns }
+        )
+      ).toBeNull();
+      expect(
+        trustedContinuation(
+          assistant(serverTool),
+          assistant({ ...serverTool, state: "output-error", errorText: "no" }),
+          { clientRuns }
+        )
+      ).toBeNull();
+    });
+
+    it("reads the name of a tool the model called dynamically", () => {
+      const dynamic = {
+        ...clientTool,
+        type: "dynamic-tool",
+        toolName: "lookUpPrice",
+      };
+      expect(
+        trustedContinuation(
+          assistant(dynamic),
+          assistant({ ...dynamic, state: "output-available", output: 1 }),
+          { clientRuns }
+        )
+      ).toBeNull();
+    });
+
+    it("still keeps an unfinished server call the client sent back unanswered", () => {
+      const serverTool = { ...clientTool, type: "tool-lookUpPrice" };
+      expect(
+        trustedContinuation(assistant(serverTool), assistant(serverTool), {
+          clientRuns,
+        })?.parts
+      ).toEqual([serverTool]);
+    });
+  });
+
   it("refuses when nothing is stored under the id", () => {
     expect(trustedContinuation(undefined, assistant(approved))).toBeNull();
   });

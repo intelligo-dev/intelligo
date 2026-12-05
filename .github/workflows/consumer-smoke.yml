@@ -18,8 +18,15 @@ on:
     branches: [main, "release/**"]
     paths:
       - "packages/cli/templates/**"
+      - "packages/cli/scripts/**"
       - "packages/cli/src/commands/create*"
       - "packages/cli/src/commands/sync*"
+      # The items' sources and what builds them. The built registry the
+      # CLI bundles is not committed, so a page that changes touches no
+      # path under the CLI.
+      - "packages/registry/base/**"
+      - "packages/registry/scripts/**"
+      - "packages/registry/package.json"
       - "packages/registry/registry.json"
       - "packages/registry/requires.json"
       - "scripts/consumer-smoke.sh"

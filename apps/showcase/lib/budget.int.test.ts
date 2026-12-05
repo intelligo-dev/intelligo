@@ -84,6 +84,7 @@ describe.skipIf(!url)("deployment spend budget", () => {
       releaseHold: async () => undefined,
       findSettlement: async () => null,
       extendHold: async () => ({ allowed: true as const }),
+      keepHold: async () => undefined,
     });
     const fee = (requestId: string) => ({
       workspaceId: "w",
@@ -127,6 +128,7 @@ describe.skipIf(!url)("deployment spend budget", () => {
       releaseHold: async () => undefined,
       findSettlement: async () => null,
       extendHold: async () => ({ allowed: true as const }),
+      keepHold: async () => undefined,
     });
     const request = {
       workspaceId: "w",

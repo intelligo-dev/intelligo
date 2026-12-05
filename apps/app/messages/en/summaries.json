@@ -6,6 +6,9 @@
     "unavailableTitle": "Summaries unavailable"
   },
   "summaryTitle": "Summary: {title}",
+  "read": {
+    "back": "All summaries"
+  },
   "form": {
     "title": "Summarise a text",
     "description": "Paste the text or choose a text file. It is charged by the page when the summary is written.",
@@ -26,7 +29,13 @@
     "emptyDescription": "The texts you summarise show up here, finished or not.",
     "charged": "{pages, plural, one {# page} other {# pages}} · {price}",
     "open": "Open",
-    "refused": "Not written: the workspace does not have enough credit.",
+    "refusal": {
+      "credit": "Not written: the workspace does not have enough credit.",
+      "unavailable": "Not written: summaries are not available right now. Nothing was charged.",
+      "source_missing": "Not written: the text was deleted before it was read. Nothing was charged."
+    },
+    "stale": "The list could not be refreshed.",
+    "refresh": "Try again",
     "failed": "Not written: something went wrong.",
     "status": {
       "pending": "Waiting",
