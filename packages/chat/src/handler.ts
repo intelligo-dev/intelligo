@@ -1106,10 +1106,14 @@ export function createChatHandler(config: ChatServerConfig): ChatHandler {
     // `streamText` loop is held a step at a time: admission takes the
     // first, and each next step is held before it runs (`holdNextStep`).
     // A bound runtime runs its own loop, so its whole run is held here,
-    // at the dearest of the models it may answer with.
+    // at the dearest of the models it may answer with. Its tools are its
+    // own and the transport sees none, so the step limit the chat states
+    // (`maxSteps` on the agent or the config) is what says how many
+    // model calls that run may make; with none stated, one is held.
+    const boundSteps = agent.maxSteps ?? config.maxSteps ?? 1;
     const workload = {
       inputTokens: promptTokens,
-      steps: looped ? maxSteps : 1,
+      steps: config.streamTurn ? boundSteps : looped ? maxSteps : 1,
       ...(stepOutputTokens !== undefined
         ? { outputTokens: stepOutputTokens }
         : {}),

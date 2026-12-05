@@ -2018,6 +2018,45 @@ describe("POST streaming", () => {
     expect(plain.begin.mock.calls[0]![0]).not.toHaveProperty("stepwise");
   });
 
+  it("holds a bound runtime's whole run at the step limit the chat states", async () => {
+    // The runtime's tools are its own, so the transport sees none: the
+    // stated limit is what says how many model calls the run may make.
+    const bound = (maxSteps?: number) => {
+      const fake = fakeExecutions();
+      const { POST } = createChatHandler({
+        executions: fake.executions,
+        model: { defaultId: MODEL_ID },
+        ...(maxSteps !== undefined ? { maxSteps } : {}),
+        streamTurn: () => ({
+          stream: uiChunks([{ type: "finish" }]),
+          usage: Promise.resolve({
+            inputTokens: 1,
+            outputTokens: 1,
+            totalTokens: 2,
+          }),
+        }),
+      });
+      return { fake, POST };
+    };
+
+    const stated = bound(6);
+    await (await stated.POST(turn("go"))).text();
+    const held = stated.fake.begin.mock.calls[0]![0] as {
+      workload: { steps: number };
+    };
+    expect(held.workload.steps).toBe(6);
+    // Its loop is its own: held whole, not a step at a time.
+    expect(held).not.toHaveProperty("stepwise");
+
+    const unstated = bound();
+    await (await unstated.POST(turn("go"))).text();
+    expect(unstated.fake.begin).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workload: expect.objectContaining({ steps: 1 }),
+      })
+    );
+  });
+
   it("holds the agent's per-step output cap, else the registered model's", async () => {
     registerModels(DEFAULT_MODELS);
     const capped = fakeExecutions();
