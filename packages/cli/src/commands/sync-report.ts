@@ -14,6 +14,31 @@ const FAILING: ReadonlySet<SyncFileState> = new Set([
   "locale-behind",
 ]);
 
+/** What `sync` says when the manifest records no item and none is named. */
+export function formatNothingRecorded(present: readonly string[]): string {
+  return [
+    "No synced items are recorded in intelligo.manifest.json yet.",
+    "Name the items this app installs from the registry, once:",
+    "",
+    `  intelligo sync ${present.join(" ")}`,
+    "",
+    "(these are the items whose files are present — leave out any whose",
+    "path your product uses for a page of its own)",
+  ].join("\n");
+}
+
+/**
+ * What a command says about recorded items its registry does not ship:
+ * ones a later release retired, or ones a newer CLI recorded.
+ */
+export function formatGone(gone: readonly string[]): string {
+  return (
+    `This CLI's registry does not ship ${gone.join(", ")}, recorded in intelligo.manifest.json: ` +
+    `left as ${gone.length === 1 ? "it is" : "they are"}. ` +
+    `\`intelligo remove <item>\` forgets one and keeps its files.`
+  );
+}
+
 export function syncCheckExitCode(report: SyncReport): number {
   return report.entries.some((e) => FAILING.has(e.state)) ? 1 : 0;
 }

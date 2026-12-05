@@ -35,6 +35,7 @@ previous tag of its series.
 
 ### Fixed
 
+- **A recorded item this CLI's registry does not ship no longer stops `sync` and `remove`.** With such an item in `intelligo.manifest.json` (one a newer CLI recorded, or one a later release retires), `sync`, `sync --check`, `sync --diff`, `upgrade` and `remove` of any item ended in `Unknown registry item`. The item is now left out of the run and named on stderr, the other items sync as before, and `intelligo remove <item>` forgets it in the manifest without deleting a file.
 - **The route `intelligo add jobs` writes type-checks.** It compared the drain's list of unhandled kinds with a number, which `tsc` rejects, so an app failed its type-check until the line was edited by hand, and the warning for jobs left unfinished never fired for an unhandled kind. An app that has the route keeps its own: change `result.unhandled > 0` to `result.unhandled.length > 0` in `app/api/cron/jobs/route.ts`.
 
 ### Changed

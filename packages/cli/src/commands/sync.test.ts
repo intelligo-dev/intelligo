@@ -18,7 +18,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { hashContents, writeManifest } from "../manifest.js";
+import { hashContents, readManifest, writeManifest } from "../manifest.js";
 import {
   appLocales,
   formatSyncReport,
@@ -571,6 +571,44 @@ describe("orphaned files, backups and removal", () => {
     expect(
       readFileSync(path.join(context.appRoot, dir, "lib/a.ts"), "utf8")
     ).toBe("mine\n");
+  });
+
+  describe("an item the manifest records and this registry does not ship", () => {
+    beforeEach(() => {
+      write(context.appRoot, "app/usage/page.tsx", PAGE);
+      write(context.appRoot, "app/retired/page.tsx", "export default 1;\n");
+      keep(["usage", "retired"], { "app/usage/page.tsx": "x" });
+    });
+
+    it("is left out of a sync, and named", () => {
+      const selection = selectItems([], context);
+
+      expect(selection).toEqual({
+        ok: true,
+        items: ["usage"],
+        gone: ["retired"],
+      });
+      expect(() => syncCheck(["usage"], context)).not.toThrow();
+    });
+
+    it("does not stop another item from being removed", () => {
+      expect(removeItem("usage", context)).toMatchObject({
+        status: "removed",
+      });
+    });
+
+    it("is forgotten by remove, with its files left as the app's", () => {
+      const result = removeItem("retired", context);
+
+      expect(result).toEqual({ status: "forgotten" });
+      expect(readManifest(context.appRoot)?.registry?.items).toEqual(["usage"]);
+      expect(
+        existsSync(path.join(context.appRoot, "app/retired/page.tsx"))
+      ).toBe(true);
+      expect(formatRemoveResult("retired", result)).toContain(
+        "does not ship retired"
+      );
+    });
   });
 
   it("removes an item's own files, keeps its seams and what others ship", () => {
