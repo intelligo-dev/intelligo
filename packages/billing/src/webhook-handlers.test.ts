@@ -26,6 +26,8 @@ const mocks = vi.hoisted(() => ({
     subscriptionSets: [] as Record<string, unknown>[],
     subscriptionWheres: [] as unknown[],
     subscriptionUpserts: [] as Record<string, unknown>[],
+    subscriptionUpsertConfigs: [] as Record<string, unknown>[],
+    subscriptionUpsertApplies: true,
     subscriptionMatches: true,
   },
 }));
@@ -75,6 +77,9 @@ vi.mock("drizzle-orm", () => ({
   })),
   like: vi.fn((col: unknown, val: unknown) => ({ op: "like", col, val })),
   and: vi.fn((...conds: unknown[]) => ({ op: "and", conds })),
+  or: vi.fn((...conds: unknown[]) => ({ op: "or", conds })),
+  isNull: vi.fn((col: unknown) => ({ op: "isNull", col })),
+  inArray: vi.fn((col: unknown, val: unknown) => ({ op: "in", col, val })),
   sql: vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => ({
     strings,
     values,
@@ -122,10 +127,13 @@ vi.mock("@intelligo-dev/core/db", () => {
     }),
     insert: (table: Table) => ({
       values: (values: Record<string, unknown>) => ({
-        onConflictDoUpdate: () => {
+        onConflictDoUpdate: (config: Record<string, unknown>) => {
           if (table.table === "subscriptions") {
             state.subscriptionUpserts.push(values);
-            return result([{ id: "sub-row" }]);
+            state.subscriptionUpsertConfigs.push(config);
+            return result(
+              state.subscriptionUpsertApplies ? [{ id: "sub-row" }] : []
+            );
           }
           if (values.currency !== state.ledgerCurrency) return result([]);
           state.balanceMicros += values.balanceMicros as number;
@@ -217,6 +225,8 @@ beforeEach(() => {
   mocks.state.subscriptionMatches = true;
   mocks.state.subscriptionWheres = [];
   mocks.state.subscriptionUpserts = [];
+  mocks.state.subscriptionUpsertConfigs = [];
+  mocks.state.subscriptionUpsertApplies = true;
   mocks.getBillingSettings.mockResolvedValue({ currency: "USD" });
   mocks.getSubscriptionByStripeId.mockResolvedValue({
     workspaceId: "ws-1",
@@ -479,6 +489,33 @@ describe("status-changing events drop the workspace's feature cache", () => {
     lines: { data: [{ period: { start: START, end: END } }] },
   } as unknown as Stripe.Invoice;
 
+  beforeEach(() => {
+    mocks.subscriptionsRetrieve.mockResolvedValue(subscription());
+  });
+
+  it("invoice.paid writes the status and period Stripe holds now, not the invoice's", async () => {
+    mocks.subscriptionsRetrieve.mockResolvedValue(
+      subscription({ status: "unpaid" })
+    );
+    await handleInvoicePaid({
+      ...invoice,
+      lines: { data: [{ period: { start: START - 5_000, end: START } }] },
+    } as unknown as Stripe.Invoice);
+
+    expect(mocks.subscriptionsRetrieve).toHaveBeenCalledWith("sub_1");
+    expect(mocks.state.subscriptionSets[0]).toMatchObject({
+      status: "unpaid",
+      currentPeriodStart: new Date(START * 1000),
+      currentPeriodEnd: new Date(END * 1000),
+    });
+  });
+
+  it("invoice.paid fails the delivery, writing nothing, when Stripe cannot be read", async () => {
+    mocks.subscriptionsRetrieve.mockRejectedValue(new Error("stripe is down"));
+    await expect(handleInvoicePaid(invoice)).rejects.toThrow("stripe is down");
+    expect(mocks.state.subscriptionSets).toHaveLength(0);
+  });
+
   it("customer.subscription.deleted", async () => {
     await handleSubscriptionDeleted(subscription());
     expect(mocks.state.subscriptionSets[0]).toMatchObject({
@@ -566,6 +603,22 @@ describe("handleCheckoutCompleted — subscription", () => {
     });
     expect(mocks.convertTrialToPaid).toHaveBeenCalledWith("ws-1");
     expect(mocks.invalidateFeatureCache).toHaveBeenCalledWith("ws-1");
+    expect(mocks.state.subscriptionUpsertConfigs[0]!.setWhere).toBeUndefined();
+  });
+
+  it("leaves the workspace's newer subscription alone when a late delivery is for one that has ended", async () => {
+    mocks.subscriptionsRetrieve.mockResolvedValue(
+      subscription({ status: "canceled" })
+    );
+    // The stored row names another subscription that is still open.
+    mocks.state.subscriptionUpsertApplies = false;
+
+    await handleCheckoutCompleted(session);
+
+    expect(mocks.state.subscriptionUpsertConfigs[0]!.setWhere).toBeDefined();
+    expect(mocks.convertTrialToPaid).not.toHaveBeenCalled();
+    expect(mocks.sendSubscriptionConfirmation).not.toHaveBeenCalled();
+    expect(mocks.recordAuditEvent).not.toHaveBeenCalled();
   });
 });
 

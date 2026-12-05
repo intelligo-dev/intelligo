@@ -35,6 +35,9 @@ previous tag of its series.
 
 ### Fixed
 
+- **A dispute that is won gives the credit back.** `charge.dispute.created` takes the disputed share of a credit purchase out of the balance, and nothing returned it when the dispute closed in the deployment's favour: the payment stood and the workspace had lost what it paid for. `charge.dispute.closed` is now handled. For `won`, or an inquiry closed without a dispute, what the opening debited goes back into the balance once, the purchase is `completed` again, and `billing.credit_restored` is audited. **Add `charge.dispute.closed` to the events your Stripe webhook endpoint sends.**
+- **`invoice.paid` writes the subscription's state as Stripe holds it now.** It wrote `active` and the period of the invoice's first line, so a delivery retried after later events made an unpaid or paused subscription active again or moved its period back. The subscription is read back from Stripe, as `customer.subscription.updated` already did.
+- **A late `checkout.session.completed` no longer replaces a newer subscription.** A delivery that kept failing and succeeded after its subscription had ended, and after the workspace had subscribed again, wrote the ended one over the row and the workspace dropped to the free plan. An ended subscription is now written only over itself, over none, or over one that has ended too.
 - **The route `intelligo add jobs` writes type-checks.** It compared the drain's list of unhandled kinds with a number, which `tsc` rejects, so an app failed its type-check until the line was edited by hand, and the warning for jobs left unfinished never fired for an unhandled kind. An app that has the route keeps its own: change `result.unhandled > 0` to `result.unhandled.length > 0` in `app/api/cron/jobs/route.ts`.
 
 ### Changed
