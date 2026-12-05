@@ -13,6 +13,7 @@
 
 import type { Money } from "@intelligo-dev/core/money";
 
+import { SettlementPendingError } from "./errors";
 import type { Executions } from "./lifecycle";
 import type { ExecutionPayer } from "./ports";
 import type { Workload } from "./pricing";
@@ -231,22 +232,45 @@ export async function runWithExecution<T extends NativeResult>(
     );
   }
 
+  // Work with no steps to report says it is alive by the clock: the
+  // hold is kept, and the sweep that settles abandoned runs leaves it.
+  const alive = setInterval(() => {
+    void execution.progress?.({ usage: undefined }).catch(() => undefined);
+  }, ALIVE_EVERY_MS);
+  alive.unref?.();
+
   let result: T;
   try {
     result = await run();
   } catch (error) {
+    clearInterval(alive);
     await execution.fail({ error });
     throw error;
   }
+  clearInterval(alive);
 
-  await execution.complete({
-    usage: readUsage(result),
-    ...settlement(options, result),
-    ...options.measure?.(result),
-  });
+  try {
+    await execution.complete({
+      usage: readUsage(result),
+      ...settlement(options, result),
+      ...options.measure?.(result),
+    });
+  } catch (error) {
+    // The run is claimed and its usage recorded; the charge is owed
+    // and `reconcile()` settles it. The work is done, so its result is
+    // returned: a caller that retried would pay for it twice.
+    if (!(error instanceof SettlementPendingError)) throw error;
+  }
 
   return result;
 }
+
+/**
+ * How often a run with no steps of its own says it is alive. Well
+ * inside both the ten minutes a hold lasts unrenewed and the ten after
+ * which the maintenance sweep takes a silent run for abandoned.
+ */
+const ALIVE_EVERY_MS = 3 * 60_000;
 
 /**
  * Streaming variant. A stream's usage is only known once it finishes,

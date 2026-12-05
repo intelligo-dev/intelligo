@@ -126,6 +126,64 @@ describe.skipIf(!url)("ideas service", () => {
     expect(await service.getSharedIdea(shared.shareToken!)).toBeNull();
   });
 
+  describe("reports of a shared card", () => {
+    const shared = async (title: string) => {
+      const idea = await service.createIdea(a, card(title), { source: "chat" });
+      const { shareToken } = await service.setVisibility(a, idea.id, "link");
+      return { id: idea.id, token: shareToken! };
+    };
+    const open = async (ideaId: string) => {
+      const { ideaReports } = await import("../db/schema");
+      const { and, eq, isNull } = await import("drizzle-orm");
+      return (
+        await db
+          .select()
+          .from(ideaReports)
+          .where(
+            and(eq(ideaReports.ideaId, ideaId), isNull(ideaReports.resolvedAt))
+          )
+      ).length;
+    };
+    const audited = async (ideaId: string) => {
+      const { sql } = await import("drizzle-orm");
+      const { rows } = await db.execute(
+        sql`SELECT 1 FROM audit_events
+             WHERE resource_id = ${ideaId} AND action = 'idea.reported'`
+      );
+      return rows.length;
+    };
+
+    it("keeps one open report per reader", async () => {
+      const idea = await shared("Reported twice");
+      const report = { reason: "spam" as const, reporterId: b.userId };
+      await service.reportIdea(idea.token, report);
+      await service.reportIdea(idea.token, report);
+      expect(await open(idea.id)).toBe(1);
+    });
+
+    it("keeps a card's open reports to a handful and tells its workspace once", async () => {
+      const idea = await shared("Reported often");
+      for (let n = 0; n < service.MAX_OPEN_REPORTS + 3; n++) {
+        await service.reportIdea(idea.token, { reason: "spam" });
+      }
+      expect(await open(idea.id)).toBe(service.MAX_OPEN_REPORTS);
+      expect(await audited(idea.id)).toBe(1);
+    });
+
+    it("refuses reports past the deployment's hourly allowance", async () => {
+      const idea = await shared("Reported in a burst");
+      const limited = () =>
+        service.reportIdea(
+          idea.token,
+          { reason: "spam" },
+          { perHour: 2, subject: `test-${suffix}` }
+        );
+      await limited();
+      await limited();
+      await expect(limited()).rejects.toMatchObject({ code: "rate_limited" });
+    });
+  });
+
   it("lists in the gallery only what is public, featured and not hidden", async () => {
     const idea = await service.createIdea(a, card("Gallery"), {
       source: "chat",

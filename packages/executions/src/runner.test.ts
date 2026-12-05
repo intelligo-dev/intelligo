@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { money } from "@intelligo-dev/core/money";
 
+import { SettlementPendingError } from "./errors";
 import type { Executions } from "./lifecycle";
 import {
   runWithExecution,
@@ -122,5 +123,67 @@ describe("work charged by what it measured", () => {
     expect(fail).toHaveBeenCalled();
     expect(measure).not.toHaveBeenCalled();
     expect(complete).not.toHaveBeenCalled();
+  });
+});
+
+describe("work that finished and could not be charged yet", () => {
+  it("is returned, so the caller does not do paid work again", async () => {
+    const { executions, complete } = fakeExecutions();
+    complete.mockRejectedValue(
+      new SettlementPendingError(new Error("db down"))
+    );
+
+    const result = await runWithExecution(
+      { ...transcription, executions },
+      async () => ({ minutes: 3 })
+    );
+
+    expect(result).toEqual({ minutes: 3 });
+  });
+
+  it("still fails when the run could not be completed for another reason", async () => {
+    const { executions, complete } = fakeExecutions();
+    complete.mockRejectedValue(new Error("measured more than was held"));
+
+    await expect(
+      runWithExecution({ ...transcription, executions }, async () => ({
+        minutes: 3,
+      }))
+    ).rejects.toThrow("measured more than was held");
+  });
+});
+
+describe("a run that takes long", () => {
+  it("says it is alive every few minutes until it ends", async () => {
+    vi.useFakeTimers();
+    try {
+      const { executions, begin, complete, fail } = fakeExecutions();
+      const progress = vi.fn().mockResolvedValue(undefined);
+      begin.mockResolvedValue({
+        id: "e-1",
+        requestId: "req-1",
+        allowed: true,
+        usingTrialCredits: false,
+        complete,
+        fail,
+        progress,
+      });
+      let finish!: (value: NativeResult) => void;
+      const work = new Promise<NativeResult>((resolve) => (finish = resolve));
+
+      const running = runWithExecution(
+        { ...transcription, executions },
+        () => work
+      );
+      await vi.advanceTimersByTimeAsync(7 * 60_000);
+      expect(progress).toHaveBeenCalledTimes(2);
+
+      finish({ minutes: 1 });
+      await running;
+      await vi.advanceTimersByTimeAsync(30 * 60_000);
+      expect(progress).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -21,6 +21,7 @@ import "server-only";
 import { streamText } from "ai";
 
 import {
+  deleteDocumentVersions,
   getDocument,
   isDocumentServiceError,
   saveDocument,
@@ -42,6 +43,16 @@ export const SUMMARY_KIND = "summary.write";
 
 /** What the run is recorded as on the usage page. */
 export const SUMMARY_CAPABILITY = "summary.write";
+
+/** The `refused` a job ends with when its stored text is no longer there. */
+export const SOURCE_MISSING = "source_missing";
+
+/**
+ * The text is stored just before its job is queued. Every version
+ * newer than this long before the job is the text's, and is removed
+ * with it.
+ */
+const SOURCE_SAVED_WITHIN_MS = 60 * 60_000;
 
 /** Where a summary job is, as the handler reports it. */
 export type SummaryStage = "reading" | "writing" | "saving";
@@ -100,30 +111,37 @@ export const summaryHandlers: Record<string, JobHandler> = {
     const actor = { workspaceId: job.workspaceId, userId: job.userId };
 
     await reportProgress(job, { stage: "reading" satisfies SummaryStage });
-    const source = await getDocument(actor, sourceId);
-    const text = source.content ?? "";
+    const documentId = summaryDocumentId(job.id);
+    const [source, saved] = await Promise.all([
+      findDocument(actor, sourceId),
+      findDocument(actor, documentId),
+    ]);
+    const text = source?.content ?? "";
     const pages = summaryPages(text);
     const price = summaryPrice(pages);
-    const documentId = summaryDocumentId(job.id);
 
     // An attempt that saved the summary and then lost its job: the
-    // work is done and paid for, so it is not done again.
-    if (await findDocument(actor, documentId)) {
-      return { documentId, pages, charged: price };
+    // work is done, so it is not done or charged again.
+    if (saved) {
+      return source ? { documentId, pages, charged: price } : { documentId };
     }
+    // The text was deleted before the job reached it. Another attempt
+    // would find the same, so the job ends and says why.
+    if (!source) return { refused: SOURCE_MISSING };
 
     await reportProgress(job, { stage: "writing" satisfies SummaryStage });
-    let summary: string;
     try {
-      const written = await runWithExecution(
+      await runWithExecution(
         {
           executions,
           workspaceId: actor.workspaceId,
           userId: actor.userId,
           capability: SUMMARY_CAPABILITY,
           model: CHAT_MODEL_ID,
-          // Held when the run begins, charged when it completes,
-          // released if the model call throws.
+          // Held when the run begins, charged when it completes, and
+          // released if the model call or the save throws: the summary
+          // is saved inside the run, so one that is not kept is not
+          // charged.
           price: money(price.amount, price.currency),
         },
         async () => {
@@ -138,26 +156,39 @@ export const summaryHandlers: Record<string, JobHandler> = {
             stream.totalUsage,
           ]);
           if (!answer.trim()) throw new Error("The model wrote nothing.");
-          return { text: answer, usage };
+          await reportProgress(job, {
+            stage: "saving" satisfies SummaryStage,
+          });
+          await saveDocument(actor, {
+            id: documentId,
+            kind: "text",
+            title: summaryTitle,
+            content: answer,
+          });
+          return { usage };
         }
       );
-      summary = written.text;
     } catch (error) {
-      // Not enough credit, or a limit reached. Running it again changes
-      // nothing, so the job ends and says why.
       if (error instanceof ExecutionRefusedError) {
+        // The workspace's lock was busy and nothing was decided: the
+        // next attempt asks again.
+        if (error.reasonCode === "workspace_busy") throw error;
+        // Not enough credit, or a limit reached. Running it again
+        // changes nothing, so the job ends and says why.
         return { refused: error.reasonCode ?? "refused" };
       }
       throw error;
     }
 
-    await reportProgress(job, { stage: "saving" satisfies SummaryStage });
-    await saveDocument(actor, {
-      id: documentId,
-      kind: "text",
-      title: summaryTitle,
-      content: summary,
-    });
+    // The text has served: left in place it would sit beside its
+    // summary on the documents page. A text that cannot be removed is
+    // only clutter, so the summary stands either way.
+    await deleteDocumentVersions(
+      actor,
+      sourceId,
+      new Date(job.createdAt.getTime() - SOURCE_SAVED_WITHIN_MS).toISOString()
+    ).catch(() => undefined);
+
     return { documentId, pages, charged: price };
   },
 };

@@ -11,6 +11,12 @@ import { recordAuditEvent } from "@intelligo-dev/audit";
 import { getProductPlans, getRegisteredProductSlugs } from "./plan-registry";
 import { planRowId } from "./plan-rows";
 
+/** The id of a Stripe reference that may arrive expanded. */
+export function idOf(reference: string | { id: string } | null | undefined) {
+  if (!reference) return null;
+  return typeof reference === "string" ? reference : reference.id;
+}
+
 type PeriodBounds = {
   current_period_start?: number;
   current_period_end?: number;

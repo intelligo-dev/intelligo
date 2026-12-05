@@ -775,6 +775,29 @@ export async function releaseReservation(
     );
 }
 
+/**
+ * Keep a request's hold from lapsing while its run still works: the
+ * hold expires a full {@link RESERVATION_TTL_MS} from now. A hold that
+ * lapsed is no longer counted by admission or by the spend cap, so a
+ * run longer than the TTL would otherwise let a second one in on the
+ * same money. Changes nothing for a hold already settled or released.
+ */
+export async function renewReservation(
+  requestId: string,
+  workspaceId: string
+): Promise<void> {
+  await db
+    .update(creditReservations)
+    .set({ expiresAt: new Date(Date.now() + RESERVATION_TTL_MS) })
+    .where(
+      and(
+        eq(creditReservations.requestId, requestId),
+        eq(creditReservations.workspaceId, workspaceId),
+        eq(creditReservations.status, "active")
+      )
+    );
+}
+
 // ---------------------------------------------------------------------------
 // recordTokenUsage
 // ---------------------------------------------------------------------------

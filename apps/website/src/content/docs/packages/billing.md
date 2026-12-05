@@ -64,7 +64,8 @@ A row in `feature_flags` overrides the registered matrix — `isActive: false`
 is a kill switch for every plan — and while the flags cannot be read, a
 feature is refused rather than granted. AI spend goes through the execution boundary
 instead: the composition root binds `reserveQuota`, `extendReservation`,
-`recordTokenUsage` and `releaseReservation` to the ports of
+`recordTokenUsage`, `releaseReservation` and `renewReservation` (which keeps
+the hold of a run that is still working from lapsing) to the ports of
 [`@intelligo-dev/executions`](https://www.npmjs.com/package/@intelligo-dev/executions),
 so a run is admitted against the plan's allowance and the credit balance, and
 settled exactly once.
@@ -372,11 +373,15 @@ error tells Stripe the event was handled and silently drops it.
 
 Stripe does not deliver events in order. `customer.subscription.updated` reads
 the subscription back from Stripe and writes what it holds now, so a retried
-older update cannot undo a newer one. `charge.refunded` and
+older update cannot undo a newer one; `invoice.paid` does the same, and a
+`checkout.session.completed` for a subscription that has since ended is not
+written over a newer one. `charge.refunded` and
 `charge.dispute.created` take the refunded or disputed share of a credit
 purchase's grant back out of the balance, never below zero, recorded as a
 `credit` usage row and a `billing.credit_reversed` audit event; a purchase
 refunded or disputed before it was granted is never granted.
+`charge.dispute.closed` with the dispute `won` gives back what its opening
+took (`billing.credit_restored`) and the purchase is `completed` again.
 
 ## Entry points
 

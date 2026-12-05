@@ -67,7 +67,9 @@ vi.mock("drizzle-orm", () => ({
 
 import { money } from "@intelligo-dev/core/money";
 
+import { SettlementPendingError } from "./errors";
 import { createExecutions } from "./lifecycle";
+import { DEFAULT_MODELS, registerModel } from "./pricing";
 
 /** The row inserted by begin(). */
 function insertedRow() {
@@ -489,6 +491,12 @@ describe("complete", () => {
       .fn()
       .mockResolvedValue({ charged: money(320, "MNT") });
     const executions = createExecutions({ settleUsage });
+    // The run reports another model than it was admitted with, and
+    // that model has a price: it is the one charged.
+    registerModel({
+      ...DEFAULT_MODELS[0]!,
+      id: "anthropic/claude-sonnet-4-6",
+    });
 
     const run = await executions.begin({ ...beginInput, requestId: "req-7" });
     await run.complete({
@@ -926,6 +934,94 @@ describe("stepwise holds", () => {
   });
 });
 
+describe("a run that says it is alive", () => {
+  it("keeps its hold from lapsing", async () => {
+    const keepHold = vi.fn().mockResolvedValue(undefined);
+    const executions = createExecutions({
+      checkEntitlement: vi.fn().mockResolvedValue({ allowed: true }),
+      keepHold,
+    });
+    const run = await executions.begin({ ...beginInput, requestId: "req-9" });
+
+    await run.progress!({ usage: undefined });
+
+    expect(keepHold).toHaveBeenCalledWith({
+      workspaceId: "ws-1",
+      requestId: "req-9",
+    });
+  });
+
+  it("still records its progress when the hold cannot be kept", async () => {
+    const executions = createExecutions({
+      checkEntitlement: vi.fn().mockResolvedValue({ allowed: true }),
+      keepHold: vi.fn().mockRejectedValue(new Error("db down")),
+    });
+    const run = await executions.begin(beginInput);
+
+    await expect(run.progress!({ usage: undefined })).resolves.toBeUndefined();
+    expect(updatedFields(0)).toMatchObject({
+      lastProgressAt: expect.any(Date),
+    });
+  });
+});
+
+describe("the model a run settles against", () => {
+  it("is the one admission priced when the reported id has no price, with that id kept beside it", async () => {
+    const settleUsage = vi.fn().mockResolvedValue(undefined);
+    const executions = createExecutions({ settleUsage });
+    const run = await executions.begin({
+      ...beginInput,
+      metadata: { feature: "reply" },
+    });
+
+    await run.complete({
+      model: "gemini-2.5-flash-001",
+      usage: { totalTokens: 10 },
+    });
+
+    expect(settleUsage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model: "google/gemini-2.5-flash",
+        metadata: { feature: "reply", reportedModel: "gemini-2.5-flash-001" },
+      })
+    );
+    expect(updatedFields(0)).toMatchObject({
+      status: "settling",
+      model: "google/gemini-2.5-flash",
+    });
+  });
+
+  it("is the reported one when admission was given none", async () => {
+    const settleUsage = vi.fn().mockResolvedValue(undefined);
+    const executions = createExecutions({ settleUsage });
+    const run = await executions.begin({ ...beginInput, model: undefined });
+
+    await run.complete({ model: "google/gemini-2.5-pro" });
+
+    expect(settleUsage).toHaveBeenCalledWith(
+      expect.objectContaining({ model: "google/gemini-2.5-pro" })
+    );
+  });
+});
+
+describe("a settlement that failed", () => {
+  it("says the charge is owed and will be settled later, with the cause", async () => {
+    const cause = new Error("db down");
+    const executions = createExecutions({
+      settleUsage: vi.fn().mockRejectedValue(cause),
+    });
+    const run = await executions.begin(beginInput);
+
+    const error = await run
+      .complete({ usage: { totalTokens: 10 } })
+      .catch((thrown: unknown) => thrown);
+
+    expect(error).toBeInstanceOf(SettlementPendingError);
+    expect((error as SettlementPendingError).message).toBe("db down");
+    expect((error as SettlementPendingError).cause).toBe(cause);
+  });
+});
+
 describe("reconcile", () => {
   const settlingRow = (over: Record<string, unknown> = {}) => ({
     id: "e-1",
@@ -987,6 +1083,27 @@ describe("reconcile", () => {
     });
   });
 
+  it("moves a row whose settlement throws to the back of the sweep, and rethrows", async () => {
+    mocks.selectRows.mockResolvedValue([settlingRow()]);
+    const executions = createExecutions({
+      settleUsage: vi.fn().mockRejectedValue(new Error("unknown model")),
+      findSettlement: vi.fn().mockResolvedValue(null),
+    });
+
+    await expect(executions.reconcile("e-1")).rejects.toThrow("unknown model");
+
+    // Heard from now: the sweep, which takes the longest-silent rows
+    // first, reaches the others before it comes back to this one.
+    expect(updatedFields(0)).toEqual({ lastProgressAt: expect.any(Date) });
+    expect(mocks.updateWhere).toHaveBeenCalledWith({
+      op: "and",
+      args: [
+        { op: "eq", col: "id", val: "e-1" },
+        { op: "eq", col: "status", val: "settling" },
+      ],
+    });
+  });
+
   it("settles a platform-paid row as one, from the payer the row holds", async () => {
     mocks.selectRows.mockResolvedValue([settlingRow({ billTo: "platform" })]);
     const settleUsage = vi.fn().mockResolvedValue({ charged: money(0, "MNT") });
@@ -1011,7 +1128,11 @@ describe("reconcile", () => {
 
     expect(r.action).toBe("noop");
     expect(settleUsage).not.toHaveBeenCalled();
-    expect(mocks.update).not.toHaveBeenCalled();
+    // Nothing about the run changes. The row is only marked as heard
+    // from, so the sweep reaches the rows behind it.
+    expect(mocks.updateSet.mock.calls).toEqual([
+      [{ lastProgressAt: expect.any(Date) }],
+    ]);
   });
 
   it("charges an abandoned running row the usage its progress recorded", async () => {

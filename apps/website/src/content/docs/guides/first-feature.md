@@ -82,13 +82,18 @@ export async function startSummary(input: {
     });
 
     // The first attempt now, after the response, not at the next
-    // scheduled drain. One that fails waits for the drain route.
+    // scheduled drain. The queue hands out the oldest due job first,
+    // so this drains until none is due: an older summary waiting for
+    // its second attempt does not take this one's place. One that
+    // fails waits for the drain route.
     runInBackground(
-      drain(summaryHandlers, { kinds: [SUMMARY_KIND], limit: 1 }).catch(
-        (error: unknown) => {
-          log.error("Running a queued summary failed", { error });
-        }
-      )
+      drain(summaryHandlers, {
+        kinds: [SUMMARY_KIND],
+        untilEmpty: true,
+        deadlineMs: FIRST_ATTEMPT_CLAIM_MS,
+      }).catch((error: unknown) => {
+        log.error("Running a queued summary failed", { error });
+      })
     );
 
     return { success: true, data: { id } };
@@ -126,30 +131,37 @@ export const summaryHandlers: Record<string, JobHandler> = {
     const actor = { workspaceId: job.workspaceId, userId: job.userId };
 
     await reportProgress(job, { stage: "reading" satisfies SummaryStage });
-    const source = await getDocument(actor, sourceId);
-    const text = source.content ?? "";
+    const documentId = summaryDocumentId(job.id);
+    const [source, saved] = await Promise.all([
+      findDocument(actor, sourceId),
+      findDocument(actor, documentId),
+    ]);
+    const text = source?.content ?? "";
     const pages = summaryPages(text);
     const price = summaryPrice(pages);
-    const documentId = summaryDocumentId(job.id);
 
     // An attempt that saved the summary and then lost its job: the
-    // work is done and paid for, so it is not done again.
-    if (await findDocument(actor, documentId)) {
-      return { documentId, pages, charged: price };
+    // work is done, so it is not done or charged again.
+    if (saved) {
+      return source ? { documentId, pages, charged: price } : { documentId };
     }
+    // The text was deleted before the job reached it. Another attempt
+    // would find the same, so the job ends and says why.
+    if (!source) return { refused: SOURCE_MISSING };
 
     await reportProgress(job, { stage: "writing" satisfies SummaryStage });
-    let summary: string;
     try {
-      const written = await runWithExecution(
+      await runWithExecution(
         {
           executions,
           workspaceId: actor.workspaceId,
           userId: actor.userId,
           capability: SUMMARY_CAPABILITY,
           model: CHAT_MODEL_ID,
-          // Held when the run begins, charged when it completes,
-          // released if the model call throws.
+          // Held when the run begins, charged when it completes, and
+          // released if the model call or the save throws: the summary
+          // is saved inside the run, so one that is not kept is not
+          // charged.
           price: money(price.amount, price.currency),
         },
         async () => {
@@ -164,26 +176,39 @@ export const summaryHandlers: Record<string, JobHandler> = {
             stream.totalUsage,
           ]);
           if (!answer.trim()) throw new Error("The model wrote nothing.");
-          return { text: answer, usage };
+          await reportProgress(job, {
+            stage: "saving" satisfies SummaryStage,
+          });
+          await saveDocument(actor, {
+            id: documentId,
+            kind: "text",
+            title: summaryTitle,
+            content: answer,
+          });
+          return { usage };
         }
       );
-      summary = written.text;
     } catch (error) {
-      // Not enough credit, or a limit reached. Running it again changes
-      // nothing, so the job ends and says why.
       if (error instanceof ExecutionRefusedError) {
+        // The workspace's lock was busy and nothing was decided: the
+        // next attempt asks again.
+        if (error.reasonCode === "workspace_busy") throw error;
+        // Not enough credit, or a limit reached. Running it again
+        // changes nothing, so the job ends and says why.
         return { refused: error.reasonCode ?? "refused" };
       }
       throw error;
     }
 
-    await reportProgress(job, { stage: "saving" satisfies SummaryStage });
-    await saveDocument(actor, {
-      id: documentId,
-      kind: "text",
-      title: summaryTitle,
-      content: summary,
-    });
+    // The text has served: left in place it would sit beside its
+    // summary on the documents page. A text that cannot be removed is
+    // only clutter, so the summary stands either way.
+    await deleteDocumentVersions(
+      actor,
+      sourceId,
+      new Date(job.createdAt.getTime() - SOURCE_SAVED_WITHIN_MS).toISOString()
+    ).catch(() => undefined);
+
     return { documentId, pages, charged: price };
   },
 };
@@ -191,9 +216,10 @@ export const summaryHandlers: Record<string, JobHandler> = {
 
 What each part buys you:
 
-- **`price`** is held when the run begins and charged when it completes. If the model call throws, the hold is released and nothing is charged.
-- **A refusal is an answer, not a failure.** A workspace without credit is refused at `begin`. Running the job again would be refused again, so the handler returns `{ refused }` and the page says why.
+- **`price`** is held when the run begins and charged when it completes. The summary is saved inside the run, so if the model call or the save throws, the hold is released and nothing is charged.
+- **A refusal is an answer, not a failure.** A workspace without credit is refused at `begin`. Running the job again would be refused again, so the handler returns `{ refused }` and the page says why. The one refusal that decided nothing, `workspace_busy`, is thrown again so the next attempt asks.
 - **The result is saved under the job's id.** A handler runs once per attempt. If an attempt saved the summary and then lost its job, the next one finds the document and neither runs nor charges again.
+- **The stored text is removed once it has served,** so it does not sit beside its summary on the documents page.
 - **`reportProgress`** writes the stage onto the job, where the page reads it.
 - **What it returns is the job's `result`:** the document's id, the page count and the charge. The summary itself lives in a document, because finished jobs are pruned.
 
@@ -250,23 +276,79 @@ The client reads the list again after a summary is started and every two seconds
 
 ```tsx title="components/summaries/summaries-panel.tsx"
 export function SummariesPanel({ initial }: { initial: SummaryItem[] }) {
+  const t = useTranslations("summaries");
   const [items, setItems] = useState(initial);
+  const [stale, setStale] = useState(false);
+  const failedReads = useRef(0);
 
   const refresh = useCallback(async () => {
-    const result = await listSummaries();
-    if (result.success) setItems(result.data);
+    const result = await listSummaries().catch(() => null);
+    if (result?.success) {
+      failedReads.current = 0;
+      setStale(false);
+      setItems(result.data);
+      return true;
+    }
+    failedReads.current += 1;
+    if (failedReads.current >= MAX_FAILED_READS) setStale(true);
+    return false;
   }, []);
 
   const waiting = unfinished(items);
   useEffect(() => {
-    if (!waiting) return;
-    const timer = setInterval(() => void refresh(), POLL_MS);
+    if (!waiting || stale) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, POLL_MS);
     return () => clearInterval(timer);
-  }, [waiting, refresh]);
+  }, [waiting, stale, refresh]);
+
+  /** The job just started, shown at once and then read from the server. */
+  const handleStarted = useCallback(
+    (started: { id: string; title: string }) => {
+      setItems((current) =>
+        current.some((item) => item.id === started.id)
+          ? current
+          : [
+              {
+                id: started.id,
+                title: started.title,
+                status: "pending",
+                refusal: null,
+                stage: null,
+                documentId: null,
+                pages: null,
+                charged: null,
+                createdAt: new Date().toISOString(),
+              },
+              ...current,
+            ]
+      );
+      void refresh();
+    },
+    [refresh]
+  );
+
+  function retry() {
+    failedReads.current = 0;
+    setStale(false);
+    void refresh();
+  }
 
   return (
     <div className="space-y-8">
-      <SummaryForm onStarted={() => void refresh()} />
+      <SummaryForm onStarted={handleStarted} />
+      {stale && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+        >
+          <span>{t("list.stale")}</span>
+          <Button variant="outline" size="sm" onClick={retry}>
+            {t("list.refresh")}
+          </Button>
+        </div>
+      )}
       <SummaryList items={items} />
     </div>
   );
@@ -274,6 +356,8 @@ export function SummariesPanel({ initial }: { initial: SummaryItem[] }) {
 ```
 
 Leaving the page stops the reading and nothing else. The work runs in the background, and coming back shows where it got to.
+
+A written summary opens on a page of its own, `/summaries/<job id>`, which reads the document with `getDocument` for the caller in the active workspace. The item shows what it made itself and needs no other page for it.
 
 ## What you get without writing it
 
