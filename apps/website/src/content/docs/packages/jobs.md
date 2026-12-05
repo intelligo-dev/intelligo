@@ -159,6 +159,55 @@ job of a kind, or of all kinds, up to 500 a call, and returns how many.
 Neither retries a job whose dedupe key another job already holds. The
 admin console's operations page has the button.
 
+### Work a person asked for and comes back to
+
+A job someone started from a page takes their `userId`, so the page can
+show them their own:
+
+```ts
+const id = await enqueue({
+  kind: "report.build",
+  workspaceId,
+  userId,
+  payload: { reportId },
+});
+```
+
+The handler says where it is with `reportProgress`, and what it returns is
+kept as the job's `result`:
+
+```ts
+import { reportProgress, type JobHandler } from "@intelligo-dev/jobs";
+
+export const handlers: Record<string, JobHandler> = {
+  "report.build": async (job) => {
+    const sections = await outline(job.payload);
+    for (const [index, section] of sections.entries()) {
+      await write(section);
+      await reportProgress(job, { done: index + 1, of: sections.length });
+    }
+    return { documentId: await save(sections) };
+  },
+};
+```
+
+`progress` and `result` are the product's own shape: the queue stores them
+and reads nothing from them. Keep `result` to the id of what was made;
+the thing itself belongs in a table of yours. `reportProgress` is false
+when this worker no longer holds the job, and a failed job that is
+retried starts with neither.
+
+`listJobs({ workspaceId, userId, kinds })` reads a workspace's jobs,
+newest first and whatever their status, 50 a call; `before` takes the
+`createdAt` of the last one for the next page. `getJob(id, { workspaceId,
+userId })` reads one, and is null for a job of another workspace or of
+another person. Leave `userId` out for work the whole workspace sees. Both
+are the read behind a "your work" page: a job is `pending`, `running`,
+`succeeded` or `failed`. `lastError` is the handler's own message, written
+for an operator, so show a person the status and not the text. Finished
+jobs are pruned (a week, in the maintenance route), so the list is recent
+work, not an archive.
+
 ### A handler that calls a model
 
 A handler runs once per attempt, and each attempt that calls a model is its
