@@ -121,6 +121,11 @@
         "dependencies": {
           "@emnapi/runtime": "^1.11.3"
         }
+      },
+      "@astrojs/astro2tsx@0": {
+        "dependencies": {
+          "@emnapi/runtime": "^1.11.3"
+        }
       }
     },
     "auditConfig": {
