@@ -188,6 +188,18 @@ describe("model registry", () => {
       for (const m of text.matchAll(/\bid:\s*"([a-z0-9-]+\/[a-z0-9._-]+)"/g))
         known.add(m[1]!);
     }
+    // An app may keep its catalogue in a file of its own, a
+    // `ModelPricing[]` the composition root registers, and name each id
+    // once as a constant the rest of the app imports: `id: PARTNER_ID`.
+    for (const { relative, text } of files) {
+      if (isTest(relative) || !/\bModelPricing\[\]/.test(text)) continue;
+      for (const entry of text.matchAll(/\bid:\s*([A-Z][A-Z0-9_]*)\b/g)) {
+        const declared = new RegExp(
+          `\\bconst ${entry[1]!} = "([a-z0-9-]+/[a-z0-9._-]+)"`
+        ).exec(text);
+        if (declared) known.add(declared[1]!);
+      }
+    }
     const providers = new Set([...known].map((id) => id.split("/")[0]!));
 
     const offenders: string[] = [];

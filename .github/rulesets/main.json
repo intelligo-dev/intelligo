@@ -34,6 +34,10 @@
           },
           { "context": "Release dry run", "integration_id": 15368 },
           {
+            "context": "Showcase builds on this tree",
+            "integration_id": 15368
+          },
+          {
             "context": "Analyze (javascript-typescript)",
             "integration_id": 15368
           },

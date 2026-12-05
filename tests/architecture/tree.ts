@@ -54,6 +54,10 @@ export const IGNORED_DIRS = new Set([
   // minified bundle trips the credential patterns.
   "build",
   "out",
+  // eve's server build and dev snapshots (apps/showcase), gitignored:
+  // bundled dependencies, not this repository's source.
+  ".output",
+  ".eve",
 ]);
 
 /** Sub-directories of `dir` that carry a package.json. */
