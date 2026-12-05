@@ -14,7 +14,12 @@
  */
 
 export { createExecutions } from "./lifecycle";
-export { ExecutionError, isUniqueViolation, requestIdTaken } from "./errors";
+export {
+  ExecutionError,
+  isUniqueViolation,
+  requestIdTaken,
+  SettlementPendingError,
+} from "./errors";
 export type { ExecutionErrorCode } from "./errors";
 export type { Executions } from "./lifecycle";
 export type {

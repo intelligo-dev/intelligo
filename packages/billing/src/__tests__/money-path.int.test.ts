@@ -671,6 +671,32 @@ d("money path (integration)", () => {
       ).rejects.toMatchObject({ code: "charge_not_found" });
     });
 
+    it("refunds no more than a charge took when the balance did not cover it", async () => {
+      await setAllowanceUsed(mnt(FREE_ALLOWANCE));
+      await setBalance(mnt(5_000));
+      const run = await report(`short-${suffix}`);
+      // The balance is gone by the time the run is charged.
+      await setBalance(mnt(100));
+      await run.complete();
+      expect(await balanceMicros()).toBe(0);
+      expect(await usageRows(`short-${suffix}`)).toMatchObject([
+        { charged_micros: String(mnt(1_000)) },
+      ]);
+
+      await expect(
+        refund(workspaceId, `short-${suffix}`, {
+          reason: "too much",
+          amount: money(mnt(500), "MNT"),
+        })
+      ).rejects.toMatchObject({ code: "refund_exceeds_charge" });
+
+      const whole = await refund(workspaceId, `short-${suffix}`, {
+        reason: "goodwill",
+      });
+      expect(whole.credited).toEqual(money(mnt(100), "MNT"));
+      expect(await balanceMicros()).toBe(mnt(100));
+    });
+
     it("refunds an allowance-funded charge to the top-up, leaving the allowance used", async () => {
       await setBalance(0);
       await (await report(`allowance-${suffix}`)).complete();

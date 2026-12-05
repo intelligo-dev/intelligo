@@ -42,6 +42,7 @@ vi.mock("./webhook-handlers", () => {
     handleSubscriptionDeleted: handler,
     handleChargeRefunded: handler,
     handleChargeDisputeCreated: handler,
+    handleChargeDisputeClosed: handler,
   };
 });
 
@@ -155,6 +156,7 @@ const TYPES = [
   "customer.subscription.deleted",
   "charge.refunded",
   "charge.dispute.created",
+  "charge.dispute.closed",
 ];
 
 /** Stripe metadata: string keys, string values. */

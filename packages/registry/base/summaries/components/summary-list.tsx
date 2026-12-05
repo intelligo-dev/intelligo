@@ -2,8 +2,8 @@
 
 /**
  * The caller's summaries: waiting, running with the stage the job last
- * reported, written with a link to the document and what it was
- * charged, failed, or refused for lack of credit.
+ * reported, written with a link to read it and what it was charged,
+ * failed, or refused with the reason.
  */
 
 import { useFormatter, useTranslations } from "next-intl";
@@ -71,9 +71,9 @@ export function SummaryList({ items }: { items: SummaryItem[] }) {
                         })}`
                       : null}
                   </p>
-                  {item.status === "refused" && (
+                  {item.refusal && (
                     <p className="text-xs text-destructive">
-                      {t("list.refused")}
+                      {t(`list.refusal.${item.refusal}`)}
                     </p>
                   )}
                   {item.status === "failed" && (
@@ -90,7 +90,7 @@ export function SummaryList({ items }: { items: SummaryItem[] }) {
                   </StatusBadge>
                   {item.documentId && (
                     <Link
-                      href={`/artifacts?document=${encodeURIComponent(item.documentId)}`}
+                      href={`/summaries/${encodeURIComponent(item.id)}`}
                       className={buttonVariants({
                         variant: "outline",
                         size: "sm",

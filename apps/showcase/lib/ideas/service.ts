@@ -3,6 +3,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 
 import { recordAuditEvent } from "@intelligo-dev/audit";
+import { checkRateLimit } from "@intelligo-dev/billing";
 import { db } from "@intelligo-dev/core/db";
 import {
   and,
@@ -39,7 +40,7 @@ export type Idea = typeof ideas.$inferSelect;
 export type IdeaVersion = typeof ideaVersions.$inferSelect;
 
 export class IdeaServiceError extends Error {
-  constructor(readonly code: "not_found" | "invalid") {
+  constructor(readonly code: "not_found" | "invalid" | "rate_limited") {
     super(code);
     this.name = "IdeaServiceError";
   }
@@ -321,22 +322,62 @@ export async function listGallery(limit = 24): Promise<Idea[]> {
     .limit(limit);
 }
 
+/** A card waits for an operator with at most this many open reports. */
+export const MAX_OPEN_REPORTS = 5;
+
+/** Reports this deployment takes in an hour, from everyone together. */
+const REPORTS_PER_HOUR = 60;
+
+/**
+ * A reader's report of a shared card. Reading a shared card needs no
+ * account, so neither does reporting one, and what a report writes is
+ * bounded instead: the deployment takes so many an hour, a reader has
+ * one open report per card, a card holds a handful of open reports (a
+ * card already waiting for an operator gains nothing from more), and
+ * the card's workspace is told once, by the first.
+ */
 export async function reportIdea(
   token: string,
-  report: { reason: ReportReason; note?: string; reporterId?: string | null }
+  report: { reason: ReportReason; note?: string; reporterId?: string | null },
+  allowance: { perHour: number; subject: string } = {
+    perHour: REPORTS_PER_HOUR,
+    subject: "idea-reports",
+  }
 ): Promise<void> {
   const idea = await getSharedIdea(token);
   if (!idea) throw new IdeaServiceError("not_found");
+
+  const rate = await checkRateLimit(allowance.subject, {
+    limit: allowance.perHour,
+    windowMs: 60 * 60 * 1000,
+    endpoint: "idea-report",
+  });
+  if (!rate.allowed) throw new IdeaServiceError("rate_limited");
+
+  const waiting = await db
+    .select({ reporterId: ideaReports.reporterId })
+    .from(ideaReports)
+    .where(and(eq(ideaReports.ideaId, idea.id), isNull(ideaReports.resolvedAt)))
+    .limit(MAX_OPEN_REPORTS);
+  const reporterId = report.reporterId ?? null;
+  if (
+    waiting.length >= MAX_OPEN_REPORTS ||
+    (reporterId !== null && waiting.some((w) => w.reporterId === reporterId))
+  ) {
+    return;
+  }
+
   await db.insert(ideaReports).values({
     id: newId(),
     ideaId: idea.id,
     reason: report.reason,
     note: report.note?.slice(0, 500) || null,
-    reporterId: report.reporterId ?? null,
+    reporterId,
   });
+  if (waiting.length > 0) return;
   await recordAuditEvent({
     workspaceId: idea.workspaceId,
-    actorId: report.reporterId ?? null,
+    actorId: reporterId,
     action: "idea.reported",
     resourceKind: "idea",
     resourceId: idea.id,

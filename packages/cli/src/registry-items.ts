@@ -13,6 +13,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
 import type { RegistryRequires } from "./commands/doctor.js";
+import { binPath } from "./package-dir.js";
 
 export type RegistryItem = { title: string; description: string };
 export type RegistryCatalogue = {
@@ -104,9 +105,9 @@ const EXEC: Record<PackageManager, string[]> = {
   bun: ["bunx"],
 };
 
-/** Whether the app has its own shadcn binary, i.e. dependencies are installed. */
+/** Whether shadcn is installed for the app, i.e. dependencies are installed. */
 export function hasLocalShadcn(appRoot: string): boolean {
-  return existsSync(path.join(appRoot, "node_modules", ".bin", "shadcn"));
+  return binPath(appRoot, "shadcn") !== null;
 }
 
 /** The `packages:` globs of a pnpm-workspace.yaml (`!` exclusions kept). */

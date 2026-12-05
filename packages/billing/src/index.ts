@@ -86,6 +86,7 @@ export {
   getQuotaThresholds,
   cleanupExpiredReservations,
   releaseReservation,
+  renewReservation,
   findSettlementByRequestId,
   RESERVATION_TTL_MS,
 } from "./quota";

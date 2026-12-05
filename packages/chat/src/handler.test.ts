@@ -85,6 +85,8 @@ type MessageRow = {
 
 const store = vi.hoisted(() => ({
   rows: new Map<string, Row>(),
+  /** Ids of rows that read as missing: another actor's. */
+  unseen: new Set<string>(),
   messages: [] as MessageRow[],
   /** How many of the next `upsertMessages` calls reject. */
   failUpserts: 0,
@@ -117,7 +119,10 @@ vi.mock("@intelligo-dev/core/conversations", () => ({
   },
   getConversation: async (actor: { userId: string }, id: string) => {
     const row = store.rows.get(id);
-    if (!row) throw new FakeConversationServiceError("not_found");
+    // As the service reads: a row the actor cannot see is not there.
+    if (!row || store.unseen.has(id)) {
+      throw new FakeConversationServiceError("not_found");
+    }
     if (row.userId !== actor.userId)
       throw new FakeConversationServiceError("forbidden");
     return row;
@@ -314,6 +319,7 @@ function turn(text = "hi", extra: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   store.rows.clear();
+  store.unseen.clear();
   store.messages = [];
   store.failUpserts = 0;
   store.upserts = 0;
@@ -758,6 +764,58 @@ describe("POST refusals", () => {
     expect(fake.begin).toHaveBeenCalledWith(
       expect.objectContaining({ alreadySpent: true })
     );
+    expect(fake.complete).toHaveBeenCalledWith(
+      expect.objectContaining({
+        usage: expect.objectContaining({ inputTokens: 40, outputTokens: 8 }),
+      })
+    );
+  });
+
+  it("charges what prepareMessages spent when the conversation id turns out to be taken", async () => {
+    store.rows.set(CONVERSATION_ID, {
+      id: CONVERSATION_ID,
+      workspaceId: "ws-2",
+      userId: "u-2",
+      agentId: "a",
+      modelId: null,
+      title: null,
+    });
+    store.unseen.add(CONVERSATION_ID);
+    const fake = fakeExecutions();
+    const { POST } = createChatHandler({
+      ...baseConfig(fake.executions),
+      prepareMessages: async (t, messages) => {
+        t.addUsage({ inputTokens: 40, outputTokens: 8 });
+        return { messages };
+      },
+    });
+
+    const response = await POST(turn());
+
+    expect(response.status).toBe(404);
+    expect(fake.begin).toHaveBeenCalledWith(
+      expect.objectContaining({ alreadySpent: true })
+    );
+    expect(fake.complete).toHaveBeenCalledWith(
+      expect.objectContaining({
+        usage: expect.objectContaining({ inputTokens: 40, outputTokens: 8 }),
+      })
+    );
+  });
+
+  it("charges what prepareMessages spent before it failed", async () => {
+    const fake = fakeExecutions();
+    const { POST } = createChatHandler({
+      ...baseConfig(fake.executions),
+      prepareMessages: async (t) => {
+        t.addUsage({ inputTokens: 40, outputTokens: 8 });
+        throw new Error("the retrieval index is down");
+      },
+    });
+
+    const response = await POST(turn());
+
+    expect(response.status).toBe(500);
     expect(fake.complete).toHaveBeenCalledWith(
       expect.objectContaining({
         usage: expect.objectContaining({ inputTokens: 40, outputTokens: 8 }),

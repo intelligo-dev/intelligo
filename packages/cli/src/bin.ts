@@ -50,6 +50,7 @@ import {
   formatApplyResult,
   migrateDatabase,
 } from "./commands/migrate.js";
+import { formatGone } from "./commands/sync-report.js";
 import {
   formatSyncReport,
   installedFrameworkVersion,
@@ -403,6 +404,7 @@ async function runSync(rest: readonly string[]): Promise<number> {
     console.error(selection.message);
     return 1;
   }
+  if (selection.gone) console.error(formatGone(selection.gone));
   if (rest.includes("--check")) {
     const report = syncCheck(selection.items, context);
     console.log(
@@ -436,7 +438,7 @@ async function runRemove(rest: readonly string[]): Promise<number> {
     { dryRun: rest.includes("--dry-run") }
   );
   console.log(formatRemoveResult(name, result));
-  return result.status === "removed" ? 0 : 1;
+  return result.status === "removed" || result.status === "forgotten" ? 0 : 1;
 }
 
 async function main(): Promise<number> {

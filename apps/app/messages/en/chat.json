@@ -9,13 +9,13 @@
     "renameSave": "Save title",
     "renameCancel": "Cancel rename",
     "renameEdit": "Rename conversation",
-    "historyTrigger": "History",
     "historyEmpty": "No past conversations",
     "historyUntitled": "Untitled conversation",
-    "newChat": "New",
     "delete": "Delete conversation",
-    "openHistory": "Open conversations",
-    "share": "Share"
+    "share": "Share",
+    "historyTrigger": "History",
+    "newChat": "New",
+    "openHistory": "Open conversations"
   },
   "agent": {
     "defaultName": "Assistant"
@@ -25,8 +25,8 @@
     "stop": "Stop generating",
     "send": "Send message",
     "blockedPlaceholder": "Add credits to keep chatting",
-    "hint": "Enter to send, Shift+Enter for a new line",
-    "unavailablePlaceholder": "Chat is temporarily unavailable"
+    "unavailablePlaceholder": "Chat is temporarily unavailable",
+    "hint": "Enter to send, Shift+Enter for a new line"
   },
   "emptyState": {
     "title": "Start a conversation",
@@ -47,7 +47,6 @@
     "thinking": "Thinking…",
     "thoughtBriefly": "Thought for a few seconds",
     "thoughtFor": "{seconds, plural, one {Thought for # second} other {Thought for # seconds}}",
-    "you": "You",
     "attachment": "Attachment",
     "imageAlt": "Image attached to the message",
     "unanswered": "No reply arrived for this message.",
@@ -56,7 +55,8 @@
       "spendCap": "This reply stops here: this app has reached its AI spending limit for now.",
       "other": "This reply stopped before it was finished.",
       "interrupted": "This reply was interrupted before it was finished."
-    }
+    },
+    "you": "You"
   },
   "stub": {
     "preface": "This is the stub chat model from lib/chat-model.ts — it echoes your message instead of calling a real provider. Edit getChatModel() to wire up @ai-sdk/anthropic, @ai-sdk/openai, or @ai-sdk/google.",
@@ -197,20 +197,20 @@
     "confirm": "Delete"
   },
   "artifactCard": {
-    "saved": "Saved to your artifacts",
     "open": "Open",
     "streaming": "Writing…",
     "failed": "Couldn't create the document",
-    "untitled": "Untitled document"
+    "untitled": "Untitled document",
+    "saved": "Saved to your artifacts"
   },
   "attachments": {
     "add": "Add photos or files",
     "remove": "Remove attachment",
-    "dropHere": "Drop files to attach them",
     "tooMany": "You can attach {max, plural, one {# file} other {# files}} at most.",
     "tooLarge": "That file is too large.",
     "unsupported": "That file type isn't accepted.",
-    "uploadFailed": "Couldn't upload that file."
+    "uploadFailed": "Couldn't upload that file.",
+    "dropHere": "Drop files to attach them"
   },
   "model": {
     "label": "Model"
@@ -249,7 +249,6 @@
     "title": "Canvas",
     "close": "Close canvas",
     "version": "Version",
-    "latest": "Latest",
     "openInArtifacts": "Open in Artifacts",
     "copy": "Copy content",
     "download": "Download",
@@ -278,7 +277,8 @@
       "code": "Code",
       "sheet": "Spreadsheet",
       "image": "Image"
-    }
+    },
+    "latest": "Latest"
   },
   "share": {
     "title": "Share this conversation",
@@ -297,19 +297,13 @@
     "outOfCredits": "You're out of credits",
     "upgradeRequired": "This needs a plan upgrade",
     "upgrade": "Upgrade",
-    "runningLow": "{count, plural, one {{amount} credit left} other {{amount} credits left}}",
-    "topUp": "Top up",
     "unavailable": "Chat is temporarily unavailable",
     "unavailableDescription": "Something on our side needs fixing. Please try again later.",
+    "runningLow": "{count, plural, one {{amount} credit left} other {{amount} credits left}}",
+    "topUp": "Top up",
     "spendCap": "This app has reached its AI spending limit",
     "spendCapUntil": "It resets {when}. Your conversations are all still here.",
     "spendCapDescription": "Your conversations are all still here. Please try again later."
-  },
-  "starters": {
-    "explain": "Explain how credits and plans work in this workspace",
-    "draft": "Draft a welcome message for a new team member",
-    "brainstorm": "Brainstorm three names for an internal project",
-    "save": "Save a note: the weekly sync moves to Thursdays at 10:00"
   },
   "fileDiff": {
     "applying": "Applying changes",
@@ -322,5 +316,11 @@
     "refining": "Refining details",
     "complete": "Image ready",
     "error": "Generation failed"
+  },
+  "starters": {
+    "explain": "Explain how credits and plans work in this workspace",
+    "draft": "Draft a welcome message for a new team member",
+    "brainstorm": "Brainstorm three names for an internal project",
+    "save": "Save a note: the weekly sync moves to Thursdays at 10:00"
   }
 }

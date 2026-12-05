@@ -25,10 +25,13 @@
  * Ordering between events is not guaranteed by Stripe.
  * `customer.subscription.updated` reads the subscription back from
  * Stripe and writes its current state rather than the payload's, so a
- * retried older update cannot undo a newer one. A canceled subscription
- * is never made active again by a late `invoice.paid` or
- * `customer.subscription.updated`. A refund or dispute of a credit
- * purchase takes the purchased credit back out of the balance.
+ * retried older update cannot undo a newer one, and `invoice.paid` does
+ * the same. A canceled subscription is never made active again by a
+ * late `invoice.paid` or `customer.subscription.updated`, and a late
+ * `checkout.session.completed` for a subscription that has ended is not
+ * written over a newer one. A refund or dispute of a credit purchase
+ * takes the purchased credit back out of the balance; a dispute that is
+ * won gives it back.
  */
 
 import type Stripe from "stripe";
@@ -47,6 +50,7 @@ import {
   handleSubscriptionUpdated,
   handleSubscriptionDeleted,
   handleChargeRefunded,
+  handleChargeDisputeClosed,
   handleChargeDisputeCreated,
 } from "./webhook-handlers";
 
@@ -145,6 +149,9 @@ export async function dispatchStripeEvent(event: Stripe.Event): Promise<void> {
       return;
     case "charge.dispute.created":
       await handleChargeDisputeCreated(event.data.object as Stripe.Dispute);
+      return;
+    case "charge.dispute.closed":
+      await handleChargeDisputeClosed(event.data.object as Stripe.Dispute);
       return;
     default:
       log.debug("Unhandled event type", { eventType: event.type });

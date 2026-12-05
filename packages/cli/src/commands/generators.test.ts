@@ -375,10 +375,14 @@ describe("upgradeCheck", () => {
     expect(diff).toContain("- // mine");
     expect(diff).toContain("+ // new upstream");
     expect(diff).toContain("  export const a = 1;");
+    // The path as a shell completes it, or as Windows writes it.
+    for (const typed of ["./app/demo/page.tsx", "app\\demo\\page.tsx"]) {
+      expect(upgradeDiff({ appRoot, templatesDir }, typed)).toBe(diff);
+    }
 
-    expect(upgradeAccept({ appRoot, templatesDir }, "app/demo/page.tsx")).toBe(
-      "accepted"
-    );
+    expect(
+      upgradeAccept({ appRoot, templatesDir }, "./app/demo/page.tsx")
+    ).toBe("accepted");
     expect(check().items[0]!.state).toBe("customized");
     expect(upgradeCheckExitCode(check())).toBe(0);
     expect(readFileSync(target(), "utf8")).toBe(
