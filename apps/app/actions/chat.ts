@@ -23,7 +23,11 @@ import { getTranslations } from "next-intl/server";
 import { createLogger } from "@intelligo-dev/core/logger";
 import { revalidatePath } from "next/cache";
 
-import { isAuthGuardError, requireWorkspace } from "@intelligo-dev/auth";
+import {
+  emitSecurityEvent,
+  isAuthGuardError,
+  requireWorkspace,
+} from "@intelligo-dev/auth";
 import { recordChatFeedback, toUIMessages } from "@intelligo-dev/chat";
 import {
   getDocumentVersions,
@@ -360,7 +364,8 @@ export async function setConversationShared(
     };
   }
   try {
-    const owner = await actor();
+    const { workspace, user, session } = await requireWorkspace();
+    const owner = { workspaceId: workspace.id, userId: user.id };
     const before = await getConversation(owner, id);
     const row = await setConversationVisibility(
       owner,
@@ -369,6 +374,19 @@ export async function setConversationShared(
     );
     revalidatePath(`/share/${shareRef(before)}`);
     const published = row.visibility === "public";
+    // A public link outlives the session that made it: the workspace's
+    // trail says who published or withdrew it, and for whom they acted.
+    if (row.visibility !== before.visibility) {
+      await emitSecurityEvent(
+        {
+          action: published ? "conversation.shared" : "conversation.unshared",
+          workspaceId: workspace.id,
+          actorId: user.id,
+          resource: { kind: "conversation", id },
+        },
+        session
+      );
+    }
     return {
       success: true,
       data: { shared: published, ref: published ? shareRef(row) : null },

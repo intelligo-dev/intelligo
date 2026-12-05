@@ -379,7 +379,7 @@
       "app/[locale]/(app)/chat/[id]/loading.tsx": "b83f36dff867071da356c2d137fed5ba05de651a16fc2935452eb66512404482",
       "app/[locale]/(app)/chat/[id]/error.tsx": "177b2e9556da06b0d544c0c2962fae93b8504d185bba73eb2654e28404e7567d",
       "app/api/chat/route.ts": "3b9a867ae8088d12a541bd88cdc7ce961568497f998c2983967c205ee7d22a70",
-      "actions/chat.ts": "d55034cd46676cccc74e8b7db241998beb489314015c995d42d4df65c6867922",
+      "actions/chat.ts": "f24147f469c7dcd687b8a3765af868be5db65ca5a4e6b213d2f31aa1cc204966",
       "lib/message-parts.ts": "a320d3c7233b59310fef0e5910d8f94cf7e66d7d83b096d80cd0c72643770290",
       "lib/seams/chat.ts": "bbc0d9d7100014c1165bdb05d466ab6c346a77b155b2e0a0911c9e404e8129a7",
       "components/chat/chat-seam.ts": "6c7065ecf4c912b9ab4eef5f94c7d4f5e36f8d6378892616465649da58c84646",
