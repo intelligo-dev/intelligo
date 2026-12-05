@@ -102,12 +102,32 @@ export type Manifest = {
   };
 };
 
+/** A file's text with LF line endings, whatever the checkout wrote. */
+export function withLf(contents: string): string {
+  return contents.replace(/\r\n/g, "\n");
+}
+
+/**
+ * The hash a file is compared by. Taken of the text with LF line
+ * endings: Git on Windows checks files out with CRLF by default, and
+ * that checkout holds the same files as the one that recorded the hash.
+ */
 export function hashContents(contents: string): string {
-  return createHash("sha256").update(contents).digest("hex");
+  return createHash("sha256").update(withLf(contents)).digest("hex");
 }
 
 export function emptyManifest(frameworkVersion: string): Manifest {
   return { schemaVersion: 1, frameworkVersion, features: {} };
+}
+
+/**
+ * A path as someone typed it, as the manifest records it: relative to
+ * the app, with forward slashes. `./lib/plans.ts`, an absolute path and
+ * Windows' `lib\plans.ts` all name the recorded `lib/plans.ts`.
+ */
+export function recordedPath(appRoot: string, typed: string): string {
+  const absolute = path.resolve(appRoot, typed.replace(/\\/g, "/"));
+  return path.relative(appRoot, absolute).split(path.sep).join("/");
 }
 
 export function readManifest(appRoot: string): Manifest | null {

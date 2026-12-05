@@ -16,7 +16,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { readMigrationChain } from "../migrations.js";
-import { hashMigration } from "./migrate-check.js";
+import { migrationHashes } from "./migrate-check.js";
 
 /** Where the scaffold's `drizzle.config.ts` writes the app's chain. */
 export const APP_MIGRATIONS_DIR = "drizzle";
@@ -45,7 +45,9 @@ export async function appChainCheck(
   for (const tag of journalTags) {
     const file = path.join(dir, `${tag}.sql`);
     if (existsSync(file)) {
-      hashToTag.set(hashMigration(readFileSync(file, "utf8")), tag);
+      for (const hash of migrationHashes(readFileSync(file, "utf8"))) {
+        hashToTag.set(hash, tag);
+      }
     }
   }
 
@@ -60,8 +62,8 @@ export async function appChainCheck(
   const unknown: string[] = [];
   for (const hash of new Set(rows.map((r) => r.hash))) {
     const tag = hashToTag.get(hash);
-    if (tag) applied.push(tag);
-    else unknown.push(hash.slice(0, 12));
+    if (!tag) unknown.push(hash.slice(0, 12));
+    else if (!applied.includes(tag)) applied.push(tag);
   }
   const appliedTags = new Set(applied);
 

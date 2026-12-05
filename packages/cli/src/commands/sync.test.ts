@@ -249,6 +249,9 @@ describe("syncCheck", () => {
     const diff = syncDiff("lib/usage-config.ts", ["usage"], context)!;
     expect(diff).toContain("- export const x = 'mine';");
     expect(diff).toContain("+ export const x = 1;");
+    // The path as a shell completes it, or as Windows writes it.
+    expect(syncDiff("./lib/usage-config.ts", ["usage"], context)).toBe(diff);
+    expect(syncDiff("lib\\usage-config.ts", ["usage"], context)).toBe(diff);
     expect(syncDiff("lib/nowhere.ts", ["usage"], context)).toBeNull();
   });
 

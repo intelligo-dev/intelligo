@@ -6,7 +6,12 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 
-import { hashContents, readManifest, writeManifest } from "../manifest.js";
+import {
+  hashContents,
+  readManifest,
+  recordedPath,
+  writeManifest,
+} from "../manifest.js";
 import {
   asInstalled,
   hasRegistryItem,
@@ -22,10 +27,11 @@ import { backUp } from "./backup.js";
  * registry's.
  */
 export function syncDiff(
-  target: string,
+  typed: string,
   items: readonly string[],
   context: SyncContext
 ): string | null {
+  const target = recordedPath(context.appRoot, typed);
   const shipped = shippedFiles(context, items).files.find(
     (f) => f.target === target
   );

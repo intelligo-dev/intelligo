@@ -48,7 +48,7 @@ A workspace spends from three pools, all in the deployment's billing currency.
 | Top-up balance | Credit bundles bought through checkout; the Stripe webhook adds each bundle's `grant`                                                   | `credit_balances`                |
 | Trial grant    | `registerTrialConfig` in the composition root, provisioned by `provisionTrialCredits` from `lib/workspace-bootstrap.ts`; off by default | `trial_credits`                  |
 
-Admission sums all three. Settlement charges the plan allowance first and sends whatever is left to exactly one other pool: the top-up balance, or the trial grant when the turn was admitted on trial credits and the grant still covers the remainder. The trial is the fallback, used only when allowance plus top-ups cannot cover a turn. `SettlementOutcome` reports the split, and `charged` always equals `plan` + `topup` + `trial`.
+Admission sums all three. Settlement charges in the same order: the plan allowance first, then the top-up balance up to what it holds, then the trial grant up to what it holds. A shortfall none of them covers is recorded against the top-up. The trial is the fallback, used only when allowance plus top-ups cannot cover a turn. `SettlementOutcome` reports the split, and `charged` always equals `plan` + `topup` + `trial`.
 
 The allowance is counted per calendar month, in UTC, so every host agrees on where a month starts. `monthly_usage` holds one row per workspace per month, a new month starts from zero, and unused allowance does not carry over. `resetMonthlyQuota`, which the Stripe webhook calls on `invoice.paid`, creates the current month's row when it is missing; it does not clear a row that exists. Top-ups and the trial grant do not reset.
 
@@ -58,7 +58,7 @@ A plan's `monthlyAllowance` must name the billing currency. If it names another,
 
 [The execution boundary](/docs/concepts/execution-boundary) describes the lifecycle. In money terms, with the scaffold's bindings:
 
-1. **Admit.** `checkEntitlement` calls `reserveQuota`. Under a per-workspace lock it reads the pools, subtracts other active reservations, and compares what remains with `estimateWorstCaseCharge`: the model's `maxOutputTokens` against a 16,000-token input budget. If the turn fits, it inserts a reservation for that amount. On `google/gemini-2.5-flash` at the defaults the hold is about $0.10.
+1. **Admit.** `checkEntitlement` calls `reserveQuota`. Under a per-workspace lock it reads the pools, subtracts other active reservations, and compares what remains with `estimateWorstCaseCharge`: the prompt, plus the model's `maxOutputTokens`, for each step held. The chat passes its estimate of the turn's prompt; a caller that passes no workload is held for a 16,000-token prompt. If the turn fits, it inserts a reservation for that amount. On `google/gemini-2.5-flash` with no workload the hold is about $0.10.
 2. **Settle.** `settleUsage` calls `recordTokenUsage`, which prices the real tokens with `chargeFor`, writes a `usage_records` row, debits the pools and settles the reservation in one transaction.
 3. **Fail.** `releaseHold` calls `releaseReservation`. Nothing is charged. A reservation nobody settles stops counting after ten minutes (`RESERVATION_TTL_MS`).
 

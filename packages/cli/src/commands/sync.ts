@@ -39,7 +39,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { packageDir } from "../package-dir.js";
+import { binPath, packageDir } from "../package-dir.js";
 import { backUp, backUpContents } from "./backup.js";
 import {
   RESTORE_DIR,
@@ -447,10 +447,10 @@ export async function syncApply(
 ): Promise<number> {
   const log = options.log ?? console.log;
   const { appRoot } = context;
-  const shadcn = path.join(appRoot, "node_modules", ".bin", "shadcn");
-  if (!existsSync(shadcn)) {
+  const shadcn = binPath(appRoot, "shadcn");
+  if (!shadcn) {
     log(
-      "shadcn is not installed in this app — add it as a devDependency (the scaffold declares it) and install."
+      "shadcn is not installed for this app — add it as a devDependency (the scaffold declares it) and install."
     );
     return 1;
   }

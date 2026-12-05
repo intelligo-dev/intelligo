@@ -36,7 +36,11 @@ const read = (rel: string) =>
   readFileSync(path.join(context.appRoot, rel), "utf8");
 
 /** A `shadcn` that writes each file given, whatever it is asked to add. */
-function fakeShadcn(files: Record<string, string>, exitCode = 0) {
+function fakeShadcn(
+  files: Record<string, string>,
+  exitCode = 0,
+  installedIn = context.appRoot
+) {
   const writes = Object.entries(files)
     .map(
       ([file, content]) =>
@@ -44,11 +48,11 @@ function fakeShadcn(files: Record<string, string>, exitCode = 0) {
     )
     .join("\n");
   write(
-    context.appRoot,
+    installedIn,
     "node_modules/.bin/shadcn",
     `#!/bin/sh\n${writes}\nexit ${exitCode}\n`
   );
-  chmodSync(path.join(context.appRoot, "node_modules/.bin/shadcn"), 0o755);
+  chmodSync(path.join(installedIn, "node_modules/.bin/shadcn"), 0o755);
 }
 
 beforeEach(() => {
@@ -98,6 +102,20 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe.skipIf(process.platform === "win32")("syncApply", () => {
+  it("runs the shadcn a workspace hoisted to its root", async () => {
+    fakeShadcn(
+      {
+        "app/usage/page.tsx": "export default 1;\n",
+        "lib/usage-config.ts": "export const shipped = 1;\n",
+      },
+      0,
+      root
+    );
+
+    expect(await syncApply(["usage"], context, { log })).toBe(0);
+    expect(read("app/usage/page.tsx")).toBe("export default 1;\n");
+  });
+
   it("backs up a file of shadcn's own the install replaced, and keeps the seam", async () => {
     fakeShadcn({
       "app/usage/page.tsx": "export default 1;\n",

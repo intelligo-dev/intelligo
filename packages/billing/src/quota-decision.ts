@@ -191,12 +191,19 @@ export function decideQuota(
     if (trialActive && compare(trialAvailable, estimated) >= 0) {
       return { allowed: true, usingTrialCredits: true, ...base };
     }
+    // What one request can draw on: plan and top-up together, or the
+    // trial alone, less what other requests hold. The pools are not
+    // added up, so the sum of all three can exceed the price of a
+    // request that none of them covers.
+    const trialUsable = trialActive ? trialAvailable : nonTrial;
+    const larger = compare(trialUsable, nonTrial) > 0 ? trialUsable : nonTrial;
+    const usable = isNegative(larger) ? money(0, pools.rate.currency) : larger;
     return remaining.amount > 0
       ? {
           allowed: false,
           code: "insufficient_credits",
           // Both amounts name their own currency.
-          reason: `Insufficient credits for this request (need ~${formatMoney(estimated, "en-US")}, have ${formatMoney(remaining, "en-US")}). Top up to continue.`,
+          reason: `Insufficient credits for this request (need ~${formatMoney(estimated, "en-US")}, ${formatMoney(usable, "en-US")} available for one request). Top up to continue.`,
           usingTrialCredits: false,
           ...base,
         }

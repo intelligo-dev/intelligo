@@ -191,10 +191,12 @@ registerTrialConfig(PRODUCT_SLUG, {
   durationDays: 14,
   warningThreshold: 0.2,
   reminderDaysBeforeExpiry: 3,
+  // The plan a workspace is on while the trial runs: a slug from PLANS.
+  planSlug: "pro",
 });
 ```
 
-`grant` funds execution and must be in your billing currency; `initialCredits` is a display figure. Then grant it in `lib/workspace-bootstrap.ts`: replace the body of `onWorkspaceCreated` with `await provisionTrialCredits({ workspaceId, email })`.
+`planSlug` is `pro` when omitted. A catalogue with no plan of that slug must name one of its own: a trial on a slug the feature matrix does not hold is denied every feature. `grant` funds execution and must be in your billing currency; `initialCredits` is a display figure. Then grant it in `lib/workspace-bootstrap.ts`: replace the body of `onWorkspaceCreated` with `await provisionTrialCredits({ workspaceId, email })`.
 
 ## Set rate limits
 
