@@ -2431,6 +2431,40 @@ try {
 }
 ```
 
+Work priced by what it turns out to be (minutes transcribed, pages read,
+images made) begins with the most it can cost and completes with what it
+measured:
+
+```ts
+const run = await executions.begin({
+  workspaceId: workspace.id,
+  capability: "audio.transcribe",
+  price: fromMajor(10, "USD"), // ten minutes at most, held while it runs
+});
+if (!run.allowed) return refuse(run.code);
+
+try {
+  const transcript = await transcribe(file);
+  // 3.4 minutes: charges 3.40 and releases the other 6.60
+  await run.complete({ charge: fromMajor(transcript.minutes, "USD") });
+  return transcript;
+} catch (error) {
+  await run.fail({ error });
+  throw error;
+}
+```
+
+`charge` is a positive whole number of micros in the price's currency and no
+more than the price. One that is not throws before anything is charged and
+leaves the run open, so it can still complete with a charge that stands; it is
+never trimmed to fit. Work that came to nothing ends with `fail`. A run begun
+with a `providerCost` can name the measured one the same way,
+`complete({ charge, providerCost })`, no more than it began with. The execution
+row then carries the measured charge as its price and keeps what was held in
+`reserved_micros`, so `reconcile()` settles a run that died mid-settlement at
+what it measured. `runWithExecution` and `streamWithExecution` take the same
+`price`, and a `measure(result)` that returns the charge.
+
 `executions` is the one `lib/intelligo.ts` exports (`createBillingExecutions()`). `begin`
 holds exactly the price under the workspace lock and refuses when the plan
 allowance, top-up and trial cannot cover it, so two concurrent runs against a

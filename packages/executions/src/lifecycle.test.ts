@@ -187,6 +187,135 @@ describe("begin", () => {
     );
   });
 
+  describe("a run charged what it measured", () => {
+    const begun = async (
+      extra: Partial<
+        Parameters<ReturnType<typeof createExecutions>["begin"]>[0]
+      > = {}
+    ) => {
+      const settleUsage = vi.fn().mockResolvedValue(undefined);
+      const executions = createExecutions({
+        checkEntitlement: vi.fn().mockResolvedValue({ allowed: true }),
+        settleUsage,
+      });
+      const run = await executions.begin({
+        workspaceId: "ws-1",
+        capability: "audio.transcribe",
+        requestId: "req-measured",
+        price: money(10_000_000, "USD"),
+        ...extra,
+      });
+      return { run, settleUsage };
+    };
+    /** The fields the claim (`running` → `settling`) wrote. */
+    const claim = () =>
+      mocks.updateSet.mock.calls
+        .map(([fields]) => fields as Record<string, unknown>)
+        .find((fields) => fields.status === "settling");
+
+    it("holds the price and settles the measured charge", async () => {
+      const { run, settleUsage } = await begun();
+
+      await run.complete({ charge: money(3_400_000, "USD") });
+
+      // The hold was the whole price; the charge is what was measured.
+      expect(insertedRow()).toMatchObject({ priceMicros: 10_000_000 });
+      expect(settleUsage).toHaveBeenCalledWith(
+        expect.objectContaining({ price: money(3_400_000, "USD") })
+      );
+      // On the row with the claim, so a settlement that dies is re-run
+      // at the measured amount, not the held one.
+      expect(claim()).toMatchObject({ priceMicros: 3_400_000 });
+    });
+
+    it("charges the price it began with when nothing was measured", async () => {
+      const { run, settleUsage } = await begun();
+
+      await run.complete();
+
+      expect(settleUsage).toHaveBeenCalledWith(
+        expect.objectContaining({ price: money(10_000_000, "USD") })
+      );
+      expect(claim()).not.toHaveProperty("priceMicros");
+    });
+
+    it("records the provider cost it measured, within the one it began with", async () => {
+      const { run, settleUsage } = await begun({
+        providerCost: money(60_000, "USD"),
+      });
+
+      await run.complete({
+        charge: money(3_400_000, "USD"),
+        providerCost: money(20_400, "USD"),
+      });
+
+      expect(settleUsage).toHaveBeenCalledWith(
+        expect.objectContaining({ providerCost: money(20_400, "USD") })
+      );
+      expect(claim()).toMatchObject({ providerCostMicros: 20_400 });
+    });
+
+    it.each([
+      [
+        "more than was held",
+        money(10_000_001, "USD"),
+        /more than the 10000000 held/,
+      ],
+      [
+        "in another currency",
+        money(3_400_000, "MNT"),
+        /USD, the currency of the price/,
+      ],
+      // Built by hand: `money()` itself refuses a fraction.
+      [
+        "a fraction of a micro",
+        { amount: 3.4, currency: "USD" } as ReturnType<typeof money>,
+        /whole number of micros/,
+      ],
+      ["less than nothing", money(-1, "USD"), /whole number of micros/],
+      // A settlement port has no charge of nothing to record: that work
+      // is failed, which releases the hold.
+      ["nothing", money(0, "USD"), /ends with fail\(\)/],
+    ])(
+      "refuses a charge that is %s, and leaves the run open",
+      async (_, charge, message) => {
+        const { run, settleUsage } = await begun();
+
+        await expect(run.complete({ charge })).rejects.toThrow(message);
+
+        // Nothing was claimed or charged: the caller can still complete
+        // with a charge that stands, or fail the run.
+        expect(claim()).toBeUndefined();
+        expect(settleUsage).not.toHaveBeenCalled();
+      }
+    );
+
+    it("refuses a measured charge on a run that began without a price", async () => {
+      const { run, settleUsage } = await begun({ price: undefined });
+
+      await expect(
+        run.complete({ charge: money(1_000, "USD") })
+      ).rejects.toThrow(/began without a price/);
+      expect(settleUsage).not.toHaveBeenCalled();
+    });
+
+    it("refuses a measured provider cost above the one that was held", async () => {
+      const { run } = await begun({ providerCost: money(60_000, "USD") });
+
+      await expect(
+        run.complete({ providerCost: money(60_001, "USD") })
+      ).rejects.toThrow(/more than the 60000 held/);
+    });
+
+    it("refuses a measured provider cost on a run that named none", async () => {
+      const { run } = await begun();
+
+      await expect(
+        run.complete({ providerCost: money(1, "USD") })
+      ).rejects.toThrow(/began without a provider cost/);
+    });
+  });
+
   it("carries who pays to admission, the row, each extension and settlement", async () => {
     const checkEntitlement = vi.fn().mockResolvedValue({ allowed: true });
     const extendHold = vi.fn().mockResolvedValue({ allowed: true });

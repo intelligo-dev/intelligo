@@ -37,6 +37,7 @@ import type { EntitlementDecision, ExecutionPorts } from "./ports";
 import { PROVIDER_CURRENCY } from "./pricing";
 import {
   assertProviderCost,
+  measuredSettlement,
   payerOf,
   refusedRun,
   type BeginExecutionInput,
@@ -194,6 +195,9 @@ export function createExecutions(ports: ExecutionPorts = {}) {
         const totalTokens =
           result.usage?.totalTokens ?? inputTokens + outputTokens;
         const model = result.model ?? input.model;
+        // Before the claim: a measurement the hold does not cover
+        // throws here and the run stays open.
+        const settlesAt = measuredSettlement(input, result);
 
         // Claim the right to settle BEFORE spending money, so a second
         // complete() — or a complete() racing a fail() — cannot charge the
@@ -209,6 +213,12 @@ export function createExecutions(ports: ExecutionPorts = {}) {
             totalTokens,
             cacheReadTokens: result.usage?.cacheReadTokens ?? null,
             cacheWriteTokens: result.usage?.cacheWriteTokens ?? null,
+            // What was measured replaces what was held as the row's
+            // price and cost; `reservedMicros` keeps the hold.
+            ...(result.charge ? { priceMicros: result.charge.amount } : {}),
+            ...(result.providerCost
+              ? { providerCostMicros: result.providerCost.amount }
+              : {}),
           }))
         ) {
           // The run lost the right to settle: failed, or settled by
@@ -245,8 +255,8 @@ export function createExecutions(ports: ExecutionPorts = {}) {
               cacheWriteTokens: result.usage?.cacheWriteTokens,
               usingTrialCredits,
               metadata: result.metadata ?? input.metadata,
-              price: input.price,
-              providerCost: input.providerCost,
+              price: settlesAt.price,
+              providerCost: settlesAt.providerCost,
             });
             charged = settled?.charged;
           } catch (error) {

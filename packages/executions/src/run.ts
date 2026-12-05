@@ -50,7 +50,9 @@ export type BeginExecutionInput = {
   /**
    * A fixed price for this unit of work — a report, an export — instead
    * of its tokens' price: entitlement holds exactly this, completion
-   * charges it, failure releases it.
+   * charges it, failure releases it. For work priced by what it turns
+   * out to be (minutes, pages, images), this is the most it can cost,
+   * and `complete({ charge })` settles the measured amount.
    */
   price?: Money;
   /**
@@ -95,7 +97,76 @@ export type CompleteExecutionInput = {
   };
   model?: string;
   metadata?: Record<string, unknown>;
+  /**
+   * What a run begun with `price` is charged, once the work has been
+   * measured: minutes transcribed, pages read, images made. `price` was
+   * held as the most the run could cost; this is charged instead and the
+   * rest of the hold is released. In the price's currency, a positive
+   * whole number of micros, no more than the price. Unset, the run is
+   * charged the price it began with. Work that came to nothing is a
+   * `fail()`, which charges nothing and releases the whole hold.
+   */
+  charge?: Money;
+  /**
+   * What the provider was paid for the measured work, in USD, on a run
+   * begun with `providerCost`: recorded instead of it, and no more than
+   * it, since that is what a deployment's spend cap held.
+   */
+  providerCost?: Money;
 };
+
+/**
+ * What a run settles at: the price and provider cost it began with, or
+ * the ones it measured. Throws on a measurement the hold does not
+ * cover, before anything is claimed or charged, so the run stays open
+ * for a completion that stands. An amount is never clamped to fit:
+ * charging less than was measured is a decision, not a correction.
+ */
+export function measuredSettlement(
+  begun: Pick<BeginExecutionInput, "price" | "providerCost">,
+  measured: Pick<CompleteExecutionInput, "charge" | "providerCost">
+): { price?: Money; providerCost?: Money } {
+  const { charge, providerCost } = measured;
+  if (charge) {
+    if (!begun.price) {
+      throw new Error(
+        "charge is the measured cost of a fixed-price run; this run began without a price, so nothing was held for it."
+      );
+    }
+    if (charge.currency !== begun.price.currency) {
+      throw new Error(
+        `charge is in ${begun.price.currency}, the currency of the price that was held, not ${charge.currency}.`
+      );
+    }
+    if (!Number.isSafeInteger(charge.amount) || charge.amount <= 0) {
+      throw new Error(
+        `charge is a positive whole number of micros, not ${charge.amount}; work that came to nothing ends with fail(), which releases the hold.`
+      );
+    }
+    if (charge.amount > begun.price.amount) {
+      throw new Error(
+        `charge of ${charge.amount} micros is more than the ${begun.price.amount} held for the run; begin with a price that covers the most it can cost.`
+      );
+    }
+  }
+  if (providerCost) {
+    if (!begun.providerCost) {
+      throw new Error(
+        "providerCost at completion replaces the one the run began with; this run began without a provider cost."
+      );
+    }
+    assertProviderCost(providerCost);
+    if (providerCost.amount > begun.providerCost.amount) {
+      throw new Error(
+        `providerCost of ${providerCost.amount} micros is more than the ${begun.providerCost.amount} held for the run.`
+      );
+    }
+  }
+  return {
+    price: charge ?? begun.price,
+    providerCost: providerCost ?? begun.providerCost,
+  };
+}
 
 export type ExecutionRun = {
   id: string;
