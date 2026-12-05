@@ -5321,6 +5321,8 @@ The installed switcher calls `authClient.organization.setActive({ organizationId
 
 The first time a user gets a workspace, `ensureUserWorkspace` calls `onWorkspaceCreated` from `lib/workspace-bootstrap.ts` — the place for trial credits or a welcome notification. See [Config seams](/docs/registry/config-seams).
 
+The hook runs for each workspace that is created, not once per person: someone left with no workspace (an account restored after its deletion was scheduled, a member removed from the only workspace they had) gets a new personal one on their next page, and the hook with it. `provisionTrialCredits` allows for that, since it counts trials by email address and grants three at most, and its record outlives the workspace. A grant of your own in the hook should be keyed to the person in the same way.
+
 ## Platform admins
 
 A platform admin is a row, not a workspace role: `users.role` holds `platform-admin`. List emails in `PLATFORM_ADMIN_EMAILS`, comma-separated; `requirePlatformAdmin()` promotes a listed user into the column the first time it runs, and throws `"Insufficient permissions"` for anyone with neither. The allowlist counts a verified address only; on a development machine with no email provider, verify through the link the console provider logs, or run `intelligo admin grant <email>`, which writes the column directly. Never gate a cross-workspace surface on `owner`: every signup owns a workspace.
