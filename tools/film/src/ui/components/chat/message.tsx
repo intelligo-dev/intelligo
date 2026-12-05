@@ -1,10 +1,9 @@
 "use client";
 
 /**
- * Renders one `UIMessage`'s parts on the design system's conversation
- * components: shadcn's Message and Bubble for the turn, the
- * T3 parts for the agent's activity, sources and tools, and the seams
- * in `@/lib/chat-renderers` for tool calls and data parts. Text renders
+ * Renders one `UIMessage`'s parts: Message and Bubble for the turn, the
+ * `ai-*` components for the agent's activity, sources and tools, and the
+ * seams in `@/lib/chat-renderers` for tool calls and data parts. Text renders
  * with `streamdown`, the markdown-while-streaming renderer, because
  * replies are routinely lists, code and headings arriving a token at a
  * time.
@@ -32,12 +31,6 @@ import { getToolName, isTextUIPart, isToolUIPart } from "ai";
 import type { FileUIPart, UIMessage } from "ai";
 import { useTranslations } from "use-intl";
 import { PaperclipIcon } from "lucide-react";
-import { Streamdown } from "streamdown";
-import { cjk } from "@streamdown/cjk";
-import { code } from "@streamdown/code";
-import { math } from "@streamdown/math";
-import { mermaid } from "@streamdown/mermaid";
-import "katex/dist/katex.min.css";
 
 import { ToolApproval } from "@ui/components/ui/ai-tool-approval";
 import {
@@ -48,10 +41,14 @@ import {
 } from "@ui/components/ui/ai-branch";
 import {
   CitationPill,
-  CitationSources,
   type CitationItem,
 } from "@ui/components/ui/ai-citations";
-import { ShimmerText } from "@ui/components/ui/ai-shimmer-text";
+import { ImageGeneration } from "@ui/components/ui/ai-image-generation";
+import { Markdown, MarkdownLink } from "@ui/components/ui/ai-markdown";
+import { chatConfig } from "@ui/lib/chat-config";
+
+import { ReasoningText } from "@ui/components/ui/ai-reasoning-text";
+import { StreamingResponse } from "@ui/components/ui/ai-streaming-response";
 import {
   Attachment,
   AttachmentContent,
@@ -94,6 +91,17 @@ import {
 import { MessageActions, type MessageVote } from "./message-actions";
 import { ToolActivity } from "./tool-activity";
 
+// Read with `in`: a config written before the field existed still
+// compiles, and loads no image.
+const IMAGE_HOSTS =
+  "imageHosts" in chatConfig
+    ? (chatConfig.imageHosts as string[] | undefined)
+    : undefined;
+const LINK_HOSTS =
+  "linkHosts" in chatConfig
+    ? (chatConfig.linkHosts as string[] | undefined)
+    : undefined;
+
 export type MessageVersion = {
   index: number;
   count: number;
@@ -123,12 +131,6 @@ type Part = UIMessage["parts"][number];
 function isFilePart(part: unknown): part is FileUIPart {
   return (part as { type?: unknown }).type === "file";
 }
-
-// The plugin packages type `Pluggable` against their own `unified`
-// copy; the shapes are the ones Streamdown expects.
-const MARKDOWN_PLUGINS = { code, math, mermaid, cjk } as unknown as NonNullable<
-  React.ComponentProps<typeof Streamdown>["plugins"]
->;
 
 /** The message's plain text, for copying, editing and artifact content. */
 function messageText(message: UIMessage): string {
@@ -188,6 +190,9 @@ export function Message({
   const t = useTranslations("chat");
   const isUser = message.role === "user";
   const isStreamingThis = isLastMessage && isStreaming;
+  // Spread rather than named: an app's `lib/chat-renderers.tsx` is its
+  // own and may declare renderer props from before `isLastMessage`.
+  const lastMessage = { isLastMessage };
   const text = messageText(message);
   const [editing, setEditing] = useState(false);
 
@@ -252,6 +257,7 @@ export function Message({
       approvalId: approval?.id,
       messageId: message.id,
       isStreaming: isStreamingThis,
+      ...lastMessage,
       isReadonly: readOnly,
       actions: toolActions,
     };
@@ -314,15 +320,16 @@ export function Message({
       return (
         <MessageBubble key={key} variant="ghost">
           <MessageBubbleContent>
-            <Streamdown
+            <Markdown
               className={streamingText ? STREAMING_CARET : undefined}
               mode={streamingText ? "streaming" : "static"}
               isAnimating={streamingText}
-              plugins={MARKDOWN_PLUGINS}
               components={markdownComponents}
+              imagePrefixes={IMAGE_HOSTS}
+              linkPrefixes={LINK_HOSTS}
             >
               {linkCitations(part.text, new Set(citations.keys()))}
-            </Streamdown>
+            </Markdown>
           </MessageBubbleContent>
         </MessageBubble>
       );
@@ -365,6 +372,7 @@ export function Message({
           data={data.data}
           messageId={message.id}
           isStreaming={isStreamingThis}
+          {...lastMessage}
           isReadonly={readOnly}
           actions={toolActions}
         />
@@ -373,6 +381,70 @@ export function Message({
 
     return null;
   }
+
+  const body = (
+    <>
+      {segments.map((segment, position) =>
+        segment.kind === "activity" ? (
+          <ToolActivity
+            key={`${message.id}-${segment.key}`}
+            parts={segment.parts}
+            working={isActivityWorking(
+              segment,
+              position === segments.length - 1,
+              isStreamingThis,
+            )}
+            toolProps={toolProps}
+          />
+        ) : (
+          renderPart(segment.part, segment.index)
+        ),
+      )}
+
+      {isStreamingThis && !activityLive && (isEmptyAssistant || statusLabel) ? (
+        <ReasoningText
+          phrases={[statusLabel ?? t("message.thinking")]}
+          suffix=""
+          variant="swap"
+          className="text-sm text-muted-foreground"
+        />
+      ) : null}
+    </>
+  );
+
+  const footerControls =
+    !readOnly && !isStreamingThis && (hasVisibleText || version) ? (
+      <>
+        {version ? (
+          <Branch
+            index={version.index}
+            count={version.count}
+            onIndexChange={version.onIndexChange}
+            className="mr-1"
+          >
+            <BranchPrevious label={t("branch.previous")} />
+            <BranchPage />
+            <BranchNext label={t("branch.next")} />
+          </Branch>
+        ) : null}
+        {hasVisibleText ? (
+          <MessageActions
+            conversationId={conversationId}
+            messageId={message.id}
+            role={isUser ? "user" : "assistant"}
+            text={text}
+            vote={vote}
+            alwaysVisible={isLastMessage}
+            onEdit={isUser && onEdit ? () => setEditing(true) : undefined}
+            onRegenerate={
+              !isUser && onRegenerate
+                ? () => onRegenerate(message.id)
+                : undefined
+            }
+          />
+        ) : null}
+      </>
+    ) : null;
 
   return (
     <MessageRow
@@ -383,75 +455,39 @@ export function Message({
         {files.length > 0 ? (
           <AttachmentGroup className="max-w-full">
             {files.map((file, index) => (
-              <FileAttachment key={`${message.id}-file-${index}`} file={file} />
+              <FileAttachment
+                key={`${message.id}-file-${index}`}
+                file={file}
+                generated={!isUser}
+              />
             ))}
           </AttachmentGroup>
         ) : null}
 
-        {segments.map((segment, position) =>
-          segment.kind === "activity" ? (
-            <ToolActivity
-              key={`${message.id}-${segment.key}`}
-              parts={segment.parts}
-              working={isActivityWorking(
-                segment,
-                position === segments.length - 1,
-                isStreamingThis,
-              )}
-              toolProps={toolProps}
-            />
-          ) : (
-            renderPart(segment.part, segment.index)
-          ),
+        {isUser ? (
+          <>
+            {body}
+            {footerControls ? (
+              <MessageFooter>{footerControls}</MessageFooter>
+            ) : null}
+          </>
+        ) : (
+          // The reply's footer — its actions and a sources disclosure —
+          // rises in once the stream settles.
+          <StreamingResponse
+            status={isStreamingThis ? "streaming" : "complete"}
+            announce={false}
+            prose={false}
+            sources={isStreamingThis ? [] : [...citations.values()]}
+            sourcesLabel={(count) => t("sources.title", { count })}
+            actions={footerControls}
+            className="min-w-0"
+            contentClassName="flex min-w-0 flex-col items-start gap-1.5"
+            actionsClassName="gap-1"
+          >
+            {body}
+          </StreamingResponse>
         )}
-
-        {!isStreamingThis && sources.length > 0 ? (
-          <CitationSources
-            className="mt-1"
-            citations={[...citations.values()]}
-            label={t("sources.title", { count: sources.length })}
-            title={t("sources.heading")}
-          />
-        ) : null}
-
-        {isStreamingThis &&
-        !activityLive &&
-        (isEmptyAssistant || statusLabel) ? (
-          <ShimmerText>{statusLabel ?? t("message.thinking")}</ShimmerText>
-        ) : null}
-
-        {!readOnly && !isStreamingThis && (hasVisibleText || version) ? (
-          <MessageFooter>
-            {version ? (
-              <Branch
-                index={version.index}
-                count={version.count}
-                onIndexChange={version.onIndexChange}
-                className="mr-1"
-              >
-                <BranchPrevious label={t("branch.previous")} />
-                <BranchPage />
-                <BranchNext label={t("branch.next")} />
-              </Branch>
-            ) : null}
-            {hasVisibleText ? (
-              <MessageActions
-                conversationId={conversationId}
-                messageId={message.id}
-                role={isUser ? "user" : "assistant"}
-                text={text}
-                vote={vote}
-                alwaysVisible={isLastMessage}
-                onEdit={isUser && onEdit ? () => setEditing(true) : undefined}
-                onRegenerate={
-                  !isUser && onRegenerate
-                    ? () => onRegenerate(message.id)
-                    : undefined
-                }
-              />
-            ) : null}
-          </MessageFooter>
-        ) : null}
       </MessageContent>
     </MessageRow>
   );
@@ -483,16 +519,41 @@ function CitationAnchor({
       );
     }
   }
+  // Any other link keeps Markdown's own rendering, which confirms before
+  // opening another site: overriding `a` for citations must not drop it.
   return (
-    <a href={href} target="_blank" rel="noreferrer" {...props}>
+    <MarkdownLink href={href} {...props}>
       {children}
-    </a>
+    </MarkdownLink>
   );
 }
 
-function FileAttachment({ file }: { file: FileUIPart }) {
+function FileAttachment({
+  file,
+  generated,
+}: {
+  file: FileUIPart;
+  /** The assistant made it: an image resolves in rather than just appearing. */
+  generated: boolean;
+}) {
   const t = useTranslations("chat");
   const isImage = file.mediaType.startsWith("image/") && Boolean(file.url);
+  if (isImage && generated) {
+    return (
+      <ImageGeneration
+        className="max-w-sm"
+        status="complete"
+        showStatus={false}
+        interactive={false}
+      >
+        <img
+          src={file.url}
+          alt={file.filename ?? t("message.imageAlt")}
+          className="size-full object-cover"
+        />
+      </ImageGeneration>
+    );
+  }
   if (isImage) {
     return (
       <a

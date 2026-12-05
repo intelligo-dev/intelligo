@@ -1,19 +1,16 @@
 import { Composition } from "remotion";
 import { Film } from "./Film";
+import { FPS } from "./film/kit";
+import { DURATION } from "./film/script";
 
 /**
- * 60s @ 30fps — a target length chosen for this port, not recovered from
- * the original (the scroll-driven version has no wall-clock duration,
- * only the relative pacing of its act fractions, which this
- * composition's `Film` component reproduces exactly against however many
- * frames `durationInFrames` turns out to be).
+ * The film's length is the sum of its scenes (`film/script.ts`).
  *
  * One composition, both themes: `theme` is a render prop, not a second
  * `<Composition>` — `pnpm render`/`render:dark` pass it via `--props`.
  * `defaultProps` here only picks what Studio's own preview opens on.
  */
-const FPS = 30;
-const DURATION_IN_FRAMES = 60 * FPS;
+const DURATION_IN_FRAMES = DURATION;
 
 export const FilmComposition = () => {
   return (

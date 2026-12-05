@@ -4,8 +4,8 @@
   "title": "AI Reasoning",
   "description": "Streamed reasoning, collapsible, with the time it took.",
   "dependencies": [
-    "lucide-react@^1.52.0",
-    "streamdown@^2.7.0"
+    "lucide-react@^1.59.0",
+    "streamdown@^2.7.1"
   ],
   "registryDependencies": [
     "@intelligo/collapsible"

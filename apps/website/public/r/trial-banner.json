@@ -7,7 +7,7 @@
     "@intelligo-dev/auth",
     "@intelligo-dev/billing",
     "@intelligo-dev/core",
-    "lucide-react@^1.52.0",
+    "lucide-react@^1.59.0",
     "next-intl@^4.14.9"
   ],
   "registryDependencies": [
@@ -37,6 +37,12 @@
       "content": "{\n  \"label\": \"Trial\",\n  \"expiresToday\": \"Expires today!\",\n  \"daysRemaining\": \"{days, plural, one {# day remaining} other {# days remaining}}\",\n  \"creditsLeft\": \"{remaining} of {initial} trial credits left\",\n  \"upgrade\": \"Upgrade\",\n  \"dismiss\": \"Dismiss banner\"\n}\n",
       "type": "registry:file",
       "target": "messages/en/trial-banner.json"
+    },
+    {
+      "path": "base/trial-banner/messages/mn.json",
+      "content": "{\n  \"label\": \"Туршилтын хугацаа\",\n  \"expiresToday\": \"Өнөөдөр дуусна!\",\n  \"daysRemaining\": \"{days, plural, one {# хоног үлдсэн} other {# хоног үлдсэн}}\",\n  \"creditsLeft\": \"Туршилтын {initial} кредитээс {remaining} үлдсэн\",\n  \"upgrade\": \"Ахиулах\",\n  \"dismiss\": \"Мэдэгдлийг хаах\"\n}\n",
+      "type": "registry:file",
+      "target": "messages/mn/trial-banner.json"
     }
   ],
   "type": "registry:block"

@@ -483,15 +483,24 @@ describe("quoted evidence", async () => {
       expect(spelling).toMatch(/^pnpm exec shadcn add @intelligo\//);
   });
 
-  it("the film's acts and captions are the composition's", async () => {
+  it("the film's chapters and captions are the composition's", async () => {
     const { FILM_CHAPTERS, FILM_SECONDS } = (await import(
       path.join(SITE, "src/lib/film.ts")
     )) as {
       FILM_CHAPTERS: { at: number; title: string; line: string }[];
       FILM_SECONDS: number;
     };
-    const film = readFileSync(
-      path.join(ROOT, "tools/film/src/Film.tsx"),
+    const { SCENES, LINES, DURATION, FPS } = (await import(
+      path.join(ROOT, "tools/film/src/film/script.ts")
+    )) as {
+      SCENES: readonly { id: string; title: string; seconds: number }[];
+      LINES: { scene: string; line: string }[];
+      DURATION: number;
+      FPS: number;
+    };
+    // The closing card's two lines are drawn by its scene, not captioned.
+    const endCard = readFileSync(
+      path.join(ROOT, "tools/film/src/film/scenes.tsx"),
       "utf8"
     );
     const captions = readFileSync(
@@ -499,21 +508,27 @@ describe("quoted evidence", async () => {
       "utf8"
     );
 
-    const scenes = /^const SCENE = \{\n([\s\S]*?)^\};/m.exec(film)![1]!;
-    const starts = [...scenes.matchAll(/: \[([\d.]+),/g)].map(
-      (m) => Number(m[1]) * FILM_SECONDS
-    );
-    expect(FILM_CHAPTERS.map((chapter) => chapter.at)).toEqual(
-      starts.map((s) => Number(s.toFixed(1)))
+    expect(FILM_SECONDS).toBe(DURATION / FPS);
+    let at = 0;
+    const starts = SCENES.map((scene) => {
+      const start = at;
+      at += scene.seconds;
+      return start;
+    });
+    expect(FILM_CHAPTERS.map((chapter) => chapter.at)).toEqual(starts);
+    expect(FILM_CHAPTERS.map((chapter) => chapter.title)).toEqual(
+      SCENES.map((scene) => scene.title)
     );
 
-    for (const chapter of FILM_CHAPTERS) {
-      expect(film).toContain(`title: "${chapter.title}"`);
-      for (const sentence of chapter.line.split(/(?<=\.)\s+/)) {
-        expect(film).toContain(sentence);
+    FILM_CHAPTERS.forEach((chapter, i) => {
+      const lines = LINES.filter((l) => l.scene === SCENES[i]!.id)
+        .map((l) => l.line)
+        .join(" ");
+      for (const sentence of chapter.line.split(/(?<=[.?:])\s+/)) {
+        expect(`${lines} ${endCard}`).toContain(sentence);
         expect(captions).toContain(sentence);
       }
-    }
+    });
   });
 
   it("every path a card installs is a target of the blocks it adds", () => {

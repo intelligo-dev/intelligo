@@ -1,21 +1,14 @@
 /*
  * The token contract's light and dark values, copied from
  * apps/website/src/styles/global.css (the same CSS `shadcn add
- * https://intelligo.dev/r/intelligo.json` writes into a consumer) — the
- * full set now, not the trimmed one this file used to carry: the Stage
- * renders real registry/base-ui components (src/ui, see
- * scripts/sync-ui.mjs) that read sidebar-*, popover, accent, primary,
- * secondary, input and chart tokens the hand-drawn wireframe never
- * touched, and the `@import "shadcn/tailwind.css"` below is what
- * defines the `data-active:`/`data-open:` custom variants those
- * components style their active/hover states with. `Film`'s `theme`
- * prop toggles a `dark` class on the composition root, the same way the
- * site stamps it on `<html>`. `var(--amber)` in Film.tsx is
- * deliberately left undefined in both blocks, matching the site: an
- * unresolved custom property falls back to the inherited color, which
- * is the same "no real color, just foreground" look the site itself has
- * (there is no `--amber` token in the design system, only a grayscale
- * "amber" tone in a couple of places).
+ * https://intelligo.dev/r/intelligo.json` writes into a consumer): the
+ * stage renders real registry/base-ui components (src/ui, see
+ * scripts/sync-ui.mjs) that read the sidebar, popover, accent, primary,
+ * secondary, input and chart tokens, and the `@import
+ * "shadcn/tailwind.css"` below defines the `data-active:`/`data-open:`
+ * variants they style their states with. `Film`'s `theme` prop toggles a
+ * `dark` class on the composition root, the same way the site stamps it
+ * on `<html>`.
  */
 @import "tailwindcss";
 @import "tw-animate-css";
@@ -155,6 +148,14 @@
   --warning-foreground: oklch(0.145 0 0);
   --info: oklch(0.63 0.14 250);
   --info-foreground: oklch(0.145 0 0);
+}
+
+/* The token contract's base rule: every border and outline reads the
+ * border and ring tokens, as in a consumer's globals.css. */
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
 }
 
 @utility mono {

@@ -1082,6 +1082,11 @@
           "path": "base/ui/document-viewer/document-viewer.tsx",
           "type": "registry:ui",
           "target": "components/ui/document-viewer.tsx"
+        },
+        {
+          "path": "base/ui/document-viewer/preview-document.ts",
+          "type": "registry:lib",
+          "target": "lib/preview-document.ts"
         }
       ]
     },
@@ -1245,6 +1250,11 @@
           "path": "base/smoke/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/smoke.json"
+        },
+        {
+          "path": "base/smoke/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/smoke.json"
         }
       ],
       "dependencies": ["next-intl"]
@@ -1296,6 +1306,11 @@
           "path": "base/route-error/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/route-error.json"
+        },
+        {
+          "path": "base/route-error/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/route-error.json"
         }
       ]
     },
@@ -1309,7 +1324,6 @@
         "badge",
         "@intelligo/button",
         "card",
-        "@intelligo/dialog",
         "@intelligo/input",
         "label",
         "@intelligo/select",
@@ -1376,6 +1390,11 @@
           "path": "base/team-settings/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/team-settings.json"
+        },
+        {
+          "path": "base/team-settings/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/team-settings.json"
         },
         {
           "path": "base/team-settings/error.tsx",
@@ -1452,6 +1471,11 @@
           "target": "messages/en/usage.json"
         },
         {
+          "path": "base/usage/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/usage.json"
+        },
+        {
           "path": "base/usage/error.tsx",
           "type": "registry:page",
           "target": "app/[locale]/(app)/usage/error.tsx"
@@ -1511,6 +1535,11 @@
           "path": "base/invitation-accept/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/invitation-accept.json"
+        },
+        {
+          "path": "base/invitation-accept/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/invitation-accept.json"
         }
       ]
     },
@@ -1524,9 +1553,11 @@
         "@intelligo/dropdown-menu",
         "separator",
         "@intelligo/ai-sidebar",
-        "@intelligo/ai-motion"
+        "@intelligo/ai-motion",
+        "@intelligo/button"
       ],
       "dependencies": [
+        "@intelligo-dev/admin",
         "@intelligo-dev/auth",
         "@intelligo-dev/core",
         "next-themes",
@@ -1579,9 +1610,24 @@
           "target": "components/shell/time-zone-cookie.tsx"
         },
         {
+          "path": "base/app-shell/components/impersonation-banner.tsx",
+          "type": "registry:component",
+          "target": "components/shell/impersonation-banner.tsx"
+        },
+        {
+          "path": "base/app-shell/actions.ts",
+          "type": "registry:file",
+          "target": "actions/impersonation.ts"
+        },
+        {
           "path": "base/app-shell/lib/shell-config.tsx",
           "type": "registry:file",
           "target": "lib/shell-config.tsx"
+        },
+        {
+          "path": "base/app-shell/lib/seams/shell.ts",
+          "type": "registry:file",
+          "target": "lib/seams/shell.ts"
         },
         {
           "path": "base/app-shell/messages/en.json",
@@ -1589,9 +1635,19 @@
           "target": "messages/en/app-shell.json"
         },
         {
+          "path": "base/app-shell/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/app-shell.json"
+        },
+        {
           "path": "base/app-shell/lib/nav-config.ts",
           "type": "registry:file",
           "target": "lib/nav-config.ts"
+        },
+        {
+          "path": "base/app-shell/lib/brand-config.tsx",
+          "type": "registry:file",
+          "target": "lib/brand-config.tsx"
         }
       ]
     },
@@ -1627,6 +1683,11 @@
           "path": "base/settings-shell/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/settings-shell.json"
+        },
+        {
+          "path": "base/settings-shell/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/settings-shell.json"
         }
       ]
     },
@@ -1672,6 +1733,11 @@
           "target": "components/workspace/workspace-settings-form.tsx"
         },
         {
+          "path": "base/workspace-settings/components/shared-conversations.tsx",
+          "type": "registry:component",
+          "target": "components/workspace/shared-conversations.tsx"
+        },
+        {
           "path": "base/workspace-settings/actions.ts",
           "type": "registry:file",
           "target": "actions/workspace.ts"
@@ -1685,6 +1751,11 @@
           "path": "base/workspace-settings/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/workspace-settings.json"
+        },
+        {
+          "path": "base/workspace-settings/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/workspace-settings.json"
         },
         {
           "path": "base/workspace-settings/error.tsx",
@@ -1707,6 +1778,7 @@
       ],
       "dependencies": [
         "@intelligo-dev/auth",
+        "@intelligo-dev/core",
         "@intelligo-dev/next",
         "react-hook-form",
         "@hookform/resolvers",
@@ -1746,9 +1818,29 @@
           "target": "lib/auth-validation.ts"
         },
         {
+          "path": "base/auth-login/lib/auth-config.tsx",
+          "type": "registry:file",
+          "target": "lib/auth-config.tsx"
+        },
+        {
+          "path": "base/auth-login/components/password-input.tsx",
+          "type": "registry:component",
+          "target": "components/auth/password-input.tsx"
+        },
+        {
+          "path": "base/auth-login/components/two-factor-step.tsx",
+          "type": "registry:component",
+          "target": "components/auth/two-factor-step.tsx"
+        },
+        {
           "path": "base/auth-login/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/auth-login.json"
+        },
+        {
+          "path": "base/auth-login/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/auth-login.json"
         },
         {
           "path": "base/auth-login/auth-error.tsx",
@@ -1806,6 +1898,11 @@
           "path": "base/auth-signup/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/auth-signup.json"
+        },
+        {
+          "path": "base/auth-signup/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/auth-signup.json"
         }
       ]
     },
@@ -1853,6 +1950,11 @@
           "path": "base/auth-password-reset/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/auth-password-reset.json"
+        },
+        {
+          "path": "base/auth-password-reset/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/auth-password-reset.json"
         }
       ]
     },
@@ -1884,6 +1986,11 @@
           "path": "base/auth-email-verification/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/auth-email-verification.json"
+        },
+        {
+          "path": "base/auth-email-verification/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/auth-email-verification.json"
         }
       ]
     },
@@ -1904,6 +2011,11 @@
           "path": "base/language-switcher/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/language-switcher.json"
+        },
+        {
+          "path": "base/language-switcher/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/language-switcher.json"
         }
       ]
     },
@@ -1940,6 +2052,11 @@
           "path": "base/trial-banner/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/trial-banner.json"
+        },
+        {
+          "path": "base/trial-banner/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/trial-banner.json"
         }
       ]
     },
@@ -2008,9 +2125,19 @@
           "target": "lib/notification-types.tsx"
         },
         {
+          "path": "base/notifications/lib/notification-text.ts",
+          "type": "registry:file",
+          "target": "lib/notification-text.ts"
+        },
+        {
           "path": "base/notifications/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/notifications.json"
+        },
+        {
+          "path": "base/notifications/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/notifications.json"
         },
         {
           "path": "base/notifications/error.tsx",
@@ -2114,9 +2241,19 @@
           "target": "messages/en/pricing.json"
         },
         {
+          "path": "base/pricing/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/pricing.json"
+        },
+        {
           "path": "base/pricing/messages/plans/en.json",
           "type": "registry:file",
           "target": "messages/en/plans.json"
+        },
+        {
+          "path": "base/pricing/messages/plans/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/plans.json"
         }
       ]
     },
@@ -2149,9 +2286,19 @@
           "target": "app/[locale]/(app)/checkout/success/error.tsx"
         },
         {
+          "path": "base/checkout/components/checkout-pending.tsx",
+          "type": "registry:component",
+          "target": "components/billing/checkout-pending.tsx"
+        },
+        {
           "path": "base/checkout/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/checkout.json"
+        },
+        {
+          "path": "base/checkout/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/checkout.json"
         }
       ]
     },
@@ -2200,6 +2347,11 @@
           "path": "base/billing-settings/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/billing-settings.json"
+        },
+        {
+          "path": "base/billing-settings/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/billing-settings.json"
         },
         {
           "path": "base/billing-settings/error.tsx",
@@ -2269,6 +2421,11 @@
           "path": "base/feature-gating/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/feature-gating.json"
+        },
+        {
+          "path": "base/feature-gating/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/feature-gating.json"
         }
       ]
     },
@@ -2336,6 +2493,11 @@
           "path": "base/payment-poll/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/payment-poll.json"
+        },
+        {
+          "path": "base/payment-poll/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/payment-poll.json"
         }
       ]
     },
@@ -2394,6 +2556,11 @@
           "target": "messages/en/profile-settings.json"
         },
         {
+          "path": "base/profile-settings/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/profile-settings.json"
+        },
+        {
           "path": "base/profile-settings/error.tsx",
           "type": "registry:page",
           "target": "app/[locale]/(app)/settings/profile/error.tsx"
@@ -2413,6 +2580,7 @@
       ],
       "dependencies": [
         "@intelligo-dev/auth",
+        "@intelligo-dev/core",
         "@intelligo-dev/next",
         "lucide-react",
         "server-only",
@@ -2461,6 +2629,11 @@
           "target": "messages/en/onboarding.json"
         },
         {
+          "path": "base/onboarding/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/onboarding.json"
+        },
+        {
           "path": "base/onboarding/error.tsx",
           "type": "registry:page",
           "target": "app/[locale]/onboarding/error.tsx"
@@ -2506,6 +2679,11 @@
           "target": "messages/en/dashboard.json"
         },
         {
+          "path": "base/dashboard/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/dashboard.json"
+        },
+        {
           "path": "base/dashboard/error.tsx",
           "type": "registry:page",
           "target": "app/[locale]/(app)/dashboard/error.tsx"
@@ -2529,6 +2707,11 @@
           "path": "base/dashboard/lib/dashboard-data.ts",
           "type": "registry:file",
           "target": "lib/dashboard-data.ts"
+        },
+        {
+          "path": "base/dashboard/lib/dashboard-panels.tsx",
+          "type": "registry:file",
+          "target": "lib/dashboard-panels.tsx"
         }
       ]
     },
@@ -2598,6 +2781,11 @@
           "path": "base/artifacts/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/artifacts.json"
+        },
+        {
+          "path": "base/artifacts/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/artifacts.json"
         }
       ],
       "css": {
@@ -2610,6 +2798,7 @@
       "title": "Privacy Settings",
       "description": "GDPR-style data export, a read-only memory-audit trail, and per-category fact listing with delete, backed by the framework's identity service.",
       "registryDependencies": [
+        "@intelligo/alert-dialog",
         "@intelligo/button",
         "card",
         "skeleton",
@@ -2621,6 +2810,7 @@
         "@intelligo-dev/next",
         "lucide-react",
         "sonner",
+        "server-only",
         "next-intl"
       ],
       "files": [
@@ -2640,6 +2830,11 @@
           "target": "actions/privacy.ts"
         },
         {
+          "path": "base/privacy-settings/lib/privacy-export.ts",
+          "type": "registry:file",
+          "target": "lib/privacy-export.ts"
+        },
+        {
           "path": "base/privacy-settings/components/export-data-button.tsx",
           "type": "registry:component",
           "target": "components/privacy/export-data-button.tsx"
@@ -2650,14 +2845,103 @@
           "target": "components/privacy/fact-list.tsx"
         },
         {
+          "path": "base/privacy-settings/components/memory-list.tsx",
+          "type": "registry:component",
+          "target": "components/privacy/memory-list.tsx"
+        },
+        {
           "path": "base/privacy-settings/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/privacy-settings.json"
         },
         {
+          "path": "base/privacy-settings/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/privacy-settings.json"
+        },
+        {
           "path": "base/privacy-settings/error.tsx",
           "type": "registry:page",
           "target": "app/[locale]/(app)/settings/privacy/error.tsx"
+        }
+      ]
+    },
+    {
+      "name": "security-settings",
+      "type": "registry:block",
+      "title": "Security Settings",
+      "description": "Change the password while signed in, and see and end the sessions an account is signed in from, backed by the framework's account security service.",
+      "registryDependencies": [
+        "@intelligo/button",
+        "card",
+        "@intelligo/input",
+        "label",
+        "skeleton",
+        "@intelligo/page-header"
+      ],
+      "dependencies": [
+        "@intelligo-dev/auth",
+        "@intelligo-dev/core",
+        "@intelligo-dev/next",
+        "sonner",
+        "server-only",
+        "next-intl"
+      ],
+      "files": [
+        {
+          "path": "base/security-settings/page.tsx",
+          "type": "registry:page",
+          "target": "app/[locale]/(app)/settings/security/page.tsx"
+        },
+        {
+          "path": "base/security-settings/loading.tsx",
+          "type": "registry:page",
+          "target": "app/[locale]/(app)/settings/security/loading.tsx"
+        },
+        {
+          "path": "base/security-settings/error.tsx",
+          "type": "registry:page",
+          "target": "app/[locale]/(app)/settings/security/error.tsx"
+        },
+        {
+          "path": "base/security-settings/actions.ts",
+          "type": "registry:file",
+          "target": "actions/security.ts"
+        },
+        {
+          "path": "base/security-settings/lib/account-security.ts",
+          "type": "registry:file",
+          "target": "lib/account-security.ts"
+        },
+        {
+          "path": "base/security-settings/lib/user-agent.ts",
+          "type": "registry:file",
+          "target": "lib/user-agent.ts"
+        },
+        {
+          "path": "base/security-settings/components/change-password-form.tsx",
+          "type": "registry:component",
+          "target": "components/security/change-password-form.tsx"
+        },
+        {
+          "path": "base/security-settings/components/session-list.tsx",
+          "type": "registry:component",
+          "target": "components/security/session-list.tsx"
+        },
+        {
+          "path": "base/security-settings/components/two-factor-settings.tsx",
+          "type": "registry:component",
+          "target": "components/security/two-factor-settings.tsx"
+        },
+        {
+          "path": "base/security-settings/messages/en.json",
+          "type": "registry:file",
+          "target": "messages/en/security-settings.json"
+        },
+        {
+          "path": "base/security-settings/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/security-settings.json"
         }
       ]
     },
@@ -2802,6 +3086,16 @@
           "target": "lib/chat-config.tsx"
         },
         {
+          "path": "base/chat/lib/seams/chat.ts",
+          "type": "registry:file",
+          "target": "lib/seams/chat.ts"
+        },
+        {
+          "path": "base/chat/components/chat-seam.ts",
+          "type": "registry:component",
+          "target": "components/chat/chat-seam.ts"
+        },
+        {
           "path": "base/chat/lib/chat-server-config.ts",
           "type": "registry:file",
           "target": "lib/chat-server-config.ts"
@@ -2847,6 +3141,41 @@
           "target": "components/chat/chat-canvas.tsx"
         },
         {
+          "path": "base/chat/components/canvas-guard.tsx",
+          "type": "registry:component",
+          "target": "components/chat/canvas-guard.tsx"
+        },
+        {
+          "path": "base/chat/components/renderers/types.ts",
+          "type": "registry:component",
+          "target": "components/chat/renderers/types.ts"
+        },
+        {
+          "path": "base/chat/components/renderers/cards.tsx",
+          "type": "registry:component",
+          "target": "components/chat/renderers/cards.tsx"
+        },
+        {
+          "path": "base/chat/components/renderers/resolve.ts",
+          "type": "registry:component",
+          "target": "components/chat/renderers/resolve.ts"
+        },
+        {
+          "path": "base/chat/components/canvas/types.ts",
+          "type": "registry:component",
+          "target": "components/chat/canvas/types.ts"
+        },
+        {
+          "path": "base/chat/components/canvas/kinds.tsx",
+          "type": "registry:component",
+          "target": "components/chat/canvas/kinds.tsx"
+        },
+        {
+          "path": "base/chat/components/canvas/resolve.ts",
+          "type": "registry:component",
+          "target": "components/chat/canvas/resolve.ts"
+        },
+        {
           "path": "base/chat/components/canvas/text-editor.tsx",
           "type": "registry:component",
           "target": "components/chat/canvas/text-editor.tsx"
@@ -2880,6 +3209,11 @@
           "path": "base/chat/components/message.tsx",
           "type": "registry:component",
           "target": "components/chat/message.tsx"
+        },
+        {
+          "path": "base/chat/components/stopped-note.tsx",
+          "type": "registry:component",
+          "target": "components/chat/stopped-note.tsx"
         },
         {
           "path": "base/chat/components/message-actions.tsx",
@@ -2940,6 +3274,11 @@
           "path": "base/chat/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/chat.json"
+        },
+        {
+          "path": "base/chat/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/chat.json"
         }
       ],
       "css": {
@@ -2963,6 +3302,11 @@
           "path": "base/chat-panel/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/chat-panel.json"
+        },
+        {
+          "path": "base/chat-panel/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/chat-panel.json"
         }
       ]
     },
@@ -2988,6 +3332,11 @@
           "path": "base/chat-widget/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/chat-widget.json"
+        },
+        {
+          "path": "base/chat-widget/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/chat-widget.json"
         }
       ]
     },
@@ -3024,6 +3373,11 @@
           "path": "base/chat-share/messages/en.json",
           "type": "registry:file",
           "target": "messages/en/chat-share.json"
+        },
+        {
+          "path": "base/chat-share/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/chat-share.json"
         }
       ]
     },
@@ -3038,6 +3392,211 @@
           "path": "base/chat-eve/lib/chat-eve.ts",
           "type": "registry:lib",
           "target": "lib/chat-eve.ts"
+        }
+      ]
+    },
+    {
+      "name": "chat-mastra",
+      "type": "registry:lib",
+      "title": "Chat: Mastra binding",
+      "description": "A Mastra agent through the chat transport: a streamTurn for lib/chat-server-config.ts that runs a turn with agent.stream, renders it through @mastra/ai-sdk as the AI SDK's chunks, and settles the whole run's usage — every step of a tool loop, and the finished steps of a stopped or failed turn. Optional Mastra memory scoped to the conversation, the workspace and the user. Consumer-owned. Requires the chat item.",
+      "dependencies": [
+        "ai",
+        "@mastra/ai-sdk",
+        "@mastra/core",
+        "@intelligo-dev/chat"
+      ],
+      "files": [
+        {
+          "path": "base/chat-mastra/lib/chat-mastra.ts",
+          "type": "registry:lib",
+          "target": "lib/chat-mastra.ts"
+        }
+      ]
+    },
+    {
+      "name": "admin-console",
+      "type": "registry:block",
+      "title": "Admin Console",
+      "description": "The platform operator's console under /admin, for platform admins only (404 for anyone else): an overview with the product's own panels first, then the last 24 hours and integration health; a searchable, paged user directory with a record panel; a workspace's support page (plan, credit, members, payments, executions, and reason-required grant-plan, add-credit and impersonate actions); revenue and costs with the billing settings, the payment ledger and the usage ledger; and operations with failed jobs, unsettled executions and the audit trail by name. Reads come from @intelligo-dev/admin; the sidebar is lib/admin-nav.ts and the product's slots are lib/admin-config.tsx. Its page title, panels, URL-state data list and property list are for a product's own console pages too. Requires app-shell, pricing and route-error.",
+      "registryDependencies": [
+        "alert",
+        "card",
+        "field",
+        "table",
+        "@intelligo/ai-sidebar",
+        "@intelligo/button",
+        "@intelligo/data-table",
+        "@intelligo/input",
+        "@intelligo/page-header",
+        "@intelligo/property-list",
+        "@intelligo/record-panel",
+        "@intelligo/spinner",
+        "@intelligo/stat-card",
+        "@intelligo/status-badge",
+        "@intelligo/tabs"
+      ],
+      "dependencies": [
+        "@intelligo-dev/admin",
+        "@intelligo-dev/auth",
+        "@intelligo-dev/billing",
+        "@intelligo-dev/core",
+        "lucide-react",
+        "next-intl",
+        "server-only",
+        "sonner",
+        "zod"
+      ],
+      "files": [
+        {
+          "path": "base/admin-console/layout.tsx",
+          "type": "registry:page",
+          "target": "app/[locale]/admin/layout.tsx"
+        },
+        {
+          "path": "base/admin-console/page.tsx",
+          "type": "registry:page",
+          "target": "app/[locale]/admin/page.tsx"
+        },
+        {
+          "path": "base/admin-console/error.tsx",
+          "type": "registry:page",
+          "target": "app/[locale]/admin/error.tsx"
+        },
+        {
+          "path": "base/admin-console/users-page.tsx",
+          "type": "registry:page",
+          "target": "app/[locale]/admin/users/page.tsx"
+        },
+        {
+          "path": "base/admin-console/workspace-page.tsx",
+          "type": "registry:page",
+          "target": "app/[locale]/admin/users/[workspaceId]/page.tsx"
+        },
+        {
+          "path": "base/admin-console/revenue-page.tsx",
+          "type": "registry:page",
+          "target": "app/[locale]/admin/revenue/page.tsx"
+        },
+        {
+          "path": "base/admin-console/operations-page.tsx",
+          "type": "registry:page",
+          "target": "app/[locale]/admin/operations/page.tsx"
+        },
+        {
+          "path": "base/admin-console/actions.ts",
+          "type": "registry:file",
+          "target": "actions/admin-console.ts"
+        },
+        {
+          "path": "base/admin-console/components/page-title.tsx",
+          "type": "registry:component",
+          "target": "components/admin/page-title.tsx"
+        },
+        {
+          "path": "base/admin-console/components/panel.tsx",
+          "type": "registry:component",
+          "target": "components/admin/panel.tsx"
+        },
+        {
+          "path": "base/admin-console/components/settled.tsx",
+          "type": "registry:component",
+          "target": "components/admin/settled.tsx"
+        },
+        {
+          "path": "base/admin-console/components/action-form.tsx",
+          "type": "registry:component",
+          "target": "components/admin/action-form.tsx"
+        },
+        {
+          "path": "base/admin-console/components/admin-sidebar.tsx",
+          "type": "registry:component",
+          "target": "components/admin/admin-sidebar.tsx"
+        },
+        {
+          "path": "base/admin-console/components/data-list.tsx",
+          "type": "registry:component",
+          "target": "components/admin/data-list.tsx"
+        },
+        {
+          "path": "base/admin-console/components/properties.tsx",
+          "type": "registry:component",
+          "target": "components/admin/properties.tsx"
+        },
+        {
+          "path": "base/admin-console/components/platform-overview.tsx",
+          "type": "registry:component",
+          "target": "components/admin/platform-overview.tsx"
+        },
+        {
+          "path": "base/admin-console/components/integration-health.tsx",
+          "type": "registry:component",
+          "target": "components/admin/integration-health.tsx"
+        },
+        {
+          "path": "base/admin-console/components/support-actions.tsx",
+          "type": "registry:component",
+          "target": "components/admin/support-actions.tsx"
+        },
+        {
+          "path": "base/admin-console/components/workspace-tables.tsx",
+          "type": "registry:component",
+          "target": "components/admin/workspace-tables.tsx"
+        },
+        {
+          "path": "base/admin-console/components/revenue.tsx",
+          "type": "registry:component",
+          "target": "components/admin/revenue.tsx"
+        },
+        {
+          "path": "base/admin-console/components/revenue-lists.tsx",
+          "type": "registry:component",
+          "target": "components/admin/revenue-lists.tsx"
+        },
+        {
+          "path": "base/admin-console/components/operations.tsx",
+          "type": "registry:component",
+          "target": "components/admin/operations.tsx"
+        },
+        {
+          "path": "base/admin-console/components/audit-list.tsx",
+          "type": "registry:component",
+          "target": "components/admin/audit-list.tsx"
+        },
+        {
+          "path": "base/admin-console/lib/admin-nav.ts",
+          "type": "registry:file",
+          "target": "lib/admin-nav.ts"
+        },
+        {
+          "path": "base/admin-console/lib/admin-config.tsx",
+          "type": "registry:file",
+          "target": "lib/admin-config.tsx"
+        },
+        {
+          "path": "base/admin-console/lib/admin-page.ts",
+          "type": "registry:file",
+          "target": "lib/admin-page.ts"
+        },
+        {
+          "path": "base/admin-console/lib/admin-format.ts",
+          "type": "registry:file",
+          "target": "lib/admin-format.ts"
+        },
+        {
+          "path": "base/admin-console/lib/admin-list.ts",
+          "type": "registry:file",
+          "target": "lib/admin-list.ts"
+        },
+        {
+          "path": "base/admin-console/messages/en.json",
+          "type": "registry:file",
+          "target": "messages/en/admin-console.json"
+        },
+        {
+          "path": "base/admin-console/messages/mn.json",
+          "type": "registry:file",
+          "target": "messages/mn/admin-console.json"
         }
       ]
     }

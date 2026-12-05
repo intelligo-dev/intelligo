@@ -28,6 +28,12 @@
       "content": "{\n  \"heading\": \"Intelligo Registry Smoke Test\"\n}\n",
       "type": "registry:file",
       "target": "messages/en/smoke.json"
+    },
+    {
+      "path": "base/smoke/messages/mn.json",
+      "content": "{\n  \"heading\": \"Intelligo бүртгэлийн утааны тест\"\n}\n",
+      "type": "registry:file",
+      "target": "messages/mn/smoke.json"
     }
   ],
   "type": "registry:block"
