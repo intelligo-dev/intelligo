@@ -254,9 +254,10 @@ export const notificationHistory = pgTable(
 );
 
 /**
- * Per-user, per-action usage counters, one row per user and workspace (not
- * per period). Counters live in the `usage` JSONB map and increment
- * atomically in SQL, so a quota check is O(1).
+ * Per-user, per-action usage counters, one row per user and workspace.
+ * Counters live in the `usage` JSONB map and increment atomically in
+ * SQL, so a quota check is O(1). The row is reused from period to
+ * period: `periodStart` says which one its counters belong to.
  */
 export const userQuotas = pgTable(
   "user_quotas",
@@ -275,6 +276,13 @@ export const userQuotas = pgTable(
      * migration.
      */
     usage: jsonb("usage").notNull().default({}),
+    /**
+     * The start of the period `usage` was last counted in. Read only
+     * for a product whose counters run by the month
+     * (`registerFeatureQuotaPeriod`): a row from an earlier period
+     * counts as unused. Null on a row no such product has written.
+     */
+    periodStart: timestamp("period_start"),
     totalCostUsd: real("total_cost_usd").notNull().default(0),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),

@@ -141,6 +141,13 @@
       "when": 1796355139602,
       "tag": "0019_two_factor",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796466943532,
+      "tag": "0020_feature_quota_period",
+      "breakpoints": true
     }
   ]
 }

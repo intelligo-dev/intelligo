@@ -4745,7 +4745,13 @@ const summary = await summarize(input);
 
 The result is a `FeatureQuotaResult`: `allowed`, `used`, `limit`, `remaining`, `percentage`, `nearingLimit` from 80 percent, and on refusal the `upgradeMessage` you registered with `registerUpgradeMessages`.
 
-Counters are per user per workspace, and nothing resets them. They are lifetime caps until you clear the `usage` column of `user_quotas` yourself, for example from a monthly job.
+Counters are per user per workspace. By default they are lifetime totals: a limit of 50 is fifty uses ever. To make it fifty a month, say so once in the composition root:
+
+```ts
+registerFeatureQuotaPeriod(PRODUCT_SLUG, "month");
+```
+
+Every action's counter then starts again when the calendar month turns in UTC, the same period the plan allowance runs by. No scheduled job does it: the first check or count in a new month reads the old month's row as unused, and the first count replaces it. The setting covers every action of the product, and turning it on for an app that already has counters starts them all from zero. `getFeatureQuotaPeriod(PRODUCT_SLUG)` reads the setting back, `"lifetime"` or `"month"`, for a usage page that says when the count starts again; `clearFeatureQuotaPeriods()` forgets it between tests.
 
 ## Limit team size
 

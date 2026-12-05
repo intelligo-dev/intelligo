@@ -1,0 +1,1 @@
+ALTER TABLE "user_quotas" ADD COLUMN "period_start" timestamp;
