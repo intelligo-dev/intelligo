@@ -18,6 +18,13 @@ function isToolPart(part: Part): boolean {
   return typeof part.toolCallId === "string";
 }
 
+/** The tool a part calls: `tool-<name>`, or a dynamic call's `toolName`. */
+function toolNameOf(part: Part): string {
+  if (typeof part.toolName === "string") return part.toolName;
+  const type = typeof part.type === "string" ? part.type : "";
+  return type.startsWith("tool-") ? type.slice("tool-".length) : type;
+}
+
 function sameInput(a: Part, b: Part): boolean {
   return JSON.stringify(a.input) === JSON.stringify(b.input);
 }
@@ -33,7 +40,11 @@ function approvalOf(part: Part): Part | null {
  * unchanged when the client sent no answer, or null when the client's
  * copy changes the call in any other way.
  */
-function answered(stored: Part, sent: Part | undefined): Part | null {
+function answered(
+  stored: Part,
+  sent: Part | undefined,
+  clientRuns: ((toolName: string) => boolean) | undefined
+): Part | null {
   if (!sent || sent.state === stored.state) return stored;
   if (sent.type !== stored.type || !sameInput(stored, sent)) return null;
 
@@ -63,8 +74,11 @@ function answered(stored: Part, sent: Part | undefined): Part | null {
   }
 
   // A tool with no server-side execute stops the stream with its call
-  // awaiting input; the client runs it and sends the result.
+  // awaiting input; the client runs it and sends the result. A call to
+  // a tool the server runs can be left in the same state by a turn that
+  // was cut off, and its result is the server's to produce.
   if (stored.state === "input-available") {
+    if (clientRuns && !clientRuns(toolNameOf(stored))) return null;
     if (sent.state === "output-available" && "output" in sent) {
       return { ...stored, state: "output-available", output: sent.output };
     }
@@ -79,11 +93,13 @@ function answered(stored: Part, sent: Part | undefined): Part | null {
  * The message to continue from: `stored`'s parts with the answers in
  * `sent` applied, or null when the continuation must be refused — no
  * stored assistant message under that id, a tool call the model never
- * made, or a change other than an answer.
+ * made, or a change other than an answer. With `clientRuns`, an output
+ * is taken only for a tool it says the client runs.
  */
 export function trustedContinuation(
   stored: UIMessage | undefined,
-  sent: UIMessage
+  sent: UIMessage,
+  options: { clientRuns?: (toolName: string) => boolean } = {}
 ): UIMessage | null {
   if (!stored || stored.role !== "assistant" || stored.id !== sent.id) {
     return null;
@@ -106,7 +122,7 @@ export function trustedContinuation(
     }
     const id = part.toolCallId as string;
     known.add(id);
-    const next = answered(part, sentCalls.get(id));
+    const next = answered(part, sentCalls.get(id), options.clientRuns);
     if (!next) return null;
     parts.push(next);
   }
