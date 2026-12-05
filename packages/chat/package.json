@@ -45,8 +45,8 @@
     "ai": "^7.0.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "ai": "^7.0.163",
+    "@types/node": "^26.6.11",
+    "ai": "^7.0.187",
     "typescript": "^6.0.3"
   },
   "files": [
