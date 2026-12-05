@@ -4116,7 +4116,9 @@ registry's to replace, so when the install is declined or fails, a bare
 `intelligo sync` picks up where `create` stopped. The project name is the
 directory's unless `--name` says otherwise; its slug is the package name, the
 billing product and the default page title. The scaffold carries its own
-`.gitignore`. Under pnpm, an app outside any workspace also gets a
+`.gitignore`, and a `.gitattributes` that keeps every checkout on LF line
+endings; the CLI also compares files as LF, so a clone on Windows of an app
+made before that file does not read as edited. Under pnpm, an app outside any workspace also gets a
 `pnpm-workspace.yaml` that declines the dependency build scripts pnpm 11 would
 stop the install over and allows the shadcn CLI's `pnpm add` at the root (with
 an `.npmrc` saying the same to pnpm 9). An app outside any workspace, under

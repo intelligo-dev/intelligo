@@ -102,8 +102,18 @@ export type Manifest = {
   };
 };
 
+/** A file's text with LF line endings, whatever the checkout wrote. */
+export function withLf(contents: string): string {
+  return contents.replace(/\r\n/g, "\n");
+}
+
+/**
+ * The hash a file is compared by. Taken of the text with LF line
+ * endings: Git on Windows checks files out with CRLF by default, and
+ * that checkout holds the same files as the one that recorded the hash.
+ */
 export function hashContents(contents: string): string {
-  return createHash("sha256").update(contents).digest("hex");
+  return createHash("sha256").update(withLf(contents)).digest("hex");
 }
 
 export function emptyManifest(frameworkVersion: string): Manifest {

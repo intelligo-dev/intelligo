@@ -35,6 +35,7 @@ previous tag of its series.
 
 ### Fixed
 
+- **A clone with CRLF line endings no longer reads as edited.** Git on Windows checks text files out with CRLF by default, and the CLI compared files by the hash of their bytes: in such a clone `intelligo sync --check` reported every installed file as edited, `intelligo upgrade --check` every scaffold file as customized, and `intelligo migrate --check` the app's own migrations as both unknown and pending. Files are now compared as LF, the app's migrations are recognised under either line ending, and a new app carries a `.gitattributes` that keeps every checkout on LF. An existing app can add the file itself: one line, `* text=auto eol=lf`.
 - **The route `intelligo add jobs` writes type-checks.** It compared the drain's list of unhandled kinds with a number, which `tsc` rejects, so an app failed its type-check until the line was edited by hand, and the warning for jobs left unfinished never fired for an unhandled kind. An app that has the route keeps its own: change `result.unhandled > 0` to `result.unhandled.length > 0` in `app/api/cron/jobs/route.ts`.
 
 ### Changed
