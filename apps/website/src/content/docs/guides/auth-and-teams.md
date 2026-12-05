@@ -66,7 +66,7 @@ Workspace roles are `owner`, `admin` and `member`; whoever creates a workspace i
 | Transfer ownership, delete the workspace        | yes   | no    | no     |
 | Leave the workspace                             | yes\* | yes   | yes    |
 
-\* The only owner cannot leave: `leaveWorkspace` throws `sole_owner` until `transferOwnership` has promoted another member. An invitation grants `admin` or `member`, never `owner`. The installed team page wires invite, cancel, remove, role change, leaving the workspace and transferring ownership. A transfer promotes the other member; you stay an owner until you leave.
+\* The only owner cannot leave: `leaveWorkspace` throws `sole_owner` until `transferOwnership` has promoted another member; an owner whose account is scheduled for deletion does not count as another. An invitation grants `admin` or `member`, never `owner`. The installed team page wires invite, cancel, remove, role change, leaving the workspace and transferring ownership. A transfer promotes the other member; you stay an owner until you leave.
 
 ## The proxy routes, the server checks
 

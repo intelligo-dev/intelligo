@@ -90,7 +90,9 @@ the membership when it is accepted and read back with
 
 Deleting an account (`createProfileService().deleteAccount`) schedules it:
 it is refused while the user is the only owner of a workspace other people
-belong to, and the workspaces they own alone are deleted with it. Until the
+belong to, and the workspaces they own alone are deleted with it. An owner
+whose own account is scheduled for deletion does not count as another owner,
+here or for `leaveWorkspace`. Until the
 grace period ends — `ACCOUNT_DELETION_GRACE_DAYS`, 30 by default — signing
 in leads to a restore screen (`getPendingDeletion`, `restoreAccount`);
 every other guard treats that session as signed out. After it,

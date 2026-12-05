@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => {
   const headersMock = vi.fn(async () => new Headers());
 
   const getFullOrganization = vi.fn();
+  /** Owners of a workspace whose accounts are not scheduled for deletion. */
+  const stayingOwners = vi.fn();
   const getSession = vi.fn();
   /** `count(*)` of the target workspace's members, read on accept. */
   const memberCount = vi.fn();
@@ -41,6 +43,7 @@ const mocks = vi.hoisted(() => {
     requireWorkspace,
     headersMock,
     getFullOrganization,
+    stayingOwners,
     getSession,
     memberCount,
     invitationRows,
@@ -88,6 +91,10 @@ vi.mock("@intelligo-dev/core/logger", () => ({
     warn: vi.fn(),
     error: vi.fn(),
   }),
+}));
+
+vi.mock("../workspace/ownership", () => ({
+  countStayingOwners: mocks.stayingOwners,
 }));
 
 vi.mock("../helpers", () => ({
@@ -792,15 +799,35 @@ describe("leaveWorkspace", () => {
       ...baseCtx,
       membership: { role: "owner" },
     });
-    mocks.getFullOrganization.mockResolvedValue({
-      members: [{ userId: "u-1", role: "owner" }],
-    });
+    mocks.stayingOwners.mockResolvedValue(1);
     const service = createTeamService();
 
     const err = await service.leaveWorkspace().catch((e) => e);
 
     expect(isTeamServiceError(err)).toBe(true);
     expect(err.code).toBe("sole_owner");
+    expect(mocks.orgApi["/organization/leave"]).not.toHaveBeenCalled();
+  });
+
+  it("blocks an owner from leaving when the only other owner's account is being deleted", async () => {
+    mocks.requireWorkspace.mockResolvedValue({
+      ...baseCtx,
+      membership: { role: "owner" },
+    });
+    // Two owner rows; one account is scheduled for deletion.
+    mocks.getFullOrganization.mockResolvedValue({
+      members: [
+        { userId: "u-1", role: "owner" },
+        { userId: "u-2", role: "owner" },
+      ],
+    });
+    mocks.stayingOwners.mockResolvedValue(1);
+    const service = createTeamService();
+
+    const err = await service.leaveWorkspace().catch((e) => e);
+
+    expect(err.code).toBe("sole_owner");
+    expect(mocks.stayingOwners).toHaveBeenCalledWith("ws-1");
     expect(mocks.orgApi["/organization/leave"]).not.toHaveBeenCalled();
   });
 
@@ -824,12 +851,7 @@ describe("leaveWorkspace", () => {
       ...baseCtx,
       membership: { role: "owner" },
     });
-    mocks.getFullOrganization.mockResolvedValue({
-      members: [
-        { userId: "u-1", role: "owner" },
-        { userId: "u-2", role: "owner" },
-      ],
-    });
+    mocks.stayingOwners.mockResolvedValue(2);
     mocks.orgApi["/organization/list"]
       .mockResolvedValueOnce(twoWorkspaces)
       .mockResolvedValueOnce([{ id: "ws-2" }]);
