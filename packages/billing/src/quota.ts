@@ -989,8 +989,9 @@ async function settleCharge(
         : null;
       if (prior) return prior;
 
+      const usageId = crypto.randomUUID();
       await tx.insert(usageRecords).values({
-        id: crypto.randomUUID(),
+        id: usageId,
         workspaceId: params.workspaceId,
         userId: params.userId || null,
         type,
@@ -1018,14 +1019,18 @@ async function settleCharge(
 
       // A run the platform pays for leaves the workspace's period and
       // pools as they were: its row above is the whole record of it.
-      const { plan, topup, trial } =
+      const { plan, topup, trial, shortfall } =
         billTo === "platform"
           ? {
               plan: zero(rate.currency),
               topup: zero(rate.currency),
               trial: zero(rate.currency),
+              shortfall: zero(rate.currency),
             }
           : await debitPools(tx, params, charged, rate);
+      if (!isZero(shortfall)) {
+        await recordShortfall(tx, usageId, params.metadata, shortfall);
+      }
 
       // Settle the admission reservation so it stops counting against
       // the workspace's available balance.
@@ -1076,7 +1081,7 @@ async function debitPools(
   params: Pick<RecordUsageParams, "workspaceId" | "totalTokens">,
   charged: Money,
   rate: BillingRate
-): Promise<{ plan: Money; topup: Money; trial: Money }> {
+): Promise<{ plan: Money; topup: Money; trial: Money; shortfall: Money }> {
   const periodStart = getCurrentPeriodStart();
   const periodEnd = getCurrentPeriodEnd();
 
@@ -1142,10 +1147,11 @@ async function debitPools(
       )
     );
 
-  const { topup, trial } = isZero(remainder)
-    ? { topup: zero(rate.currency), trial: zero(rate.currency) }
+  const none = zero(rate.currency);
+  const rest = isZero(remainder)
+    ? { topup: none, trial: none, shortfall: none }
     : await debitRemainder(tx, params, remainder);
-  return { plan, topup, trial };
+  return { plan, ...rest };
 }
 
 /**
@@ -1195,7 +1201,7 @@ async function debitRemainder(
   tx: SettlementTx,
   params: Pick<RecordUsageParams, "workspaceId" | "totalTokens">,
   remainder: Money
-): Promise<{ topup: Money; trial: Money }> {
+): Promise<{ topup: Money; trial: Money; shortfall: Money }> {
   const unit = remainder.currency;
   const balanceRow = await tx
     .select({ balanceMicros: creditBalances.balanceMicros })
@@ -1263,7 +1269,30 @@ async function debitRemainder(
         )
       );
   }
-  return { topup, trial };
+  const unpaid = subtract(topup, held(balanceRow[0]?.balanceMicros));
+  return { topup, trial, shortfall: isNegative(unpaid) ? zero(unit) : unpaid };
+}
+
+/**
+ * Notes on a charge's own row how much of it no pool held, so a refund
+ * of the charge gives back what was taken and no more.
+ */
+async function recordShortfall(
+  tx: SettlementTx,
+  usageId: string,
+  metadata: unknown,
+  shortfall: Money
+): Promise<void> {
+  const own =
+    typeof metadata === "object" && metadata !== null
+      ? (metadata as Record<string, unknown>)
+      : {};
+  await tx
+    .update(usageRecords)
+    .set({
+      metadata: JSON.stringify({ ...own, shortfallMicros: shortfall.amount }),
+    })
+    .where(eq(usageRecords.id, usageId));
 }
 
 /**
