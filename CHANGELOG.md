@@ -35,6 +35,8 @@ previous tag of its series.
 
 ### Fixed
 
+- **A refund gives back no more than the charge took.** A charge settled against pools that could not cover it is recorded in full while the balance stops at zero, and `refundCharge` credited up to the recorded amount: the workspace ended ahead by the part nobody had paid. Settlement now notes that part on the charge's usage row (`shortfallMicros` in its metadata), and a refund is capped at the rest; asking for more is `refund_exceeds_charge`, as before for more than the charge.
+- **An `insufficient_credits` refusal no longer says the workspace has enough.** The reason named the sum of the plan allowance, the top-up balance and the trial, but one request is paid by allowance and top-up together or by the trial alone, so it could read "need ~$1.00, have $1.30". It now names what one request can draw on, less what other requests hold.
 - **The route `intelligo add jobs` writes type-checks.** It compared the drain's list of unhandled kinds with a number, which `tsc` rejects, so an app failed its type-check until the line was edited by hand, and the warning for jobs left unfinished never fired for an unhandled kind. An app that has the route keeps its own: change `result.unhandled > 0` to `result.unhandled.length > 0` in `app/api/cron/jobs/route.ts`.
 
 ### Changed

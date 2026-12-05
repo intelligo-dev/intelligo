@@ -2527,7 +2527,10 @@ recorded three ways: the ledger, a `usage_records` row of type `credit` with a
 negative charge, and a `billing.refund` or `billing.credit` audit event with
 the actor and the reason. Neither is an execution, so execution totals show
 what ran, not what was given back. One refund per charge: a second call
-replays the first, a partial refund included. Their keys are stored as
+replays the first, a partial refund included. A refund gives back at most
+what the charge took: a charge the pools could not cover in full records the
+part nobody paid as `shortfallMicros` in its row's metadata, and asking for
+more is `refund_exceeds_charge`. Their keys are stored as
 `refund:<requestId>` and `credit:<requestId>`, so neither meets a charge's. The replay check runs under the
 workspace lock, so concurrent calls with one key credit once. An amount the
 ledger cannot take throws a `ChargeError`.
