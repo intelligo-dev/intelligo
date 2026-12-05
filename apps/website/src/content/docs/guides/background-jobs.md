@@ -111,6 +111,45 @@ A handler that enqueues its own next run is a schedule:
 },
 ```
 
+## Work a person comes back to
+
+Work someone starts from a page and returns to later (a report, an import, a file being read) needs three things the queue keeps for you: who asked, where it is, and what it made.
+
+```ts
+const id = await enqueue({
+  kind: "report.build",
+  workspaceId,
+  userId,
+  payload: { reportId },
+});
+```
+
+The handler reports where it is, and what it returns is the job's `result`:
+
+```ts
+import { reportProgress } from "@intelligo-dev/jobs";
+
+"report.build": async (job) => {
+  const sections = await outline(job.payload);
+  for (const [index, section] of sections.entries()) {
+    await write(section);
+    await reportProgress(job, { done: index + 1, of: sections.length });
+  }
+  return { documentId: await save(sections) };
+},
+```
+
+The page reads them back, inside the workspace and for the person who asked:
+
+```ts
+import { getJob, listJobs } from "@intelligo-dev/jobs";
+
+const work = await listJobs({ workspaceId, userId, kinds: ["report.build"] });
+const one = await getJob(id, { workspaceId, userId });
+```
+
+Each job is `pending`, `running`, `succeeded` or `failed`, with its `progress` and `result` in the shape you wrote them. Return the id of what the handler made and keep the thing itself in a table of yours: finished jobs are pruned after a week, so the list is recent work. `lastError` is written for an operator; show a person the status.
+
 ## A handler that calls a model
 
 Each attempt that calls a model is its own execution. Wrap the call with `runWithExecution` and let it mint the request id:

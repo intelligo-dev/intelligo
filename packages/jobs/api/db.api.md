@@ -6,9 +6,9 @@
 
 ## const
 
-- `jobs`: `PgTableWithColumns<{ columns: { attempts: import("drizzle-orm/pg-core").PgColumn<{ baseColumn: never; columnType: "PgInteger"; data: number; dataType: "number"; driverParam: number | string; enumValues: undefined; generated: undefined; hasDefault: true; hasRuntimeDefault: false; identity: undefined; isAutoincrement: fa… (5006 characters, sha256 e368325ee045)`
+- `jobs`: `PgTableWithColumns<{ columns: { attempts: import("drizzle-orm/pg-core").PgColumn<{ baseColumn: never; columnType: "PgInteger"; data: number; dataType: "number"; driverParam: number | string; enumValues: undefined; generated: undefined; hasDefault: true; hasRuntimeDefault: false; identity: undefined; isAutoincrement: fa… (6215 characters, sha256 485ea78bbd0d)`
 
 ## type
 
-- `InsertJob`: `{ attempts?: number | undefined; createdAt?: Date | undefined; dedupeKey?: null | string | undefined; finishedAt?: Date | null | undefined; id: string; kind: string; lastError?: null | string | undefined; maxAttempts?: number | undefined; payload?: Record<string, unknown> | null | undefined; runAt?: Date | undefined; s… (427 characters, sha256 8a843061e55d)`
-- `Job`: `{ attempts: number; createdAt: Date; dedupeKey: null | string; finishedAt: Date | null; id: string; kind: string; lastError: null | string; maxAttempts: number; payload: Record<string, unknown> | null; runAt: Date; startedAt: Date | null; status: string; workspaceId: null | string; }`
+- `InsertJob`: `{ attempts?: number | undefined; createdAt?: Date | undefined; dedupeKey?: null | string | undefined; finishedAt?: Date | null | undefined; id: string; kind: string; lastError?: null | string | undefined; maxAttempts?: number | undefined; payload?: Record<string, unknown> | null | undefined; progress?: Record<string, u… (571 characters, sha256 4d639decff7d)`
+- `Job`: `{ attempts: number; createdAt: Date; dedupeKey: null | string; finishedAt: Date | null; id: string; kind: string; lastError: null | string; maxAttempts: number; payload: Record<string, unknown> | null; progress: Record<string, unknown> | null; result: Record<string, unknown> | null; runAt: Date; startedAt: Date | null;… (389 characters, sha256 e04a3fd0aca3)`
