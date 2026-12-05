@@ -19,6 +19,7 @@ import {
   recordFixedCharge,
   recordTokenUsage,
   releaseReservation,
+  renewReservation,
   reserveQuota,
 } from "./quota";
 
@@ -111,6 +112,11 @@ export function billingExecutionPorts(): Required<ExecutionPorts> {
 
     async releaseHold({ requestId, workspaceId }) {
       await releaseReservation(requestId, workspaceId);
+    },
+
+    // A run that says it is alive keeps its hold counted.
+    async keepHold({ requestId, workspaceId }) {
+      await renewReservation(requestId, workspaceId);
     },
 
     // Lets reconcile() tell a settling row whose charge committed from

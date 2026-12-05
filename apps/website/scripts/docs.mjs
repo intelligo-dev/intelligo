@@ -465,15 +465,21 @@ function parseEnvTemplate(text) {
       }
       continue;
     }
-    const variable = line.match(/^(?:# )?([A-Z][A-Z0-9_]*)=(.*)$/);
+    // A name may carry a placeholder, as a provider's own variables do:
+    // `OAUTH_<ID>_CLIENT_ID`.
+    const variable = line.match(
+      /^(# )?([A-Z][A-Z0-9_]*(?:<[A-Z]+>[A-Z0-9_]*)?)=(.*)$/
+    );
     if (variable) {
       if (comment.length || !entry) {
-        entry = { names: [], value: "", text: comment.join(" ") };
+        entry = { names: [], value: "", text: comment.join(" "), set: false };
         sections.at(-1).entries.push(entry);
         comment = [];
       }
-      entry.names.push(variable[1]);
-      entry.value ||= variable[2];
+      entry.names.push(variable[2]);
+      entry.value ||= variable[3];
+      // Written uncommented: the scaffold sets it, or the app needs it.
+      entry.set ||= variable[1] === undefined;
       continue;
     }
     if (line.startsWith("# ")) comment.push(line.slice(2).trim());
@@ -515,8 +521,18 @@ function environmentPage(root) {
       const rows = s.entries.map((e) => {
         const names = e.names.map((n) => `\`${n}\``).join("<br>");
         const value = e.value.replace("__APP_SLUG__", "your-app");
-        const example = value ? ` The scaffold sets \`${value}\`.` : "";
-        return `| ${names} | ${cell(e.text)}${example} |`;
+        // A commented line's value is an example; the scaffold sets
+        // only what the template writes uncommented.
+        const example = !value
+          ? ""
+          : e.set
+            ? ` The scaffold sets \`${value}\`.`
+            : ` For example \`${value}\`.`;
+        // The template keeps a few tuning variables beside the required
+        // one they belong to, commented out.
+        const optional =
+          s.title.startsWith("Required") && !e.set ? "Optional. " : "";
+        return `| ${names} | ${optional}${cell(e.text)}${example} |`;
       });
       return `## ${s.title}\n\n| Variable | What it is |\n| --- | --- |\n${rows.join("\n")}`;
     })

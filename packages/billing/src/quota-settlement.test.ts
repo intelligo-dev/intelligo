@@ -268,6 +268,7 @@ describe("recordTokenUsage", () => {
 
   it("splits a charge that straddles the end of the allowance", async () => {
     state.allowanceUsedMicros = mnt(1800).amount; // 200₮ of 2000₮ left
+    state.topupBalanceMicros = mnt(300).amount;
     const out = await settle();
     expect(out).toEqual({
       charged: CHARGED,
@@ -281,6 +282,13 @@ describe("recordTokenUsage", () => {
       "update credit_balances",
       "update credit_reservations",
     ]);
+  });
+
+  it("notes on the charge's row what no pool held", async () => {
+    state.allowanceUsedMicros = mnt(1800).amount;
+    state.topupBalanceMicros = mnt(100).amount; // 200₮ short
+    await settle();
+    expect(updates()).toContain("update usage_records");
   });
 
   it("debits only the top-up balance once the allowance is exhausted", async () => {

@@ -30,4 +30,4 @@
 - `Job`: `{ attempts: number; createdAt: Date; dedupeKey: null | string; finishedAt: Date | null; id: string; kind: string; lastError: null | string; maxAttempts: number; payload: Record<string, unknown> | null; progress: Record<string, unknown> | null; result: Record<string, unknown> | null; runAt: Date; startedAt: Date | null;… (389 characters, sha256 e04a3fd0aca3)`
 - `JobHandler`: `(job: Job, signal: AbortSignal) => Promise<void | Record<string, unknown>>`
 - `JobQueue`: `{ drain(handlers: Record<string, JobHandler>, options?: { limit?: number; }): Promise<DrainResult>; enqueue(input: EnqueueInput): Promise<string>; }`
-- `ListJobsOptions`: `{ before?: Date; kinds?: readonly string[]; limit?: number; userId?: string; workspaceId: string; }`
+- `ListJobsOptions`: `{ before?: Pick<Job, "createdAt" | "id">; kinds?: readonly string[]; limit?: number; userId?: string; workspaceId: string; }`

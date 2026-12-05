@@ -30,6 +30,7 @@ import {
 } from "./schemas";
 import { SECURITY_EVENT, securityEventBy as said } from "../security-events";
 import { TeamServiceError, isTeamServiceError, orgApiError } from "./errors";
+import { countStayingOwners } from "../workspace/ownership";
 import { noticeMemberJoined } from "./join-notice";
 import type { TeamServicePorts } from "./ports";
 
@@ -467,15 +468,12 @@ export function createTeamService(ports: TeamServicePorts = {}) {
     }
 
     if (membership.role === "owner") {
-      const org = await callOrgApi("getFullOrganization", () =>
-        auth.api.getFullOrganization({
-          headers: hdrs,
-          query: { organizationId: workspace.id },
-        })
+      // An owner whose account is scheduled for deletion is not one the
+      // workspace can be left to.
+      const owners = await callOrgApi("countStayingOwners", () =>
+        countStayingOwners(workspace.id)
       );
-      const owners =
-        org?.members.filter((m: OrgMember) => m.role === "owner") ?? [];
-      if (owners.length <= 1) {
+      if (owners <= 1) {
         throw new TeamServiceError(
           "sole_owner",
           "Cannot leave workspace as the sole owner. Transfer ownership first."

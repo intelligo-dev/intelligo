@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   getState: vi.fn(),
   setStep: vi.fn(),
   summarizeExecutions: vi.fn(),
+  emitSecurityEvent: vi.fn(async (_event: unknown, _session?: object) => {}),
 }));
 
 vi.mock("next-intl/server", () => ({
@@ -30,7 +31,9 @@ vi.mock("@intelligo-dev/auth", () => ({
     workspace: { id: "w-1" },
     user: { id: "u-1" },
     membership: { role: "owner" },
+    session: { id: "s-1", impersonatedBy: "admin-1" },
   }),
+  emitSecurityEvent: mocks.emitSecurityEvent,
   isOnboardingServiceError: () => false,
   isAuthGuardError: () => false,
 }));
@@ -141,6 +144,33 @@ describe("server action inputs", () => {
       expect.anything(),
       "c-1",
       "public"
+    );
+  });
+
+  it("says in the workspace's trail that a conversation was shared or unshared, with the session that did it", async () => {
+    mocks.setConversationVisibility.mockResolvedValueOnce({
+      id: "c-1",
+      visibility: "public",
+    });
+    await chat.setConversationShared("c-1", true);
+    expect(mocks.emitSecurityEvent).toHaveBeenLastCalledWith(
+      {
+        action: "conversation.shared",
+        workspaceId: "w-1",
+        actorId: "u-1",
+        resource: { kind: "conversation", id: "c-1" },
+      },
+      expect.objectContaining({ impersonatedBy: "admin-1" })
+    );
+
+    mocks.setConversationVisibility.mockResolvedValueOnce({
+      id: "c-1",
+      visibility: "private",
+    });
+    await chat.setConversationShared("c-1", false);
+    expect(mocks.emitSecurityEvent).toHaveBeenLastCalledWith(
+      expect.objectContaining({ action: "conversation.unshared" }),
+      expect.anything()
     );
   });
 

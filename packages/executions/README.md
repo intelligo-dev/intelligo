@@ -131,6 +131,22 @@ was admitted with. A refusal throws `ExecutionRefusedError` with the
 entitlement's `reasonCode`. `streamWithExecution` hands back the stream with
 `settle` and `abort` for a run whose usage is known only at its end.
 
+A run can take longer than a hold lasts. `runWithExecution` says the run is
+alive every three minutes while the work runs, which keeps its hold counted
+(the `keepHold` port) and keeps the maintenance sweep from taking it for
+abandoned. A run you step yourself does the same each time it calls
+`run.progress()`.
+
+When the work finished and charging it failed, `complete()` throws
+`SettlementPendingError`: the run is claimed, its usage is on the row, and
+`reconcile()` settles it. `runWithExecution` returns the result in that case,
+so a caller that retries on an error does not do paid work twice. A run
+completed by hand should keep its result the same way.
+
+A run is charged as the model it reports when that model has a price, and as
+the model it was admitted with otherwise; the reported id is then kept in the
+usage record's metadata as `reportedModel`.
+
 The two readers are exported for a runtime that settles by itself.
 `readUsage(result)` normalises what a provider reported into input, output and
 total tokens with the cache counts, preferring the whole run's `totalUsage`,
