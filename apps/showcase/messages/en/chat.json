@@ -55,7 +55,7 @@
     }
   },
   "stub": {
-    "preface": "This is the stub chat model from lib/chat-model.ts — it echoes your message instead of calling a real provider. Edit getChatModel() to wire up @ai-sdk/anthropic, @ai-sdk/openai, or @ai-sdk/google.",
+    "preface": "This is the stub chat model from lib/chat-model.ts — it echoes your message instead of calling a real provider. For real answers, set GOOGLE_GENERATIVE_AI_API_KEY in .env.local and restart; getChatModel() is where another provider goes.",
     "youSaid": "You said:",
     "savingArtifact": "Saving that as an artifact — check the Artifacts page in a moment."
   },
