@@ -35,6 +35,10 @@ previous tag of its series.
 
 ### Fixed
 
+- **A run longer than ten minutes keeps its hold.** A credit hold lapsed ten minutes after admission whether or not its run was still working, and a lapsed hold is not counted: a second run was admitted against the same balance and the same spend cap, and the maintenance sweep took the first for abandoned. `run.progress()` now renews the hold through a new optional port, `keepHold` (billing binds it to the new `renewReservation`), and `runWithExecution` reports progress every three minutes while the work runs. A product with its own ports loses nothing by not binding it.
+- **`runWithExecution` returns work that finished when charging it failed.** The error escaped, a job that retried ran the model again, and the workspace paid twice once the first run was reconciled. `complete()` now throws `SettlementPendingError` (the original as `cause`, same message) for a failure after the run was claimed, and the runner returns the result: the charge is owed and `reconcile()` settles it.
+- **A run that reports a model with no price is charged as the model it was admitted with.** `complete({ model })` settled against the reported id even when the price registry did not hold it, which threw after the run was claimed and left it unsettled for good. A reported model that has a price is still the one charged; one that does not is kept in the metadata as `reportedModel`.
+- **One run that cannot be settled no longer holds up the sweep.** `findStaleExecutions` took the hundred oldest by start time, so rows whose settlement failed every time stayed at the head. `reconcile()` marks a `settling` row it could not finish as heard from, and the sweep takes the longest-silent rows first.
 - **The route `intelligo add jobs` writes type-checks.** It compared the drain's list of unhandled kinds with a number, which `tsc` rejects, so an app failed its type-check until the line was edited by hand, and the warning for jobs left unfinished never fired for an unhandled kind. An app that has the route keeps its own: change `result.unhandled > 0` to `result.unhandled.length > 0` in `app/api/cron/jobs/route.ts`.
 
 ### Changed
