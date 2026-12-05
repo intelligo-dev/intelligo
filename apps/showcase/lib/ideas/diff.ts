@@ -32,15 +32,31 @@ export function diffLines(before: string, after: string): DiffLine[] {
   let j = 0;
   while (i < n || j < m) {
     if (i < n && j < m && a[i] === b[j]) {
-      lines.push({ id: `c${i}-${j}`, type: "context", oldLine: i + 1, newLine: j + 1, content: a[i]! });
+      lines.push({
+        id: `c${i}-${j}`,
+        type: "context",
+        oldLine: i + 1,
+        newLine: j + 1,
+        content: a[i]!,
+      });
       i++;
       j++;
     } else if (i < n && (j === m || lcs[i + 1]![j]! >= lcs[i]![j + 1]!)) {
       // A changed line reads as the old one, then the new.
-      lines.push({ id: `r${i}`, type: "removed", oldLine: i + 1, content: a[i]! });
+      lines.push({
+        id: `r${i}`,
+        type: "removed",
+        oldLine: i + 1,
+        content: a[i]!,
+      });
       i++;
     } else {
-      lines.push({ id: `a${j}`, type: "added", newLine: j + 1, content: b[j]! });
+      lines.push({
+        id: `a${j}`,
+        type: "added",
+        newLine: j + 1,
+        content: b[j]!,
+      });
       j++;
     }
   }

@@ -27,7 +27,10 @@ function fakeEve() {
       return Response.json({ sessionId: "s_1" });
     }
     return ndjson([
-      { type: "step.started", data: { stepIndex: 0, modelId: "claude-haiku-5-5" } },
+      {
+        type: "step.started",
+        data: { stepIndex: 0, modelId: "claude-haiku-5-5" },
+      },
       {
         type: "actions.requested",
         data: {
@@ -87,12 +90,20 @@ describe("partnerEveTurn", () => {
     const run = partnerEveTurn("http://app.test", fetchImpl);
     const { stream, usage } = await run(
       turn as never,
-      { messages: [{ id: "m1", role: "user", parts: [{ type: "text", text: "hi" }] }] } as never,
-      { modelId: "claude-sonnet-5-5", abortSignal: new AbortController().signal } as never
+      {
+        messages: [
+          { id: "m1", role: "user", parts: [{ type: "text", text: "hi" }] },
+        ],
+      } as never,
+      {
+        modelId: "claude-sonnet-5-5",
+        abortSignal: new AbortController().signal,
+      } as never
     );
     const chunks = await drain(stream);
 
-    const auth = new Headers(calls[0]!.init?.headers).get("authorization") ?? "";
+    const auth =
+      new Headers(calls[0]!.init?.headers).get("authorization") ?? "";
     expect(verifyPartnerToken(auth.replace("Bearer ", ""))).toEqual({
       workspaceId: "ws_1",
       userId: "user_1",
@@ -108,9 +119,16 @@ describe("partnerEveTurn", () => {
     expect(JSON.stringify(written)).toContain("Podcast posts");
 
     const output = chunks.find((c) => c.type === "tool-output-available");
-    expect(output).toMatchObject({ toolCallId: "c_1", output: { ideaId: "idea_1" } });
-    expect(output && "output" in output ? output.output : null).not.toHaveProperty("markdown");
-    expect(output && "output" in output ? output.output : null).not.toHaveProperty("tokens");
+    expect(output).toMatchObject({
+      toolCallId: "c_1",
+      output: { ideaId: "idea_1" },
+    });
+    expect(
+      output && "output" in output ? output.output : null
+    ).not.toHaveProperty("markdown");
+    expect(
+      output && "output" in output ? output.output : null
+    ).not.toHaveProperty("tokens");
 
     // Settles on the model it was admitted on, not the id eve reports.
     await expect(usage).resolves.toMatchObject({
@@ -124,11 +142,27 @@ describe("partnerEveTurn", () => {
     // eve's log for two turns, as it streams it: each turn ends with
     // turn.completed and then session.waiting.
     const turnEvents = (n: number, text: string) => [
-      { type: "turn.started", data: { turnId: `turn_${n}` }, meta: { id: `ts${n}` } },
+      {
+        type: "turn.started",
+        data: { turnId: `turn_${n}` },
+        meta: { id: `ts${n}` },
+      },
       { type: "step.started", data: { stepIndex: 0 }, meta: { id: `ss${n}` } },
-      { type: "message.appended", data: { stepIndex: 0, messageDelta: text }, meta: { id: `ma${n}` } },
-      { type: "message.completed", data: { stepIndex: 0 }, meta: { id: `mc${n}` } },
-      { type: "step.completed", data: { stepIndex: 0, usage: { inputTokens: 10, outputTokens: 5 } }, meta: { id: `sc${n}` } },
+      {
+        type: "message.appended",
+        data: { stepIndex: 0, messageDelta: text },
+        meta: { id: `ma${n}` },
+      },
+      {
+        type: "message.completed",
+        data: { stepIndex: 0 },
+        meta: { id: `mc${n}` },
+      },
+      {
+        type: "step.completed",
+        data: { stepIndex: 0, usage: { inputTokens: 10, outputTokens: 5 } },
+        meta: { id: `sc${n}` },
+      },
       { type: "turn.completed", meta: { id: `tc${n}` } },
       { type: "session.waiting", meta: { id: `sw${n}` } },
     ];
@@ -158,8 +192,15 @@ describe("partnerEveTurn", () => {
     const say = async (text: string) => {
       const { stream } = await run(
         turnWith() as never,
-        { messages: [{ id: text, role: "user", parts: [{ type: "text", text }] }] } as never,
-        { modelId: "claude-haiku-5-5", abortSignal: new AbortController().signal } as never
+        {
+          messages: [
+            { id: text, role: "user", parts: [{ type: "text", text }] },
+          ],
+        } as never,
+        {
+          modelId: "claude-haiku-5-5",
+          abortSignal: new AbortController().signal,
+        } as never
       );
       return (await drain(stream))
         .map((c) => (c.type === "text-delta" ? c.delta : ""))
@@ -177,13 +218,21 @@ describe("partnerEveTurn", () => {
       { type: "session.started" },
       { type: "turn.started" },
       { type: "step.started", data: { stepIndex: 0 } },
-      { type: "message.appended", data: { stepIndex: 0, messageDelta: "Which market first?" } },
+      {
+        type: "message.appended",
+        data: { stepIndex: 0, messageDelta: "Which market first?" },
+      },
       { type: "message.completed", data: { stepIndex: 0 } },
       {
         type: "actions.requested",
-        data: { actions: [{ callId: "c_ask", toolName: "ask_question", input: {} }] },
+        data: {
+          actions: [{ callId: "c_ask", toolName: "ask_question", input: {} }],
+        },
       },
-      { type: "step.completed", data: { stepIndex: 0, usage: { inputTokens: 10, outputTokens: 5 } } },
+      {
+        type: "step.completed",
+        data: { stepIndex: 0, usage: { inputTokens: 10, outputTokens: 5 } },
+      },
       { type: "turn.waiting" },
       {
         type: "input.requested",
@@ -202,11 +251,20 @@ describe("partnerEveTurn", () => {
       { type: "message.received" },
       { type: "input.resolved" },
       // The answered call's result arrives in the answer's turn.
-      { type: "action.result", data: { result: { callId: "c_ask", output: { answer: "a" } } } },
+      {
+        type: "action.result",
+        data: { result: { callId: "c_ask", output: { answer: "a" } } },
+      },
       { type: "step.started", data: { stepIndex: 1 } },
-      { type: "message.appended", data: { stepIndex: 1, messageDelta: "Mongolia it is." } },
+      {
+        type: "message.appended",
+        data: { stepIndex: 1, messageDelta: "Mongolia it is." },
+      },
       { type: "message.completed", data: { stepIndex: 1 } },
-      { type: "step.completed", data: { stepIndex: 1, usage: { inputTokens: 10, outputTokens: 5 } } },
+      {
+        type: "step.completed",
+        data: { stepIndex: 1, usage: { inputTokens: 10, outputTokens: 5 } },
+      },
       { type: "turn.completed" },
       { type: "session.waiting" },
     ];
@@ -216,13 +274,21 @@ describe("partnerEveTurn", () => {
       if (href.includes("/stream?")) {
         const from = Number(new URL(href).searchParams.get("startIndex"));
         // Past the question the stream stays open until the founder answers.
-        const lines = log.slice(from).map((e) => JSON.stringify(e)).join("\n") + "\n";
+        const lines =
+          log
+            .slice(from)
+            .map((e) => JSON.stringify(e))
+            .join("\n") + "\n";
         if (from === 0) {
           held = true;
           return new Response(
             new ReadableStream({
               start(controller) {
-                controller.enqueue(new TextEncoder().encode(lines.split("\n").slice(0, 10).join("\n") + "\n"));
+                controller.enqueue(
+                  new TextEncoder().encode(
+                    lines.split("\n").slice(0, 10).join("\n") + "\n"
+                  )
+                );
               },
             })
           );
@@ -244,25 +310,43 @@ describe("partnerEveTurn", () => {
     const say = async (text: string) => {
       const { stream } = await run(
         turnWith() as never,
-        { messages: [{ id: text, role: "user", parts: [{ type: "text", text }] }] } as never,
-        { modelId: "claude-haiku-5-5", abortSignal: new AbortController().signal } as never
+        {
+          messages: [
+            { id: text, role: "user", parts: [{ type: "text", text }] },
+          ],
+        } as never,
+        {
+          modelId: "claude-haiku-5-5",
+          abortSignal: new AbortController().signal,
+        } as never
       );
       const chunks = await drain(stream);
       return {
-        text: chunks.map((c) => (c.type === "text-delta" ? c.delta : "")).join(""),
+        text: chunks
+          .map((c) => (c.type === "text-delta" ? c.delta : ""))
+          .join(""),
         asked: chunks.some((c) => c.type === "data-chat-question"),
-        outputs: chunks.filter((c) => c.type === "tool-output-available").length,
+        outputs: chunks.filter((c) => c.type === "tool-output-available")
+          .length,
       };
     };
 
     const first = await say("I have an idea");
     expect(held).toBe(true);
-    expect(first).toEqual({ text: "Which market first?", asked: true, outputs: 0 });
+    expect(first).toEqual({
+      text: "Which market first?",
+      asked: true,
+      outputs: 0,
+    });
     expect(metadata).toMatchObject({ eve: { streamIndex: 10 } });
 
     // Not the question turn again, and no result for a call this message lacks.
     const second = await say("Mongolia");
-    expect(second).toEqual({ text: "Mongolia it is.", asked: false, outputs: 0 });
+    expect(second).toEqual({
+      text: "Mongolia it is.",
+      asked: false,
+      outputs: 0,
+    });
   });
 
   it("opens a new session that knows the conversation when eve has lost the old one", async () => {
@@ -270,14 +354,20 @@ describe("partnerEveTurn", () => {
     const fetchImpl = (async (url: string | URL, init?: RequestInit) => {
       const href = String(url);
       if (href.endsWith("/eve/v1/session/s_old")) {
-        return Response.json({ error: "Failed to send the session message." }, { status: 500 });
+        return Response.json(
+          { error: "Failed to send the session message." },
+          { status: 500 }
+        );
       }
       if (href.endsWith("/eve/v1/session")) {
         created.push(JSON.parse(String(init?.body)));
         return Response.json({ sessionId: "s_new" });
       }
       return ndjson([
-        { type: "message.appended", data: { stepIndex: 0, messageDelta: "still here" } },
+        {
+          type: "message.appended",
+          data: { stepIndex: 0, messageDelta: "still here" },
+        },
         { type: "message.completed", data: { stepIndex: 0 } },
         { type: "turn.completed" },
       ]);
@@ -285,7 +375,9 @@ describe("partnerEveTurn", () => {
 
     const turn = {
       ...fakeTurn(),
-      conversation: { metadata: { eve: { sessionId: "s_old", streamIndex: 7 } } },
+      conversation: {
+        metadata: { eve: { sessionId: "s_old", streamIndex: 7 } },
+      },
     };
     const text = (role: string, id: string, value: string) => ({
       id,
@@ -301,7 +393,10 @@ describe("partnerEveTurn", () => {
           text("user", "m3", "The groomer, $30 a month."),
         ],
       } as never,
-      { modelId: "claude-opus-5-5", abortSignal: new AbortController().signal } as never
+      {
+        modelId: "claude-opus-5-5",
+        abortSignal: new AbortController().signal,
+      } as never
     );
     const reply = (await drain(stream))
       .map((c) => (c.type === "text-delta" ? c.delta : ""))

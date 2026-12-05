@@ -24,7 +24,9 @@ import { PARTNER_MODEL_ID, STUB_MODEL_ID } from "@/lib/models";
 import { hasProviderKey, partnerModel } from "@/lib/provider";
 
 /** The id a turn settles with: the real model's, or the free stub's. */
-export const CHAT_MODEL_ID = hasProviderKey() ? PARTNER_MODEL_ID : STUB_MODEL_ID;
+export const CHAT_MODEL_ID = hasProviderKey()
+  ? PARTNER_MODEL_ID
+  : STUB_MODEL_ID;
 
 const CARD_TRIGGER = /\b(card|write it up|validate)\b/i;
 

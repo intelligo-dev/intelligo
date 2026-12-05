@@ -56,7 +56,11 @@ describe("computeUnitEconomics", () => {
   it("refuses to guess the price of an unregistered model", () => {
     expect(
       computeUnitEconomics({ ...base, modelId: "acme/unknown-1" })
-    ).toEqual({ ok: false, reason: "unknown_model", modelId: "acme/unknown-1" });
+    ).toEqual({
+      ok: false,
+      reason: "unknown_model",
+      modelId: "acme/unknown-1",
+    });
   });
 
   it("clamps negative inputs to zero", () => {

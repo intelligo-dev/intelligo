@@ -5,7 +5,11 @@ import { describeFounder } from "./founder-profile";
 describe("describeFounder", () => {
   it("writes the onboarding answers as one sentence", () => {
     expect(
-      describeFounder({ stage: "one_idea", edge: "domain_expert", industry: "dental clinics" })
+      describeFounder({
+        stage: "one_idea",
+        edge: "domain_expert",
+        industry: "dental clinics",
+      })
     ).toBe(
       "The founder has one idea they want to pressure-test, has worked inside the industry they are building for, knows dental clinics."
     );

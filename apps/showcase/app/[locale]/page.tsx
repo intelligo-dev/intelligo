@@ -11,7 +11,11 @@ import { getTranslations } from "next-intl/server";
 import { getAuthSession } from "@intelligo-dev/auth";
 
 import { Gallery } from "@/components/public/gallery";
-import { SiteFooter, SiteHeader, SOURCE_URL } from "@/components/public/site-chrome";
+import {
+  SiteFooter,
+  SiteHeader,
+  SOURCE_URL,
+} from "@/components/public/site-chrome";
 import { SpendMeter } from "@/components/public/spend-meter";
 import { Button } from "@/components/ui/button";
 import { ScrollReveal } from "@/components/ui/animated-list";
@@ -56,16 +60,27 @@ export default async function Landing() {
       <main className="flex-1">
         <section className="container mx-auto grid gap-10 px-4 py-16 lg:grid-cols-[1.3fr_1fr] lg:py-24">
           <div className="space-y-6">
-            <p className="text-sm font-medium text-muted-foreground">{t("hero.eyebrow")}</p>
+            <p className="text-sm font-medium text-muted-foreground">
+              {t("hero.eyebrow")}
+            </p>
             <h1 className="text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
               {t("hero.title")}
             </h1>
-            <p className="max-w-xl text-lg text-muted-foreground text-pretty">{t("hero.body")}</p>
+            <p className="max-w-xl text-lg text-muted-foreground text-pretty">
+              {t("hero.body")}
+            </p>
             <div className="flex flex-wrap gap-3">
-              <Button size="lg" render={<Link href={session ? "/chat" : "/signup"} />}>
+              <Button
+                size="lg"
+                render={<Link href={session ? "/chat" : "/signup"} />}
+              >
                 {t("cta.validateYours")}
               </Button>
-              <Button size="lg" variant="outline" render={<a href={SOURCE_URL} rel="noreferrer" />}>
+              <Button
+                size="lg"
+                variant="outline"
+                render={<a href={SOURCE_URL} rel="noreferrer" />}
+              >
                 {t("cta.source")}
               </Button>
             </div>
@@ -75,7 +90,10 @@ export default async function Landing() {
             <div className="rounded-xl border bg-card p-4 text-sm">
               <p className="font-medium">{t("built.title")}</p>
               <p className="mt-1 text-muted-foreground">
-                {t("built.body", { items: catalog.items.length, version: catalog.frameworkVersion })}
+                {t("built.body", {
+                  items: catalog.items.length,
+                  version: catalog.frameworkVersion,
+                })}
               </p>
             </div>
           </div>
@@ -87,15 +105,22 @@ export default async function Landing() {
               <ScrollReveal key={key} delay={index * 0.05}>
                 <Icon className="size-5 text-muted-foreground" aria-hidden />
                 <h2 className="mt-3 font-medium">{t(`steps.${key}.title`)}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{t(`steps.${key}.body`)}</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {t(`steps.${key}.body`)}
+                </p>
               </ScrollReveal>
             ))}
           </div>
         </section>
 
-        <section id="gallery" className="container mx-auto space-y-6 px-4 py-16">
+        <section
+          id="gallery"
+          className="container mx-auto space-y-6 px-4 py-16"
+        >
           <div className="space-y-2">
-            <h2 className="text-2xl font-semibold tracking-tight">{t("gallery.title")}</h2>
+            <h2 className="text-2xl font-semibold tracking-tight">
+              {t("gallery.title")}
+            </h2>
             <p className="text-muted-foreground">{t("gallery.body")}</p>
           </div>
           <Gallery cards={cards} />
@@ -108,7 +133,9 @@ export default async function Landing() {
                 <ReceiptIcon className="size-5" aria-hidden />
                 {t("bill.title")}
               </h2>
-              <p className="max-w-2xl text-sm text-muted-foreground">{t("bill.body")}</p>
+              <p className="max-w-2xl text-sm text-muted-foreground">
+                {t("bill.body")}
+              </p>
             </div>
             <Button variant="outline" render={<Link href="/spend" />}>
               {t("bill.cta")}

@@ -38,7 +38,9 @@ export default async function PlansPage() {
       <SiteHeader signedIn={Boolean(session)} />
       <main className="container mx-auto max-w-4xl flex-1 space-y-8 px-4 py-10">
         <div className="space-y-2">
-          <h1 className="text-3xl font-semibold tracking-tight">{t("plans.title")}</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">
+            {t("plans.title")}
+          </h1>
           <p className="text-muted-foreground">{t("plans.description")}</p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -57,7 +59,10 @@ export default async function PlansPage() {
                 <ul className="space-y-2 text-sm">
                   {plan.features.map((feature) => (
                     <li key={feature} className="flex gap-2">
-                      <CheckIcon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+                      <CheckIcon
+                        className="mt-0.5 size-4 shrink-0 text-success"
+                        aria-hidden
+                      />
                       {feature}
                     </li>
                   ))}

@@ -11,7 +11,8 @@ import { spendSummary } from "@/lib/budget";
 export async function BudgetBanner() {
   const summary = await spendSummary(1).catch(() => null);
   if (!summary) return null;
-  const totalSpent = summary.totalMicros + summary.heldMicros >= summary.caps.totalMicros;
+  const totalSpent =
+    summary.totalMicros + summary.heldMicros >= summary.caps.totalMicros;
   const todaySpent = summary.todayMicros >= summary.caps.dailyMicros;
   if (!totalSpent && !todaySpent) return null;
   const t = await getTranslations("ideas");

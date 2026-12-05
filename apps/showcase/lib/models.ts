@@ -19,7 +19,11 @@ export const AGENT_SONNET_ID = "claude-sonnet-5-5";
 export const AGENT_OPUS_ID = "claude-opus-5-5";
 
 /** Every model the eve partner may run on, as `agent/agent.ts` checks it. */
-export const AGENT_MODEL_IDS = [AGENT_MODEL_ID, AGENT_SONNET_ID, AGENT_OPUS_ID] as const;
+export const AGENT_MODEL_IDS = [
+  AGENT_MODEL_ID,
+  AGENT_SONNET_ID,
+  AGENT_OPUS_ID,
+] as const;
 
 /**
  * The structured-output calls — the idea-card writer and the search —

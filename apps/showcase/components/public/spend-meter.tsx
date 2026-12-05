@@ -25,7 +25,11 @@ export async function SpendMeter({ summary }: { summary: SpendSummary }) {
           })}
         </span>
       </div>
-      <Progress value={share} className="mt-3 h-1.5" aria-label={t("spend.meterTitle")} />
+      <Progress
+        value={share}
+        className="mt-3 h-1.5"
+        aria-label={t("spend.meterTitle")}
+      />
       <p className="mt-2 text-xs text-muted-foreground">
         {t("spend.today", {
           spent: formatUsd(summary.todayMicros),

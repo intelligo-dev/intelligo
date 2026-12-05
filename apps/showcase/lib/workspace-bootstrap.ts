@@ -39,7 +39,10 @@ export async function onWorkspaceCreated({
     if (result.status === "rejected") {
       log.error(`Bootstrapping the ${what} failed`, {
         workspaceId,
-        error: result.reason instanceof Error ? result.reason.message : String(result.reason),
+        error:
+          result.reason instanceof Error
+            ? result.reason.message
+            : String(result.reason),
       });
     }
   }

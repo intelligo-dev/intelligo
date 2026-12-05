@@ -87,7 +87,9 @@ export function transcript(messages: readonly ModelMessage[]): string {
           : m.content
               .map((part) => (part.type === "text" ? part.text : ""))
               .join("");
-      return text.trim() ? `${m.role === "user" ? "Founder" : "Partner"}: ${text.trim()}` : "";
+      return text.trim()
+        ? `${m.role === "user" ? "Founder" : "Partner"}: ${text.trim()}`
+        : "";
     })
     .filter(Boolean)
     .join("\n")

@@ -80,7 +80,11 @@ type IdeaView = {
   updatedAt: string;
 };
 
-const VISIBILITY_ICON = { workspace: LockIcon, link: LinkIcon, public: GlobeIcon };
+const VISIBILITY_ICON = {
+  workspace: LockIcon,
+  link: LinkIcon,
+  public: GlobeIcon,
+};
 
 export function IdeaDetail({
   idea,
@@ -150,7 +154,10 @@ export function IdeaDetail({
         </PageHeaderContent>
         <PageHeaderActions>
           {idea.conversationId && (
-            <Button variant="outline" render={<Link href={`/chat/${idea.conversationId}`} />}>
+            <Button
+              variant="outline"
+              render={<Link href={`/chat/${idea.conversationId}`} />}
+            >
               <MessageSquareIcon />
               {t("detail.continue")}
             </Button>
@@ -169,12 +176,16 @@ export function IdeaDetail({
         <Tabs defaultValue="card">
           <TabsList>
             <TabsTrigger value="card">{t("detail.tabs.card")}</TabsTrigger>
-            <TabsTrigger value="economics">{t("detail.tabs.economics")}</TabsTrigger>
+            <TabsTrigger value="economics">
+              {t("detail.tabs.economics")}
+            </TabsTrigger>
             <TabsTrigger value="build">{t("detail.tabs.build")}</TabsTrigger>
             <TabsTrigger value="versions">
               {t("detail.tabs.versions", { count: versions.length })}
             </TabsTrigger>
-            <TabsTrigger value="activity">{t("detail.tabs.activity")}</TabsTrigger>
+            <TabsTrigger value="activity">
+              {t("detail.tabs.activity")}
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="card" className="space-y-4 pt-4">
@@ -207,7 +218,9 @@ export function IdeaDetail({
             {economics.ok ? (
               <EconomicsTiles economics={economics} />
             ) : (
-              <p className="text-sm">{t("economics.unknownModel", { model: economics.modelId })}</p>
+              <p className="text-sm">
+                {t("economics.unknownModel", { model: economics.modelId })}
+              </p>
             )}
           </TabsContent>
 
@@ -217,9 +230,14 @@ export function IdeaDetail({
 
           <TabsContent value="versions" className="space-y-3 pt-4">
             {versions.map((version) => (
-              <div key={version.version} className="space-y-2 rounded-lg border p-3">
+              <div
+                key={version.version}
+                className="space-y-2 rounded-lg border p-3"
+              >
                 <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="font-medium">{t("tool.version", { version: version.version })}</span>
+                  <span className="font-medium">
+                    {t("tool.version", { version: version.version })}
+                  </span>
                   <StatusBadge status={VERDICT_STATUS[version.verdict]}>
                     {t(`verdict.${version.verdict}`)}
                   </StatusBadge>
@@ -232,7 +250,10 @@ export function IdeaDetail({
                 </div>
                 {version.changes.length > 0 && (
                   <FileDiff
-                    file={t("detail.changes", { from: version.version - 1, to: version.version })}
+                    file={t("detail.changes", {
+                      from: version.version - 1,
+                      to: version.version,
+                    })}
                     lines={version.changes}
                     status="complete"
                     language="markdown"
@@ -251,10 +272,16 @@ export function IdeaDetail({
           <TabsContent value="activity" className="pt-4">
             <ol className="space-y-2 text-sm">
               {activity.map((event) => (
-                <li key={event.id} className="flex justify-between gap-4 border-b pb-2">
+                <li
+                  key={event.id}
+                  className="flex justify-between gap-4 border-b pb-2"
+                >
                   <span>{event.label}</span>
                   <time className="text-muted-foreground" dateTime={event.at}>
-                    {format.dateTime(new Date(event.at), { dateStyle: "medium", timeStyle: "short" })}
+                    {format.dateTime(new Date(event.at), {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })}
                   </time>
                 </li>
               ))}
@@ -266,18 +293,28 @@ export function IdeaDetail({
           <section className="space-y-2">
             <h2 className="text-sm font-medium">{t("score")}</h2>
             <div className="flex items-center gap-2">
-              <Progress value={idea.score} className="h-2" aria-label={t("score")} />
-              <span className="text-lg font-semibold tabular-nums">{idea.score}</span>
+              <Progress
+                value={idea.score}
+                className="h-2"
+                aria-label={t("score")}
+              />
+              <span className="text-lg font-semibold tabular-nums">
+                {idea.score}
+              </span>
             </div>
             <p className="text-xs text-muted-foreground">
-              {t("detail.cardCost", { cost: formatUsd(idea.providerCostMicros) })}
+              {t("detail.cardCost", {
+                cost: formatUsd(idea.providerCostMicros),
+              })}
             </p>
           </section>
 
           <section className="space-y-2">
             <StageSelect
               value={idea.stage}
-              onChange={(stage) => run(() => changeStage(idea.id, stage), t("board.movedOne"))}
+              onChange={(stage) =>
+                run(() => changeStage(idea.id, stage), t("board.movedOne"))
+              }
             />
           </section>
 
@@ -294,7 +331,10 @@ export function IdeaDetail({
                 )
               }
             >
-              <MorphSelectTrigger className="w-full" aria-label={t("detail.sharing")}>
+              <MorphSelectTrigger
+                className="w-full"
+                aria-label={t("detail.sharing")}
+              >
                 <MorphSelectValue>
                   {(value: IdeaVisibility) => t(`visibility.${value}`)}
                 </MorphSelectValue>
@@ -312,27 +352,43 @@ export function IdeaDetail({
               </MorphSelectContent>
             </MorphSelect>
             {!canManage && (
-              <p className="text-xs text-muted-foreground">{t("errors.forbidden")}</p>
+              <p className="text-xs text-muted-foreground">
+                {t("errors.forbidden")}
+              </p>
             )}
             {shareUrl && (
               <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-2 py-1">
-                <span className="min-w-0 flex-1 truncate font-mono text-xs">{shareUrl}</span>
-                <CopyButton value={shareUrl} label={t("detail.copyLink")} copiedLabel={t("copied")} />
+                <span className="min-w-0 flex-1 truncate font-mono text-xs">
+                  {shareUrl}
+                </span>
+                <CopyButton
+                  value={shareUrl}
+                  label={t("detail.copyLink")}
+                  copiedLabel={t("copied")}
+                />
               </div>
             )}
             {idea.visibility === "public" && (
-              <p className="text-xs text-muted-foreground">{t("detail.galleryNote")}</p>
+              <p className="text-xs text-muted-foreground">
+                {t("detail.galleryNote")}
+              </p>
             )}
           </section>
 
           {canManage && (
             <section className="space-y-2">
-              <h2 className="text-sm font-medium text-destructive">{t("detail.danger")}</h2>
+              <h2 className="text-sm font-medium text-destructive">
+                {t("detail.danger")}
+              </h2>
               <HoldActionButton
                 variant="destructive"
                 className="w-full"
                 onConfirm={() =>
-                  run(() => deleteIdea(idea.id), t("board.deleted"), () => router.push("/ideas"))
+                  run(
+                    () => deleteIdea(idea.id),
+                    t("board.deleted"),
+                    () => router.push("/ideas")
+                  )
                 }
                 labels={{
                   holding: t("detail.holding"),

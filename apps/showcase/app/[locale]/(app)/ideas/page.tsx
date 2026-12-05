@@ -3,7 +3,11 @@ import { getTranslations } from "next-intl/server";
 
 import { requireWorkspace } from "@intelligo-dev/auth";
 
-import { IdeasBoard, type BoardRow, type OpenIdea } from "@/components/ideas/ideas-board";
+import {
+  IdeasBoard,
+  type BoardRow,
+  type OpenIdea,
+} from "@/components/ideas/ideas-board";
 import {
   PageHeader,
   PageHeaderContent,
@@ -70,7 +74,9 @@ export default async function IdeasPage({
       <PageHeader>
         <PageHeaderContent>
           <PageHeaderTitle>{t("board.heading")}</PageHeaderTitle>
-          <PageHeaderDescription>{t("board.description")}</PageHeaderDescription>
+          <PageHeaderDescription>
+            {t("board.description")}
+          </PageHeaderDescription>
         </PageHeaderContent>
       </PageHeader>
       <IdeasBoard

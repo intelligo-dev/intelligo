@@ -13,20 +13,32 @@ export const SAMPLE_CARD: IdeaCard = {
     statement:
       "Office managers at small clinics write pre-authorization letters by hand, about 30 minutes each, and a weak letter delays treatment and payment.",
     evidence: [
-      { claim: "A letter takes about 30 minutes to write by hand.", isAssumption: true },
-      { claim: "Denied or delayed pre-authorizations postpone treatment revenue.", isAssumption: true },
+      {
+        claim: "A letter takes about 30 minutes to write by hand.",
+        isAssumption: true,
+      },
+      {
+        claim:
+          "Denied or delayed pre-authorizations postpone treatment revenue.",
+        isAssumption: true,
+      },
     ],
   },
   icp: {
     segment: "Independent dental clinics with 1–5 dentists",
     size: "Unknown — count clinics in one region first",
-    whereTheyAre: "Office-manager forums, state dental associations, practice-management software communities",
+    whereTheyAre:
+      "Office-manager forums, state dental associations, practice-management software communities",
   },
   competitors: [],
   wedge:
     "Built by a former office manager: payer-specific templates for the ten most common procedures, and nothing else.",
   mvpScope: {
-    in: ["Paste a treatment plan, get a letter", "Payer templates for the top procedures", "Per-clinic usage billing"],
+    in: [
+      "Paste a treatment plan, get a letter",
+      "Payer templates for the top procedures",
+      "Per-clinic usage billing",
+    ],
     out: ["Practice-management integrations", "Claims submission"],
   },
   pricing: {

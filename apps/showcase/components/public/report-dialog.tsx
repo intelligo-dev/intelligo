@@ -52,7 +52,10 @@ export function ReportDialog({ token }: { token: string }) {
           <DialogTitle>{t("report.title")}</DialogTitle>
           <DialogDescription>{t("report.body")}</DialogDescription>
         </DialogHeader>
-        <RadioGroup value={reason} onValueChange={(v) => setReason(v as ReportReason)}>
+        <RadioGroup
+          value={reason}
+          onValueChange={(v) => setReason(v as ReportReason)}
+        >
           {REPORT_REASONS.map((value) => (
             <Label key={value} className="flex items-center gap-2 font-normal">
               <RadioGroupItem value={value} />

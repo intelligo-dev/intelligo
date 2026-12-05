@@ -16,7 +16,10 @@ const card = (title: string, score = 60): IdeaCard => ({
   competitors: [],
   wedge: "Narrow",
   mvpScope: { in: ["one thing"], out: [] },
-  pricing: { model: "per seat", tiers: [{ name: "Pro", priceMicros: 20_000_000 }] },
+  pricing: {
+    model: "per seat",
+    tiers: [{ name: "Pro", priceMicros: 20_000_000 }],
+  },
   usage: {
     actionsPerUserMonth: 100,
     inputTokensPerAction: 2_000,
@@ -40,9 +43,8 @@ describe.skipIf(!url)("ideas service", () => {
     vi.resetModules();
     service = await import("./service");
     ({ db } = await import("@intelligo-dev/core/db"));
-    const { organization, users } = await import(
-      "@intelligo-dev/core/db/schema"
-    );
+    const { organization, users } =
+      await import("@intelligo-dev/core/db/schema");
     for (const actor of [a, b]) {
       await db.insert(users).values({
         id: actor.userId,
@@ -57,9 +59,8 @@ describe.skipIf(!url)("ideas service", () => {
 
   afterAll(async () => {
     if (!db) return;
-    const { organization, users } = await import(
-      "@intelligo-dev/core/db/schema"
-    );
+    const { organization, users } =
+      await import("@intelligo-dev/core/db/schema");
     const { inArray } = await import("drizzle-orm");
     await db
       .delete(organization)
@@ -120,9 +121,7 @@ describe.skipIf(!url)("ideas service", () => {
     });
     const shared = await service.setVisibility(a, idea.id, "link");
     expect(shared.shareToken).toMatch(/^[\w-]{24}$/);
-    expect((await service.getSharedIdea(shared.shareToken!))?.id).toBe(
-      idea.id
-    );
+    expect((await service.getSharedIdea(shared.shareToken!))?.id).toBe(idea.id);
     await service.setVisibility(a, idea.id, "workspace");
     expect(await service.getSharedIdea(shared.shareToken!)).toBeNull();
   });

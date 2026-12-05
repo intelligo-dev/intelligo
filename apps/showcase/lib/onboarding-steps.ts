@@ -83,11 +83,13 @@ export const onboardingConfig: OnboardingConfig = {
           type: "select-cards",
           labelKey: "onboarding.steps.stage.label",
           required: true,
-          options: (["hunting", "one_idea", "building"] as const).map((value) => ({
-            value,
-            labelKey: `onboarding.steps.stage.options.${value}.label`,
-            descriptionKey: `onboarding.steps.stage.options.${value}.description`,
-          })),
+          options: (["hunting", "one_idea", "building"] as const).map(
+            (value) => ({
+              value,
+              labelKey: `onboarding.steps.stage.options.${value}.label`,
+              descriptionKey: `onboarding.steps.stage.options.${value}.description`,
+            })
+          ),
         },
       ],
     },
@@ -101,13 +103,13 @@ export const onboardingConfig: OnboardingConfig = {
           type: "select-cards",
           labelKey: "onboarding.steps.edge.label",
           required: true,
-          options: (["developer", "domain_expert", "designer", "marketer"] as const).map(
-            (value) => ({
-              value,
-              labelKey: `onboarding.steps.edge.options.${value}.label`,
-              descriptionKey: `onboarding.steps.edge.options.${value}.description`,
-            })
-          ),
+          options: (
+            ["developer", "domain_expert", "designer", "marketer"] as const
+          ).map((value) => ({
+            value,
+            labelKey: `onboarding.steps.edge.options.${value}.label`,
+            descriptionKey: `onboarding.steps.edge.options.${value}.description`,
+          })),
         },
         {
           id: "industry",

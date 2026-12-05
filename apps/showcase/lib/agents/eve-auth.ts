@@ -25,18 +25,26 @@ export type PartnerActor = {
 const TTL_SECONDS = 10 * 60;
 
 function secret(): string {
-  const value = process.env.EVE_SERVICE_SECRET || process.env.BETTER_AUTH_SECRET;
+  const value =
+    process.env.EVE_SERVICE_SECRET || process.env.BETTER_AUTH_SECRET;
   if (!value || value.length < 32) {
-    throw new Error("EVE_SERVICE_SECRET (or BETTER_AUTH_SECRET) must be at least 32 characters");
+    throw new Error(
+      "EVE_SERVICE_SECRET (or BETTER_AUTH_SECRET) must be at least 32 characters"
+    );
   }
   return value;
 }
 
 // Its own key, so a token signed here can never pass for an auth cookie.
 const sign = (payload: string) =>
-  createHmac("sha256", `idea-partner:eve:${secret()}`).update(payload).digest("base64url");
+  createHmac("sha256", `idea-partner:eve:${secret()}`)
+    .update(payload)
+    .digest("base64url");
 
-export function signPartnerToken(actor: PartnerActor, now = Date.now()): string {
+export function signPartnerToken(
+  actor: PartnerActor,
+  now = Date.now()
+): string {
   const payload = Buffer.from(
     JSON.stringify({
       w: actor.workspaceId,
@@ -49,12 +57,16 @@ export function signPartnerToken(actor: PartnerActor, now = Date.now()): string 
   return `${payload}.${sign(payload)}`;
 }
 
-export function verifyPartnerToken(token: string, now = Date.now()): PartnerActor | null {
+export function verifyPartnerToken(
+  token: string,
+  now = Date.now()
+): PartnerActor | null {
   const [payload, signature, extra] = token.split(".");
   if (!payload || !signature || extra !== undefined) return null;
   const expected = Buffer.from(sign(payload));
   const given = Buffer.from(signature);
-  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+  if (given.length !== expected.length || !timingSafeEqual(given, expected))
+    return null;
   let claims: Record<string, unknown>;
   try {
     claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
@@ -67,7 +79,9 @@ export function verifyPartnerToken(token: string, now = Date.now()): PartnerActo
   return {
     workspaceId: claims.w,
     userId: claims.u,
-    ...(typeof claims.c === "string" && claims.c ? { conversationId: claims.c } : {}),
+    ...(typeof claims.c === "string" && claims.c
+      ? { conversationId: claims.c }
+      : {}),
     ...(typeof claims.m === "string" && claims.m ? { model: claims.m } : {}),
   };
 }

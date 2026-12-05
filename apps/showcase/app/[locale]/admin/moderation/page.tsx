@@ -32,7 +32,9 @@ export default async function ModerationPage() {
       <PageHeader>
         <PageHeaderContent>
           <PageHeaderTitle>{t("moderation.title")}</PageHeaderTitle>
-          <PageHeaderDescription>{t("moderation.description")}</PageHeaderDescription>
+          <PageHeaderDescription>
+            {t("moderation.description")}
+          </PageHeaderDescription>
         </PageHeaderContent>
       </PageHeader>
       <ModerationQueue

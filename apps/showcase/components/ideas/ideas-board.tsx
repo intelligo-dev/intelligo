@@ -93,7 +93,9 @@ export function IdeasBoard({
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [visible, setVisible] = React.useState<string[]>(COLUMN_KEYS);
   const [density, setDensity] = React.useState<DataTableDensity>("comfortable");
-  const [confirmDelete, setConfirmDelete] = React.useState<BoardRow | null>(null);
+  const [confirmDelete, setConfirmDelete] = React.useState<BoardRow | null>(
+    null
+  );
 
   const go = React.useCallback(
     (patch: Partial<BoardParams>) => {
@@ -126,7 +128,10 @@ export function IdeasBoard({
   const stageFacet = {
     key: "stage",
     label: t("board.stage"),
-    options: IDEA_STAGES.map((stage) => ({ value: stage, label: t(`stage.${stage}`) })),
+    options: IDEA_STAGES.map((stage) => ({
+      value: stage,
+      label: t(`stage.${stage}`),
+    })),
   };
   const verdictFacet = {
     key: "verdict",
@@ -146,7 +151,9 @@ export function IdeasBoard({
       cell: (row) => (
         <div className="min-w-56">
           <p className="font-medium">{row.title}</p>
-          <p className="line-clamp-1 text-xs text-muted-foreground">{row.oneLiner}</p>
+          <p className="line-clamp-1 text-xs text-muted-foreground">
+            {row.oneLiner}
+          </p>
         </div>
       ),
     },
@@ -154,7 +161,9 @@ export function IdeasBoard({
       key: "stage",
       header: t("board.stage"),
       cell: (row) => (
-        <StatusBadge status={STAGE_STATUS[row.stage]}>{t(`stage.${row.stage}`)}</StatusBadge>
+        <StatusBadge status={STAGE_STATUS[row.stage]}>
+          {t(`stage.${row.stage}`)}
+        </StatusBadge>
       ),
     },
     {
@@ -172,7 +181,11 @@ export function IdeasBoard({
       sortKey: "score",
       cell: (row) => (
         <div className="flex w-28 items-center gap-2">
-          <Progress value={row.score} className="h-1.5" aria-label={t("score")} />
+          <Progress
+            value={row.score}
+            className="h-1.5"
+            aria-label={t("score")}
+          />
           <span className="tabular-nums">{row.score}</span>
         </div>
       ),
@@ -196,7 +209,12 @@ export function IdeasBoard({
   const index = open ? rows.findIndex((r) => r.id === open.row.id) : -1;
   const openRow = (row: BoardRow | undefined) => go({ open: row?.id ?? null });
 
-  if (total === 0 && !params.search && !params.stages.length && !params.verdicts.length) {
+  if (
+    total === 0 &&
+    !params.search &&
+    !params.stages.length &&
+    !params.verdicts.length
+  ) {
     return <EmptyBoard />;
   }
 
@@ -233,7 +251,11 @@ export function IdeasBoard({
         facets={[stageFacet, verdictFacet]}
         filters={filters}
         onFilter={(key, values) =>
-          go(key === "stage" ? { stages: values as IdeaStage[] } : { verdicts: values as BoardParams["verdicts"] })
+          go(
+            key === "stage"
+              ? { stages: values as IdeaStage[] }
+              : { verdicts: values as BoardParams["verdicts"] }
+          )
         }
         onReset={() => go({ search: "", stages: [], verdicts: [], page: 1 })}
         labels={tableLabels(t)}
@@ -244,7 +266,10 @@ export function IdeasBoard({
           onMove={(stage) =>
             run(
               () => changeStageMany([...selected], stage),
-              t("board.moved", { count: selected.size, stage: t(`stage.${stage}`) })
+              t("board.moved", {
+                count: selected.size,
+                stage: t(`stage.${stage}`),
+              })
             )
           }
           onClear={() => setSelected(new Set())}
@@ -256,12 +281,16 @@ export function IdeasBoard({
         rowKey={(row) => row.id}
         sort={params.sort}
         order={params.order}
-        onSort={(sort, order) => go({ sort: sort as BoardParams["sort"], order })}
+        onSort={(sort, order) =>
+          go({ sort: sort as BoardParams["sort"], order })
+        }
         onRowClick={openRow}
         activeRowKey={open?.row.id ?? null}
         selectedKeys={selected}
         onSelectedChange={setSelected}
-        onHideColumn={(key) => setVisible((keys) => keys.filter((k) => k !== key))}
+        onHideColumn={(key) =>
+          setVisible((keys) => keys.filter((k) => k !== key))
+        }
         rowActions={(row) => [
           {
             key: "open",
@@ -280,7 +309,8 @@ export function IdeasBoard({
             key: "kill",
             label: t("board.kill"),
             icon: <SkullIcon />,
-            onSelect: () => run(() => changeStage(row.id, "killed"), t("board.movedOne")),
+            onSelect: () =>
+              run(() => changeStage(row.id, "killed"), t("board.movedOne")),
           },
           ...(canManage
             ? [
@@ -296,14 +326,20 @@ export function IdeasBoard({
         ]}
         density={density}
         pending={pending}
-        empty={<p className="p-8 text-center text-sm text-muted-foreground">{t("board.noMatches")}</p>}
+        empty={
+          <p className="p-8 text-center text-sm text-muted-foreground">
+            {t("board.noMatches")}
+          </p>
+        }
         footer={
           <DataTablePagination
             page={params.page}
             pageSize={params.pageSize}
             total={total}
             onPageChange={(page) => go({ page, open: null })}
-            onPageSizeChange={(pageSize) => go({ pageSize, page: 1, open: null })}
+            onPageSizeChange={(pageSize) =>
+              go({ pageSize, page: 1, open: null })
+            }
             labels={tableLabels(t)}
           />
         }
@@ -316,7 +352,11 @@ export function IdeasBoard({
         title={open?.card.title}
         description={open?.card.oneLiner}
         onPrevious={index > 0 ? () => openRow(rows[index - 1]) : undefined}
-        onNext={index >= 0 && index < rows.length - 1 ? () => openRow(rows[index + 1]) : undefined}
+        onNext={
+          index >= 0 && index < rows.length - 1
+            ? () => openRow(rows[index + 1])
+            : undefined
+        }
         fullPageHref={open ? `/ideas/${open.row.id}` : undefined}
         LinkComponent={Link}
         labels={{
@@ -328,7 +368,9 @@ export function IdeasBoard({
           open && (
             <StageSelect
               value={open.row.stage}
-              onChange={(stage) => run(() => changeStage(open.row.id, stage), t("board.movedOne"))}
+              onChange={(stage) =>
+                run(() => changeStage(open.row.id, stage), t("board.movedOne"))
+              }
             />
           )
         }
@@ -336,11 +378,18 @@ export function IdeasBoard({
         {open && <IdeaSummary open={open} />}
       </RecordPanel>
 
-      <AlertDialog open={confirmDelete !== null} onOpenChange={(o) => !o && setConfirmDelete(null)}>
+      <AlertDialog
+        open={confirmDelete !== null}
+        onOpenChange={(o) => !o && setConfirmDelete(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("board.deleteTitle", { title: confirmDelete?.title ?? "" })}</AlertDialogTitle>
-            <AlertDialogDescription>{t("board.deleteBody")}</AlertDialogDescription>
+            <AlertDialogTitle>
+              {t("board.deleteTitle", { title: confirmDelete?.title ?? "" })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("board.deleteBody")}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("board.cancel")}</AlertDialogCancel>
@@ -417,7 +466,10 @@ export function StageSelect({
   return (
     <div className="flex items-center justify-between gap-3">
       <span className="text-sm text-muted-foreground">{t("board.stage")}</span>
-      <Select value={value} onValueChange={(v) => v && onChange(v as IdeaStage)}>
+      <Select
+        value={value}
+        onValueChange={(v) => v && onChange(v as IdeaStage)}
+      >
         <SelectTrigger className="w-44" aria-label={t("board.stage")}>
           <SelectValue>{(v: IdeaStage) => t(`stage.${v}`)}</SelectValue>
         </SelectTrigger>
@@ -447,7 +499,11 @@ function BulkBar({
     <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/40 px-3 py-2 text-sm">
       <span className="font-medium">{t("board.selected", { count })}</span>
       <Select onValueChange={(v) => v && onMove(v as IdeaStage)}>
-        <SelectTrigger size="sm" className="w-44" aria-label={t("board.moveTo")}>
+        <SelectTrigger
+          size="sm"
+          className="w-44"
+          aria-label={t("board.moveTo")}
+        >
           <SelectValue placeholder={t("board.moveTo")} />
         </SelectTrigger>
         <SelectContent>
@@ -472,7 +528,9 @@ function EmptyBoard() {
       <LightbulbIcon className="size-8 text-muted-foreground" aria-hidden />
       <div className="space-y-1">
         <h2 className="text-lg font-semibold">{t("board.emptyTitle")}</h2>
-        <p className="max-w-md text-sm text-muted-foreground">{t("board.emptyBody")}</p>
+        <p className="max-w-md text-sm text-muted-foreground">
+          {t("board.emptyBody")}
+        </p>
       </div>
       <Button render={<Link href="/chat" />}>
         <MessageSquarePlusIcon />

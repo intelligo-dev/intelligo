@@ -12,7 +12,12 @@ import { and, eq } from "drizzle-orm";
  */
 
 export const FOUNDER_STAGES = ["hunting", "one_idea", "building"] as const;
-export const FOUNDER_EDGES = ["developer", "domain_expert", "designer", "marketer"] as const;
+export const FOUNDER_EDGES = [
+  "developer",
+  "domain_expert",
+  "designer",
+  "marketer",
+] as const;
 
 const STAGE_TEXT: Record<(typeof FOUNDER_STAGES)[number], string> = {
   hunting: "is still looking for an idea",
@@ -29,7 +34,9 @@ const EDGE_TEXT: Record<(typeof FOUNDER_EDGES)[number], string> = {
 
 type Actor = { workspaceId: string; userId: string };
 
-export function describeFounder(answers: Record<string, string>): string | null {
+export function describeFounder(
+  answers: Record<string, string>
+): string | null {
   const parts = [
     STAGE_TEXT[answers.stage as keyof typeof STAGE_TEXT],
     EDGE_TEXT[answers.edge as keyof typeof EDGE_TEXT],

@@ -108,7 +108,9 @@ function tokensOf(usage: {
   return { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens };
 }
 
-type Input<N extends PartnerToolName> = z.infer<(typeof PARTNER_TOOLS)[N]["inputSchema"]>;
+type Input<N extends PartnerToolName> = z.infer<
+  (typeof PARTNER_TOOLS)[N]["inputSchema"]
+>;
 
 // ---------------------------------------------------------------------------
 // The tools' work
@@ -216,8 +218,10 @@ function unitEconomics(input: Input<"computeUnitEconomics">) {
       costPerUserMonthMicros: "provider cost of one customer's month",
       chargedPerUserMonthMicros:
         "what that month would bill if the founder resold usage as metered credits at the margin (an alternative to a flat seat price, not added to it)",
-      grossMarginBp: "basis points of the seat price left after provider cost (9,900 = 99%)",
-      breakEvenActions: "actions per seat per month before the seat price no longer covers provider cost",
+      grossMarginBp:
+        "basis points of the seat price left after provider cost (9,900 = 99%)",
+      breakEvenActions:
+        "actions per seat per month before the seat price no longer covers provider cost",
     },
   };
 }
@@ -312,11 +316,19 @@ export async function runPartnerTool(
   actor: PartnerActor,
   name: PartnerToolName,
   input: unknown,
-  { conversation = "", abortSignal }: { conversation?: string; abortSignal?: AbortSignal } = {}
+  {
+    conversation = "",
+    abortSignal,
+  }: { conversation?: string; abortSignal?: AbortSignal } = {}
 ): Promise<unknown> {
   switch (name) {
     case "writeIdeaCard":
-      return writeCard(actor, input as Input<"writeIdeaCard">, conversation, abortSignal);
+      return writeCard(
+        actor,
+        input as Input<"writeIdeaCard">,
+        conversation,
+        abortSignal
+      );
     case "computeUnitEconomics":
       return unitEconomics(input as Input<"computeUnitEconomics">);
     case "mapToIntelligo": {
@@ -325,7 +337,10 @@ export async function runPartnerTool(
     }
     case "searchIdeas":
       return {
-        ideas: await searchIdeas(actor.workspaceId, (input as Input<"searchIdeas">).query),
+        ideas: await searchIdeas(
+          actor.workspaceId,
+          (input as Input<"searchIdeas">).query
+        ),
       };
     case "readIdea":
       return readIdea(actor, input as Input<"readIdea">);

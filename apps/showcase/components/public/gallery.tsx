@@ -1,7 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { ArrowUpRightIcon, LayersIcon, RocketIcon, ShuffleIcon, SkullIcon } from "lucide-react";
+import {
+  ArrowUpRightIcon,
+  LayersIcon,
+  RocketIcon,
+  ShuffleIcon,
+  SkullIcon,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { AnimatedList, AnimatedListItem } from "@/components/ui/animated-list";
@@ -37,7 +43,8 @@ export function Gallery({ cards }: { cards: PublicCard[] }) {
   const t = useTranslations("site");
   const ti = useTranslations("ideas");
   const [filter, setFilter] = React.useState<Filter>("all");
-  const shown = filter === "all" ? cards : cards.filter((c) => c.verdict === filter);
+  const shown =
+    filter === "all" ? cards : cards.filter((c) => c.verdict === filter);
 
   if (cards.length === 0) {
     return (
@@ -59,7 +66,10 @@ export function Gallery({ cards }: { cards: PublicCard[] }) {
         onValueChange={(id) => setFilter((id as Filter | null) ?? "all")}
         collapsible={false}
       />
-      <AnimatedList key={filter} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <AnimatedList
+        key={filter}
+        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+      >
         {shown.map((card) => (
           <AnimatedListItem key={card.token}>
             <GalleryCard card={card} />
@@ -80,28 +90,51 @@ function GalleryCard({ card }: { card: PublicCard }) {
           <StatusBadge status={VERDICT_STATUS[card.verdict]} dot>
             {ti(`verdict.${card.verdict}`)}
           </StatusBadge>
-          <span className="text-xs tabular-nums text-muted-foreground">{card.score}/100</span>
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {card.score}/100
+          </span>
         </div>
         <span className="mt-1 font-medium">{card.title}</span>
-        <span className="line-clamp-2 text-muted-foreground">{card.oneLiner}</span>
+        <span className="line-clamp-2 text-muted-foreground">
+          {card.oneLiner}
+        </span>
       </MorphingModalTrigger>
-      <MorphingModalContent labels={{ close: t("gallery.close") }} className="max-w-lg">
+      <MorphingModalContent
+        labels={{ close: t("gallery.close") }}
+        className="max-w-lg"
+      >
         <MorphingModalHeader>
           <MorphingModalTitle>{card.title}</MorphingModalTitle>
           <MorphingModalDescription>{card.oneLiner}</MorphingModalDescription>
         </MorphingModalHeader>
         <div className="space-y-4 px-6 pb-6">
           <div className="flex items-center gap-2">
-            <Progress value={card.score} className="h-1.5" aria-label={ti("score")} />
+            <Progress
+              value={card.score}
+              className="h-1.5"
+              aria-label={ti("score")}
+            />
             <span className="text-sm tabular-nums">{card.score}</span>
           </div>
           <PropertyList
             properties={[
-              { key: "segment", label: ti("card.segment"), value: card.segment },
+              {
+                key: "segment",
+                label: ti("card.segment"),
+                value: card.segment,
+              },
               { key: "wedge", label: ti("card.wedge"), value: card.wedge },
-              { key: "competitors", label: ti("card.competitors"), value: card.competitors },
+              {
+                key: "competitors",
+                label: ti("card.competitors"),
+                value: card.competitors,
+              },
               { key: "risks", label: ti("card.risks"), value: card.risks },
-              { key: "cost", label: t("gallery.cost"), value: formatUsd(card.costMicros) },
+              {
+                key: "cost",
+                label: t("gallery.cost"),
+                value: formatUsd(card.costMicros),
+              },
             ]}
             collapseEmpty
           />

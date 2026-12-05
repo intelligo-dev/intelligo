@@ -13,12 +13,18 @@ import {
  */
 
 export type BoardParams = Required<
-  Pick<IdeaListQuery, "search" | "stages" | "verdicts" | "sort" | "order" | "page" | "pageSize">
+  Pick<
+    IdeaListQuery,
+    "search" | "stages" | "verdicts" | "sort" | "order" | "page" | "pageSize"
+  >
 > & { open: string | null };
 
 const PAGE_SIZES = [25, 50, 100];
 
-const list = <T extends string>(value: string | undefined, allowed: readonly T[]) =>
+const list = <T extends string>(
+  value: string | undefined,
+  allowed: readonly T[]
+) =>
   (value ?? "")
     .split(",")
     .filter((v): v is T => (allowed as readonly string[]).includes(v));

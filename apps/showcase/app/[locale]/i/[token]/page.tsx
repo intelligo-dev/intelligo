@@ -51,7 +51,11 @@ export default async function SharedIdeaPage({ params }: Params) {
             {ti(`verdict.${idea.verdict}`)}
           </StatusBadge>
           <div className="flex w-40 items-center gap-2">
-            <Progress value={idea.score} className="h-1.5" aria-label={ti("score")} />
+            <Progress
+              value={idea.score}
+              className="h-1.5"
+              aria-label={ti("score")}
+            />
             <span className="text-sm tabular-nums">{idea.score}</span>
           </div>
           <span className="text-xs text-muted-foreground">
@@ -67,7 +71,9 @@ export default async function SharedIdeaPage({ params }: Params) {
         <div className="flex flex-col items-start gap-3 rounded-xl border bg-muted/30 p-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="font-medium">{t("shared.ctaTitle")}</p>
-            <p className="text-sm text-muted-foreground">{t("shared.ctaBody")}</p>
+            <p className="text-sm text-muted-foreground">
+              {t("shared.ctaBody")}
+            </p>
           </div>
           <Button render={<Link href={session ? "/chat" : "/signup"} />}>
             {t("cta.validateYours")}

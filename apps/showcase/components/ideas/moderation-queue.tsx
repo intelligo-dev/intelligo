@@ -32,7 +32,10 @@ type Row = {
 export function ModerationQueue({ rows }: { rows: Row[] }) {
   const t = useTranslations("ideas");
   const router = useRouter();
-  const act = async (id: string, action: "hide" | "unhide" | "feature" | "unfeature") => {
+  const act = async (
+    id: string,
+    action: "hide" | "unhide" | "feature" | "unfeature"
+  ) => {
     const result = await moderateIdea(id, action);
     if (result.success) {
       toast.success(t(`activity.idea.${action}`));
@@ -43,7 +46,9 @@ export function ModerationQueue({ rows }: { rows: Row[] }) {
   };
 
   if (rows.length === 0) {
-    return <p className="text-sm text-muted-foreground">{t("moderation.empty")}</p>;
+    return (
+      <p className="text-sm text-muted-foreground">{t("moderation.empty")}</p>
+    );
   }
   return (
     <div className="rounded-xl border">
@@ -52,7 +57,9 @@ export function ModerationQueue({ rows }: { rows: Row[] }) {
           <TableRow>
             <TableHead>{t("board.title")}</TableHead>
             <TableHead>{t("moderation.state")}</TableHead>
-            <TableHead className="text-right">{t("moderation.reports")}</TableHead>
+            <TableHead className="text-right">
+              {t("moderation.reports")}
+            </TableHead>
             <TableHead className="text-right">{t("table.actions")}</TableHead>
           </TableRow>
         </TableHeader>
@@ -61,18 +68,31 @@ export function ModerationQueue({ rows }: { rows: Row[] }) {
             <TableRow key={row.id}>
               <TableCell className="max-w-md">
                 {row.shareToken ? (
-                  <Link href={`/i/${row.shareToken}`} className="font-medium hover:underline">
+                  <Link
+                    href={`/i/${row.shareToken}`}
+                    className="font-medium hover:underline"
+                  >
                     {row.title}
                   </Link>
                 ) : (
                   <span className="font-medium">{row.title}</span>
                 )}
-                <p className="line-clamp-1 text-xs text-muted-foreground">{row.oneLiner}</p>
+                <p className="line-clamp-1 text-xs text-muted-foreground">
+                  {row.oneLiner}
+                </p>
               </TableCell>
               <TableCell className="space-x-1">
                 <StatusBadge>{t(`visibility.${row.visibility}`)}</StatusBadge>
-                {row.featured && <StatusBadge status="success">{t("moderation.featured")}</StatusBadge>}
-                {row.hidden && <StatusBadge status="destructive">{t("moderation.hidden")}</StatusBadge>}
+                {row.featured && (
+                  <StatusBadge status="success">
+                    {t("moderation.featured")}
+                  </StatusBadge>
+                )}
+                {row.hidden && (
+                  <StatusBadge status="destructive">
+                    {t("moderation.hidden")}
+                  </StatusBadge>
+                )}
               </TableCell>
               <TableCell className="text-right tabular-nums">
                 {row.openReports > 0 ? (
@@ -86,10 +106,14 @@ export function ModerationQueue({ rows }: { rows: Row[] }) {
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={() => act(row.id, row.featured ? "unfeature" : "feature")}
+                    onClick={() =>
+                      act(row.id, row.featured ? "unfeature" : "feature")
+                    }
                   >
                     {row.featured ? <StarOffIcon /> : <StarIcon />}
-                    {row.featured ? t("moderation.unfeature") : t("moderation.feature")}
+                    {row.featured
+                      ? t("moderation.unfeature")
+                      : t("moderation.feature")}
                   </Button>
                 )}
                 <Button

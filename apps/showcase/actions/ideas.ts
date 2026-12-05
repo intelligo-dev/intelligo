@@ -34,7 +34,9 @@ import {
   type Idea,
 } from "@/lib/ideas/service";
 
-async function failure(error: unknown): Promise<{ success: false; error: string }> {
+async function failure(
+  error: unknown
+): Promise<{ success: false; error: string }> {
   const t = await getTranslations("ideas");
   if (error instanceof IdeaServiceError && error.code === "not_found") {
     return { success: false, error: t("errors.notFound") };
@@ -148,7 +150,11 @@ export async function findIdeas(
   const text = z.string().max(120).catch("").parse(query);
   const { workspace } = await requireWorkspace();
   const rows = await searchIdeasService(workspace.id, text);
-  return rows.map(({ id: ideaId, title, stage }) => ({ id: ideaId, title, stage }));
+  return rows.map(({ id: ideaId, title, stage }) => ({
+    id: ideaId,
+    title,
+    stage,
+  }));
 }
 
 export async function reportIdea(

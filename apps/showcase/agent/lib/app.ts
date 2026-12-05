@@ -51,7 +51,9 @@ export async function callApp(
     method: init.method ?? "GET",
     headers: {
       authorization: `Bearer ${signPartnerToken(actor)}`,
-      ...(init.body !== undefined ? { "content-type": "application/json" } : {}),
+      ...(init.body !== undefined
+        ? { "content-type": "application/json" }
+        : {}),
     },
     ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
     signal: init.signal,
@@ -78,11 +80,16 @@ export function partnerTool(name: PartnerToolName) {
         method: "POST",
         body: {
           input,
-          ...(name === "writeIdeaCard" ? { conversation: transcript(ctx.messages) } : {}),
+          ...(name === "writeIdeaCard"
+            ? { conversation: transcript(ctx.messages) }
+            : {}),
         },
         signal: ctx.abortSignal,
       });
     },
-    toModelOutput: (output: unknown) => ({ type: "json", value: forModel(output) }),
+    toModelOutput: (output: unknown) => ({
+      type: "json",
+      value: forModel(output),
+    }),
   });
 }

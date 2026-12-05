@@ -6,7 +6,10 @@ import { actorOf, callApp } from "../lib/app";
 export default defineDynamic({
   events: {
     "session.started": async (_event, ctx) => {
-      const { context } = (await callApp(actorOf(ctx), "/api/partner/founder")) as {
+      const { context } = (await callApp(
+        actorOf(ctx),
+        "/api/partner/founder"
+      )) as {
         context?: string;
       };
       return context ? defineInstructions({ content: context }) : null;

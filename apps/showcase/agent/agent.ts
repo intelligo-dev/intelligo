@@ -27,10 +27,13 @@ export default defineAgent({
       "step.started": (_event, ctx) => {
         const wanted = ctx.session.auth.current?.attributes.model;
         const id =
-          typeof wanted === "string" && known.has(wanted) ? wanted : AGENT_MODEL_ID;
+          typeof wanted === "string" && known.has(wanted)
+            ? wanted
+            : AGENT_MODEL_ID;
         return {
           model: anthropic(id),
-          reasoning: id === AGENT_MODEL_ID ? ("none" as const) : ("low" as const),
+          reasoning:
+            id === AGENT_MODEL_ID ? ("none" as const) : ("low" as const),
           // Compacts before Haiku's prompt passes its cheaper rate card.
           modelContextWindowTokens: 100_000,
         };

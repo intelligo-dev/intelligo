@@ -40,16 +40,16 @@ at `/api/spend`).
 
 ## What it shows
 
-| Area | Where |
-| --- | --- |
-| Partner agent on eve: prompt, tools, auth; questions as cards | `agent/`, `lib/agents/eve-turn.ts`, `lib/agents/eve-auth.ts` |
-| The tools' work: grounded search, card writer, economics, build map | `lib/agents/partner.ts`, `app/api/partner` |
-| Tool results in chat: idea card, unit-economics tiles, build plan | `components/ideas/tool-cards.tsx`, `lib/chat-renderers.tsx` |
-| Ideas board: server-paged table, facets, bulk moves, record panel | `app/[locale]/(app)/ideas`, `components/ideas/ideas-board.tsx` |
-| Idea detail: versions with diffs, activity from the audit log, sharing, PLAN.md export | `components/ideas/idea-detail.tsx`, `app/api/ideas/[id]/export` |
+| Area                                                                                      | Where                                                                   |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Partner agent on eve: prompt, tools, auth; questions as cards                             | `agent/`, `lib/agents/eve-turn.ts`, `lib/agents/eve-auth.ts`            |
+| The tools' work: grounded search, card writer, economics, build map                       | `lib/agents/partner.ts`, `app/api/partner`                              |
+| Tool results in chat: idea card, unit-economics tiles, build plan                         | `components/ideas/tool-cards.tsx`, `lib/chat-renderers.tsx`             |
+| Ideas board: server-paged table, facets, bulk moves, record panel                         | `app/[locale]/(app)/ideas`, `components/ideas/ideas-board.tsx`          |
+| Idea detail: versions with diffs, activity from the audit log, sharing, PLAN.md export    | `components/ideas/idea-detail.tsx`, `app/api/ideas/[id]/export`         |
 | Public pages: landing with gallery and spend meter, shared cards with OG images, the bill | `app/[locale]/page.tsx`, `app/[locale]/i/[token]`, `app/[locale]/spend` |
-| Moderation for operators | `app/[locale]/admin/moderation` |
-| Founder onboarding feeding the agent's context | `lib/onboarding-steps.ts`, `lib/agents/founder-profile.ts` |
+| Moderation for operators                                                                  | `app/[locale]/admin/moderation`                                         |
+| Founder onboarding feeding the agent's context                                            | `lib/onboarding-steps.ts`, `lib/agents/founder-profile.ts`              |
 
 ## Run it
 

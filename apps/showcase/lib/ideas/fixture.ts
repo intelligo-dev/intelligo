@@ -7,16 +7,26 @@ import type { IdeaCard } from "./card";
  */
 export function fixtureCard(brief: string): IdeaCard {
   const asked = brief
-    .replace(/\b(?:please\s+)?(?:write|draft)\s+(?:up\s+)?(?:the\s+|an?\s+)?(?:idea\s+)?card(?:\s+for)?\b/gi, "")
+    .replace(
+      /\b(?:please\s+)?(?:write|draft)\s+(?:up\s+)?(?:the\s+|an?\s+)?(?:idea\s+)?card(?:\s+for)?\b/gi,
+      ""
+    )
     .replace(/\bvalidate(?:\s+this)?:?/gi, "");
   const subject =
     asked
       .split(/[.!?]\s+/)
-      .map((part) => part.replace(/\s+/g, " ").trim().replace(/[.!?]$/, ""))
+      .map((part) =>
+        part
+          .replace(/\s+/g, " ")
+          .trim()
+          .replace(/[.!?]$/, "")
+      )
       .filter(Boolean)
       .at(-1)
       ?.slice(0, 80) ?? "";
-  const title = subject ? subject[0]!.toUpperCase() + subject.slice(1) : "Untitled idea";
+  const title = subject
+    ? subject[0]!.toUpperCase() + subject.slice(1)
+    : "Untitled idea";
   return {
     title,
     oneLiner: `An AI assistant for ${subject || "a niche you know well"}.`,
@@ -35,7 +45,11 @@ export function fixtureCard(brief: string): IdeaCard {
     competitors: [],
     wedge: "Start with the single most hated weekly task and do it end to end.",
     mvpScope: {
-      in: ["Sign-up and a workspace", "One agent that does the task", "Usage-based billing"],
+      in: [
+        "Sign-up and a workspace",
+        "One agent that does the task",
+        "Usage-based billing",
+      ],
       out: ["Integrations", "Mobile app"],
     },
     pricing: {

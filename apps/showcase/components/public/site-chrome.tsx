@@ -5,7 +5,8 @@ import { Link } from "@/i18n/navigation";
 
 /** Where the app's own source lives; the framework's repository until then. */
 export const SOURCE_URL =
-  process.env.NEXT_PUBLIC_SOURCE_URL ?? "https://github.com/intelligo-dev/intelligo";
+  process.env.NEXT_PUBLIC_SOURCE_URL ??
+  "https://github.com/intelligo-dev/intelligo";
 
 export async function SiteHeader({ signedIn }: { signedIn: boolean }) {
   const t = await getTranslations("site");
@@ -26,7 +27,11 @@ export async function SiteHeader({ signedIn }: { signedIn: boolean }) {
           <Link href="/plans" className="hover:text-foreground">
             {t("nav.pricing")}
           </Link>
-          <a href={SOURCE_URL} className="hover:text-foreground" rel="noreferrer">
+          <a
+            href={SOURCE_URL}
+            className="hover:text-foreground"
+            rel="noreferrer"
+          >
             {t("nav.source")}
           </a>
         </nav>
@@ -59,7 +64,10 @@ export async function SiteFooter() {
         <p>
           {t.rich("footer.builtWith", {
             link: (chunks) => (
-              <a href="https://intelligo.dev" className="underline underline-offset-4 hover:text-foreground">
+              <a
+                href="https://intelligo.dev"
+                className="underline underline-offset-4 hover:text-foreground"
+              >
                 {chunks}
               </a>
             ),

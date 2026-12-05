@@ -51,7 +51,9 @@ export default async function SpendPage() {
       <SiteHeader signedIn={Boolean(session)} />
       <main className="container mx-auto max-w-4xl flex-1 space-y-8 px-4 py-10">
         <div className="space-y-2">
-          <h1 className="text-3xl font-semibold tracking-tight">{t("spend.title")}</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">
+            {t("spend.title")}
+          </h1>
           <p className="text-muted-foreground">{t("spend.description")}</p>
         </div>
 
@@ -62,7 +64,11 @@ export default async function SpendPage() {
               <StatCardValue>{formatUsd(summary.totalMicros)}</StatCardValue>
             </StatCardHeader>
             <StatCardFooter>
-              <Progress value={share} className="h-1.5" aria-label={t("spend.total")} />
+              <Progress
+                value={share}
+                className="h-1.5"
+                aria-label={t("spend.total")}
+              />
             </StatCardFooter>
           </StatCard>
           <StatCard>
@@ -71,7 +77,9 @@ export default async function SpendPage() {
               <StatCardValue>{formatUsd(summary.todayMicros)}</StatCardValue>
             </StatCardHeader>
             <StatCardFooter className="text-xs text-muted-foreground">
-              {t("spend.dailyCap", { cap: formatUsd(summary.caps.dailyMicros) })}
+              {t("spend.dailyCap", {
+                cap: formatUsd(summary.caps.dailyMicros),
+              })}
             </StatCardFooter>
           </StatCard>
           <StatCard>
@@ -80,7 +88,9 @@ export default async function SpendPage() {
               <StatCardValue>{formatUsd(remaining)}</StatCardValue>
             </StatCardHeader>
             <StatCardFooter className="text-xs text-muted-foreground">
-              {t("spend.totalCap", { cap: formatUsd(summary.caps.totalMicros) })}
+              {t("spend.totalCap", {
+                cap: formatUsd(summary.caps.totalMicros),
+              })}
             </StatCardFooter>
           </StatCard>
         </div>
@@ -121,7 +131,9 @@ export default async function SpendPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t("spend.day")}</TableHead>
-                    <TableHead className="text-right">{t("spend.spent")}</TableHead>
+                    <TableHead className="text-right">
+                      {t("spend.spent")}
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>

@@ -378,14 +378,24 @@ export async function moderateIdea(
 
 export type ModerationRow = Pick<
   Idea,
-  "id" | "title" | "oneLiner" | "visibility" | "featured" | "hiddenAt" | "shareToken" | "score" | "updatedAt"
+  | "id"
+  | "title"
+  | "oneLiner"
+  | "visibility"
+  | "featured"
+  | "hiddenAt"
+  | "shareToken"
+  | "score"
+  | "updatedAt"
 > & { openReports: number };
 
 /**
  * For the operator, across workspaces: every public card, and any shared
  * card with an open report, the reported ones first.
  */
-export async function listModerationQueue(limit = 100): Promise<ModerationRow[]> {
+export async function listModerationQueue(
+  limit = 100
+): Promise<ModerationRow[]> {
   const openReports = sql<number>`(
     select count(*)::int from ${ideaReports}
     where ${ideaReports.ideaId} = ${ideas.id} and ${ideaReports.resolvedAt} is null

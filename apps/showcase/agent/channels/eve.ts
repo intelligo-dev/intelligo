@@ -22,7 +22,9 @@ const partnerCaller: AuthFn<Request> = withAuthChallenges(
       attributes: {
         workspaceId: actor.workspaceId,
         userId: actor.userId,
-        ...(actor.conversationId ? { conversationId: actor.conversationId } : {}),
+        ...(actor.conversationId
+          ? { conversationId: actor.conversationId }
+          : {}),
         ...(actor.model ? { model: actor.model } : {}),
       },
     };

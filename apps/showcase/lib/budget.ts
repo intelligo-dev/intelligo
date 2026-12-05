@@ -27,7 +27,9 @@ export const BUDGET_EXHAUSTED = "budget_exhausted";
 
 const usdMicros = (name: string, fallback: number) => {
   const value = Number(process.env[name]);
-  return Math.round((Number.isFinite(value) && value >= 0 ? value : fallback) * 1e6);
+  return Math.round(
+    (Number.isFinite(value) && value >= 0 ? value : fallback) * 1e6
+  );
 };
 
 export function budgetCaps(): { dailyMicros: number; totalMicros: number } {
@@ -43,11 +45,17 @@ export const utcDay = (at = new Date()) => at.toISOString().slice(0, 10);
 const DEFAULT_INPUT_TOKENS = 16_000;
 
 /** What one run on `model` could cost the provider at most, USD micros. */
-export function worstCaseMicros(model: string, workload: Workload = {}): number {
+export function worstCaseMicros(
+  model: string,
+  workload: Workload = {}
+): number {
   const pricing = getModelPricing(model);
   if (!pricing) return 0;
   const steps = Math.max(1, Math.floor(workload.steps ?? 1));
-  const input = Math.max(0, Math.ceil(workload.inputTokens ?? DEFAULT_INPUT_TOKENS));
+  const input = Math.max(
+    0,
+    Math.ceil(workload.inputTokens ?? DEFAULT_INPUT_TOKENS)
+  );
   return providerCost(model, input * steps, pricing.maxOutputTokens * steps)
     .amount;
 }
@@ -166,7 +174,9 @@ export async function releaseSpend(requestId: string): Promise<void> {
  * admission and settlement. Released by the maintenance cron, so a crash
  * cannot shrink the budget for good.
  */
-export async function releaseStaleHolds(olderThanMinutes = 30): Promise<number> {
+export async function releaseStaleHolds(
+  olderThanMinutes = 30
+): Promise<number> {
   const stale = await db
     .select({ requestId: spendHolds.requestId })
     .from(spendHolds)
@@ -186,10 +196,7 @@ export type SpendSummary = {
 };
 
 export async function spendSummary(days = 30): Promise<SpendSummary> {
-  const rows = await db
-    .select()
-    .from(spendDaily)
-    .orderBy(desc(spendDaily.day));
+  const rows = await db.select().from(spendDaily).orderBy(desc(spendDaily.day));
   const today = utcDay();
   return {
     caps: budgetCaps(),

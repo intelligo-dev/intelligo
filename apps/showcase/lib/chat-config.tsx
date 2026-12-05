@@ -183,13 +183,15 @@ export const chatConfig: ChatConfig = {
       id: "price",
       labelKey: "ideas.commands.price",
       descriptionKey: "ideas.commands.priceHint",
-      insert: "Price this: what does one customer cost me a month, and what margin is left at my price?",
+      insert:
+        "Price this: what does one customer cost me a month, and what margin is left at my price?",
     },
     {
       id: "build",
       labelKey: "ideas.commands.build",
       descriptionKey: "ideas.commands.buildHint",
-      insert: "How would I build this on Intelligo? Map it and give me the commands.",
+      insert:
+        "How would I build this on Intelligo? Map it and give me the commands.",
     },
   ],
   mentions: {

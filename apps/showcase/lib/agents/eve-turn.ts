@@ -46,13 +46,17 @@ export function partnerEveTurn(
       fetch: fetchWithCarry,
     });
     const { stream, usage: reported } = await run(turn, prepared, context);
-    const usage = reported.then((spent) => ({ ...spent, modelId: context.modelId }));
+    const usage = reported.then((spent) => ({
+      ...spent,
+      modelId: context.modelId,
+    }));
     const toolNames = new Map<string, string>();
     const applied = stream.pipeThrough(
       new TransformStream<UIMessageChunk, UIMessageChunk>({
         async transform(chunk, controller) {
           if (
-            (chunk.type === "tool-input-start" || chunk.type === "tool-input-available") &&
+            (chunk.type === "tool-input-start" ||
+              chunk.type === "tool-input-available") &&
             chunk.toolName
           ) {
             toolNames.set(chunk.toolCallId, chunk.toolName);
@@ -63,7 +67,8 @@ export function partnerEveTurn(
           // call it lacks fails the whole stream. The answer is already
           // the founder's message.
           if (
-            (chunk.type === "tool-output-available" || chunk.type === "tool-output-error") &&
+            (chunk.type === "tool-output-available" ||
+              chunk.type === "tool-output-error") &&
             !toolNames.has(chunk.toolCallId)
           ) {
             return;
@@ -103,7 +108,12 @@ export function partnerEveTurn(
 export function carryOverWaits(base: typeof fetch): typeof fetch {
   return async (input, init) => {
     const response = await base(input, init);
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const url =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url;
     if (!response.body || !/\/stream\?/.test(url)) return response;
 
     let leading = true;
@@ -140,7 +150,10 @@ export function carryOverWaits(base: typeof fetch): typeof fetch {
       .pipeThrough(new TextDecoderStream())
       .pipeThrough(lines)
       .pipeThrough(new TextEncoderStream());
-    return new Response(body, { status: response.status, headers: response.headers });
+    return new Response(body, {
+      status: response.status,
+      headers: response.headers,
+    });
   };
 }
 
@@ -157,15 +170,31 @@ export function carryOverWaits(base: typeof fetch): typeof fetch {
  * conversation in the session. So when one is opened for a conversation
  * that already has messages, the earlier ones go in front of it.
  */
-export function reopenLostSessions(base: typeof fetch, earlier: string): typeof fetch {
+export function reopenLostSessions(
+  base: typeof fetch,
+  earlier: string
+): typeof fetch {
   return async (input, init) => {
-    const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+    const url = new URL(
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url
+    );
     const posting = (init?.method ?? "GET").toUpperCase() === "POST";
     if (posting && earlier && /\/eve\/v1\/session$/.test(url.pathname)) {
-      return base(input, { ...init, body: withEarlierTalk(init?.body, earlier) });
+      return base(input, {
+        ...init,
+        body: withEarlierTalk(init?.body, earlier),
+      });
     }
     const response = await base(input, init);
-    if (posting && response.status === 500 && /\/eve\/v1\/session\/[^/]+$/.test(url.pathname)) {
+    if (
+      posting &&
+      response.status === 500 &&
+      /\/eve\/v1\/session\/[^/]+$/.test(url.pathname)
+    ) {
       return new Response(null, { status: 410 });
     }
     return response;
@@ -182,7 +211,9 @@ function earlierTalk(messages: readonly UIMessage[]): string {
         .map((part) => (part.type === "text" ? part.text : ""))
         .join("")
         .trim();
-      return text ? `${m.role === "user" ? "Founder" : "Partner"}: ${text}` : "";
+      return text
+        ? `${m.role === "user" ? "Founder" : "Partner"}: ${text}`
+        : "";
     })
     .filter(Boolean)
     .join("\n\n")
