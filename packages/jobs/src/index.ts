@@ -26,6 +26,11 @@ export type EnqueueInput = {
   kind: string;
   payload?: Record<string, unknown>;
   workspaceId?: string | null;
+  /**
+   * The person who asked for the work, when one did: `listJobs` and
+   * `getJob` can then be narrowed to their own.
+   */
+  userId?: string | null;
   /** Delay before the job becomes claimable. */
   runAt?: Date;
   maxAttempts?: number;
@@ -40,9 +45,14 @@ export type EnqueueInput = {
 /**
  * Runs one job. `signal` aborts when the job has run for as long as the
  * queue waits before taking a `running` job for abandoned: from then on
- * another worker may claim it, so a handler that can stop should.
+ * another worker may claim it, so a handler that can stop should. What
+ * it returns is kept as the job's `result`: the id of what it made, not
+ * the thing itself.
  */
-export type JobHandler = (job: Job, signal: AbortSignal) => Promise<void>;
+export type JobHandler = (
+  job: Job,
+  signal: AbortSignal
+) => Promise<void | Record<string, unknown>>;
 
 export type DrainOptions = {
   /** The most jobs one drain claims. Default 10. */
@@ -105,6 +115,7 @@ export async function enqueue(
   const executor = options.tx ?? db;
   const values = {
     workspaceId: input.workspaceId ?? null,
+    userId: input.userId ?? null,
     kind: input.kind,
     payload: input.payload ?? null,
     runAt: input.runAt ?? new Date(),
@@ -375,8 +386,9 @@ async function runClaimed(
   const abandoned = new AbortController();
   const timer = setTimeout(() => abandoned.abort(), abandonedAfterMs);
   let failure: string | undefined;
+  let returned: void | Record<string, unknown> = undefined;
   try {
-    await handler(job, abandoned.signal);
+    returned = await handler(job, abandoned.signal);
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error);
   } finally {
@@ -389,6 +401,7 @@ async function runClaimed(
       status: "succeeded",
       finishedAt: new Date(),
       lastError: null,
+      result: returned ?? null,
     });
     return;
   }
@@ -410,6 +423,26 @@ async function runClaimed(
     runAt: exhausted ? job.runAt : new Date(Date.now() + job.attempts * 60_000),
     lastError: failure.slice(0, 1000),
   });
+}
+
+/**
+ * Says where a running job is, for a page to show: `{ done: 2, of: 5 }`,
+ * a stage name, whatever the product reads back. Called from the
+ * handler with the job it was given. Replaces what was reported before,
+ * and is false when this worker no longer holds the job, so a handler
+ * the queue took for abandoned writes nothing over the one that
+ * replaced it.
+ */
+export async function reportProgress(
+  job: Pick<Job, "id" | "startedAt">,
+  progress: Record<string, unknown>
+): Promise<boolean> {
+  if (!job.startedAt) return false;
+  const { rowCount } = await db
+    .update(jobs)
+    .set({ progress })
+    .where(held(job.id, job.startedAt));
+  return (rowCount ?? 0) > 0;
 }
 
 /** Jobs that exhausted their attempts, newest first — surfaced in the admin console. */
@@ -436,6 +469,8 @@ export async function retryJob(id: string): Promise<boolean> {
       runAt: new Date(),
       startedAt: null,
       finishedAt: null,
+      progress: null,
+      result: null,
     })
     .where(
       and(
@@ -517,5 +552,7 @@ export async function pruneJobs(
 /** The default Postgres-backed queue. */
 export const postgresJobQueue: JobQueue = { enqueue, drain };
 
+export { getJob, listJobs } from "./read";
+export type { ListJobsOptions } from "./read";
 export { jobs } from "./db/schema";
 export type { Job, InsertJob } from "./db/schema";

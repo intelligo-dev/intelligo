@@ -17,7 +17,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { organization } from "@intelligo-dev/core/db/schema";
+import { organization, users } from "@intelligo-dev/core/db/schema";
 
 export const jobs = pgTable(
   "jobs",
@@ -45,6 +45,22 @@ export const jobs = pgTable(
      * `enqueue` with it returns the first job. Null means no such rule.
      */
     dedupeKey: text("dedupe_key"),
+    /**
+     * Who asked for the work, when a person did: what lets a page list
+     * someone's own jobs. Null for work nobody asked for, and once that
+     * person's account is deleted.
+     */
+    userId: text("user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    /**
+     * Where the handler last said it was (`reportProgress`), in the
+     * product's own shape. Null until it has, and again when a failed
+     * job is retried.
+     */
+    progress: jsonb("progress").$type<Record<string, unknown>>(),
+    /** What the handler returned when the job succeeded; null when it returned nothing. */
+    result: jsonb("result").$type<Record<string, unknown>>(),
   },
   (table) => [
     uniqueIndex("jobs_dedupe_idx")

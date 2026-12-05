@@ -11,7 +11,16 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Client } from "pg";
 
-import { drain, enqueue, pruneJobs, retryFailedJobs, retryJob } from "../index";
+import {
+  drain,
+  enqueue,
+  getJob,
+  listJobs,
+  pruneJobs,
+  reportProgress,
+  retryFailedJobs,
+  retryJob,
+} from "../index";
 import type { Job } from "../db/schema";
 
 const PG_URL = process.env.TEST_PG_URL;
@@ -486,5 +495,215 @@ d("job queue (integration)", () => {
       [id]
     );
     expect(rows[0]).toEqual({ status: "pending", attempts: 0 });
+  });
+
+  describe("work a person asked for and comes back to", () => {
+    const stamp = Date.now();
+    const workspaceA = `jobs-it-ws-a-${stamp}`;
+    const workspaceB = `jobs-it-ws-b-${stamp}`;
+    const asker = `jobs-it-user-a-${stamp}`;
+    const colleague = `jobs-it-user-b-${stamp}`;
+
+    beforeAll(async () => {
+      for (const id of [workspaceA, workspaceB]) {
+        await client.query(
+          `INSERT INTO organization (id, name) VALUES ($1, $1)`,
+          [id]
+        );
+      }
+      for (const id of [asker, colleague]) {
+        await client.query(
+          `INSERT INTO users (id, name, email) VALUES ($1, $1, $2)`,
+          [id, `${id}@example.test`]
+        );
+      }
+    });
+
+    afterAll(async () => {
+      await client.query(`DELETE FROM organization WHERE id = ANY($1)`, [
+        [workspaceA, workspaceB],
+      ]);
+      await client.query(`DELETE FROM users WHERE id = ANY($1)`, [
+        [asker, colleague],
+      ]);
+    });
+
+    it("keeps what the handler returned as the job's result", async () => {
+      const name = `${kind}.result`;
+      const id = await enqueue({ kind: name, workspaceId: workspaceA });
+
+      await drain({ [name]: async () => ({ documentId: "doc_1", pages: 3 }) });
+
+      const job = await getJob(id, { workspaceId: workspaceA });
+      expect(job).toMatchObject({
+        status: "succeeded",
+        result: { documentId: "doc_1", pages: 3 },
+      });
+    });
+
+    it("leaves the result empty for a handler that returns nothing", async () => {
+      const name = `${kind}.no-result`;
+      const id = await enqueue({ kind: name, workspaceId: workspaceA });
+
+      await drain({ [name]: async () => {} });
+
+      const job = await getJob(id, { workspaceId: workspaceA });
+      expect(job).toMatchObject({ status: "succeeded", result: null });
+    });
+
+    it("shows where a running job is, to a reader in another request", async () => {
+      const name = `${kind}.progress`;
+      const id = await enqueue({ kind: name, workspaceId: workspaceA });
+      let midRun: Job | null = null;
+
+      await drain({
+        [name]: async (job) => {
+          expect(await reportProgress(job, { done: 2, of: 5 })).toBe(true);
+          midRun = await getJob(id, { workspaceId: workspaceA });
+        },
+      });
+
+      expect(midRun).toMatchObject({
+        status: "running",
+        progress: { done: 2, of: 5 },
+      });
+    });
+
+    it("takes no progress from a worker that no longer holds the job", async () => {
+      const name = `${kind}.progress-lost`;
+      const id = await enqueue({ kind: name, workspaceId: workspaceA });
+      let stale: Job | undefined;
+      await drain({ [name]: async (job) => void (stale = job) });
+
+      expect(await reportProgress(stale!, { done: 9, of: 9 })).toBe(false);
+
+      const job = await getJob(id, { workspaceId: workspaceA });
+      expect(job!.progress).toBeNull();
+    });
+
+    it("starts a retried job with no progress and no result", async () => {
+      const name = `${kind}.progress-retry`;
+      const id = await enqueue({
+        kind: name,
+        workspaceId: workspaceA,
+        maxAttempts: 1,
+      });
+      await drain({
+        [name]: async (job) => {
+          await reportProgress(job, { done: 1, of: 2 });
+          throw new Error("down");
+        },
+      });
+      const failed = await getJob(id, { workspaceId: workspaceA });
+      expect(failed).toMatchObject({
+        status: "failed",
+        progress: { done: 1, of: 2 },
+      });
+
+      await retryJob(id);
+
+      const retried = await getJob(id, { workspaceId: workspaceA });
+      expect(retried).toMatchObject({ status: "pending", progress: null });
+    });
+
+    it("lists a workspace's jobs newest first, and no other workspace's", async () => {
+      const name = `${kind}.list`;
+      const first = await enqueue({ kind: name, workspaceId: workspaceA });
+      await client.query(
+        `UPDATE jobs SET created_at = now() - interval '1 minute' WHERE id = $1`,
+        [first]
+      );
+      const second = await enqueue({ kind: name, workspaceId: workspaceA });
+      await enqueue({ kind: name, workspaceId: workspaceB });
+
+      const listed = await listJobs({ workspaceId: workspaceA, kinds: [name] });
+
+      expect(listed.map((job) => job.id)).toEqual([second, first]);
+    });
+
+    it("lists one person's jobs when asked for theirs", async () => {
+      const name = `${kind}.list-mine`;
+      const mine = await enqueue({
+        kind: name,
+        workspaceId: workspaceA,
+        userId: asker,
+      });
+      await enqueue({ kind: name, workspaceId: workspaceA, userId: colleague });
+      await enqueue({ kind: name, workspaceId: workspaceA });
+
+      const listed = await listJobs({
+        workspaceId: workspaceA,
+        userId: asker,
+        kinds: [name],
+      });
+
+      expect(listed.map((job) => job.id)).toEqual([mine]);
+      expect(listed[0]!.userId).toBe(asker);
+    });
+
+    it("lists only the kinds asked for, and pages by the oldest it returned", async () => {
+      const name = `${kind}.list-page`;
+      const ids: string[] = [];
+      for (let minutes = 3; minutes >= 1; minutes--) {
+        const id = await enqueue({ kind: name, workspaceId: workspaceA });
+        await client.query(
+          `UPDATE jobs SET created_at = now() - make_interval(mins => $2) WHERE id = $1`,
+          [id, minutes]
+        );
+        ids.push(id);
+      }
+      await enqueue({ kind: `${kind}.list-other`, workspaceId: workspaceA });
+
+      const page = await listJobs({
+        workspaceId: workspaceA,
+        kinds: [name],
+        limit: 2,
+      });
+      const rest = await listJobs({
+        workspaceId: workspaceA,
+        kinds: [name],
+        limit: 2,
+        before: page[1]!.createdAt,
+      });
+
+      expect(page.map((job) => job.id)).toEqual([ids[2], ids[1]]);
+      expect(rest.map((job) => job.id)).toEqual([ids[0]]);
+    });
+
+    it("reads a job only within its workspace, and only as its asker when one is named", async () => {
+      const name = `${kind}.get`;
+      const id = await enqueue({
+        kind: name,
+        workspaceId: workspaceA,
+        userId: asker,
+      });
+
+      expect(await getJob(id, { workspaceId: workspaceB })).toBeNull();
+      expect(
+        await getJob(id, { workspaceId: workspaceA, userId: colleague })
+      ).toBeNull();
+      expect(
+        await getJob(id, { workspaceId: workspaceA, userId: asker })
+      ).toMatchObject({ id, userId: asker });
+    });
+
+    it("keeps the job when the person who asked for it is deleted", async () => {
+      const name = `${kind}.asker-gone`;
+      const gone = `jobs-it-user-gone-${stamp}`;
+      await client.query(
+        `INSERT INTO users (id, name, email) VALUES ($1, $1, $2)`,
+        [gone, `${gone}@example.test`]
+      );
+      const id = await enqueue({
+        kind: name,
+        workspaceId: workspaceA,
+        userId: gone,
+      });
+
+      await client.query(`DELETE FROM users WHERE id = $1`, [gone]);
+
+      const job = await getJob(id, { workspaceId: workspaceA });
+      expect(job).toMatchObject({ id, userId: null });
+    });
   });
 });
