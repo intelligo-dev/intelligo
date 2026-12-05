@@ -458,6 +458,41 @@ describe("quoted evidence", async () => {
     ]);
   });
 
+  describe("the environment page", () => {
+    const rows = () =>
+      read("getting-started/environment.md")
+        .split("\n")
+        .filter((line) => line.startsWith("| `"))
+        .map((line) => {
+          const [names = "", text = ""] = line.split(" | ");
+          return { names: names.replace(/^\| /, ""), text };
+        });
+    const rowOf = (name: string) =>
+      rows().find((row) => row.names.includes(`\`${name}\``));
+
+    it("lists a provider's own variables as variables", () => {
+      const template = readFileSync(
+        path.join(ROOT, "packages/cli/templates/app-scaffold/env.example.tpl"),
+        "utf8"
+      );
+      const perProvider = [...template.matchAll(/^# (OAUTH_<ID>_\w+)=/gm)].map(
+        (match) => match[1]!
+      );
+
+      expect(perProvider.length).toBeGreaterThan(5);
+      expect(perProvider.filter((name) => !rowOf(name))).toEqual([]);
+      // Not as another variable's description.
+      expect(rowOf("AUTH_IP_HEADERS")?.text).not.toContain("OAUTH_");
+    });
+
+    it("says which variables under Required are not", () => {
+      for (const name of ["INTELLIGO_DB_DRIVER", "DATABASE_POOL_MAX"]) {
+        expect(rowOf(name)?.text).toMatch(/^Optional\. /);
+      }
+      expect(rowOf("DATABASE_URL")?.text).not.toMatch(/^Optional\. /);
+    });
+  });
+
   it("the README's quickstart is the site's, in one install spelling", async () => {
     const { QUICKSTART } = (await import(
       path.join(SITE, "src/lib/quickstart.ts")
